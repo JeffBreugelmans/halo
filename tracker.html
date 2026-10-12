@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>spatialG2 Tracker</title>
+</head>
+<body>
+  <canvas id="overlay"></canvas>
+
+  <aside id="panel">
+    <header>
+      <h1>spatialG2 tracker</h1>
+      <span class="keys">F fullscreen · Space aim/tap · 1-4 mode · O outline · S status</span>
+      <div class="row">
+        <button id="btn-full">fullscreen</button>
+        <button id="btn-cam">restart camera</button>
+      </div>
+    </header>
+
+    <section>
+      <h2>Head pose <span id="face" class="bad">-</span></h2>
+      <div class="big3">
+        <div><span class="k">yaw</span><span id="yaw">-</span></div>
+        <div><span class="k">pitch</span><span id="pitch">-</span></div>
+        <div><span class="k">roll</span><span id="roll">-</span></div>
+      </div>
+      <div class="kv">
+        <span class="k">x y z (cm)</span><span id="pos">-</span>
+        <span class="k">camera</span><span><span id="camfps">-</span> fps · infer <span id="infer">-</span></span>
+      </div>
+      <div class="cam">
+        <video id="video" playsinline muted></video>
+        <canvas id="landmarks"></canvas>
+      </div>
+    </section>
+
+    <section>
+      <h2>Glasses</h2>
+      <div class="kv">
+        <span class="k">relay</span><span><span id="relay">-</span> · <span id="peers">-</span></span>
+        <span class="k">bridge</span><span id="bridge">-</span>
+        <span class="k">rtt laptop↔phone</span><span id="rtt">-</span>
+        <span class="k">push to G2</span><span><span id="push">-</span> · <span id="gfps">-</span> fps</span>
+        <span class="k">send → shown</span><span id="toglasses">-</span>
+        <span class="k">frames</span><span><span id="shown">-</span> · <span id="bytes">-</span></span>
+        <span class="k">last input</span><span id="input">-</span>
+      </div>
+      <div class="row modes">
+        <button id="mode-test">1 test</button>
+        <button id="mode-readout">2 readout</button>
+        <button id="mode-aim">3 aim</button>
+        <button id="mode-world">4 world</button>
+      </div>
+      <canvas id="hud" width="576" height="288"></canvas>
+    </section>
+
+    <section>
+      <h2>Setup</h2>
+      <div class="form">
+        <label>monitor width (cm, lit area)<input id="set-widthCm" type="number" step="0.1" /></label>
+        <label>camera above top edge (cm)<input id="set-cameraAboveTopCm" type="number" step="0.1" /></label>
+        <label>depth scale<input id="set-depthScale" type="number" step="0.01" /></label>
+        <label>HUD horizontal FOV (°, guess)<input id="set-hfovDeg" type="number" step="0.5" /></label>
+        <label>corner marker outset (cm)<input id="set-outsetCm" type="number" step="0.5" /></label>
+        <label class="check"><input id="set-outline" type="checkbox" /> monitor outline</label>
+        <label class="check"><input id="set-status" type="checkbox" /> status row</label>
+        <label class="check"><input id="set-smooth" type="checkbox" /> smoothing</label>
+      </div>
+      <div class="kv">
+        <span class="k">aim offset</span><span><span id="aimval">-</span> <button id="btn-aim-reset" class="small">reset</button></span>
+      </div>
+    </section>
+
+    <pre id="log"></pre>
+  </aside>
+
+  <script type="module" src="/src/tracker/main.ts"></script>
+</body>
+</html>

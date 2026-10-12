@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.vite/
+*.local
+.DS_Store
+# copied/downloaded by scripts/setup-mediapipe.mjs on install
+public/mediapipe/

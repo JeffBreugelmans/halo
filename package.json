@@ -1,0 +1,28 @@
+{
+  "name": "spatialg2",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "World-locked content on Even Realities G2 glasses, from head pose tracked by the laptop webcam",
+  "scripts": {
+    "postinstall": "node scripts/setup-mediapipe.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "glasses": "evenhub qr -p 4173 --http --path glasses.html"
+  },
+  "dependencies": {
+    "@evenrealities/even_hub_sdk": "0.0.14",
+    "@evenrealities/pretext": "^0.1.4",
+    "@mediapipe/tasks-vision": "^1.1.0",
+    "ws": "^8.22.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "@types/ws": "^8.18.2",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.4",
+    "vitest": "^4.1.11"
+  }
+}

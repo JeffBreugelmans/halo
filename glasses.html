@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>spatialG2 Glasses</title>
+</head>
+<body>
+  <div>
+    <h1>SPATIALG2</h1>
+    <span class="sub">&middot; thin client &middot; tap = aim, swipe = mode, hold = status, double-tap = exit</span>
+  </div>
+
+  <div class="grid two">
+    <span class="k">relay</span><span class="v" id="relay">-</span>
+    <span class="k">bridge</span><span class="v" id="bridge">-</span>
+    <span class="k">frames</span><span class="v" id="frames">-</span>
+    <span class="k">display</span><span class="v" id="fps">-</span>
+  </div>
+
+  <pre id="frame"></pre>
+  <pre id="log"></pre>
+  <script type="module" src="/src/glasses/main.ts"></script>
+</body>
+</html>

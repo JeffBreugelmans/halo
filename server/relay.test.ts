@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
 import { WebSocket } from 'ws'
-import { attachRelay } from './relay'
+import { attachRelay, notifyHandler } from './relay'
 
 let http: Server | null = null
 afterEach(() => new Promise<void>(r => (http ? http.close(() => r()) : r())))
@@ -51,5 +51,36 @@ describe('relay', () => {
     await new Promise<void>(r => http!.listen(0, '127.0.0.1', r))
     const port = (http.address() as AddressInfo).port
     await expect(connect(port, 'nobody')).rejects.toBeDefined()
+  })
+
+  it('/notify delivers GET, plain-text POST and JSON POST to trackers only', async () => {
+    http = createServer()
+    const relay = attachRelay(http)
+    const notify = notifyHandler(relay)
+    http.on('request', (req, res) => {
+      if (req.url?.startsWith('/notify')) notify(req, res)
+      else { res.statusCode = 404; res.end() }
+    })
+    await new Promise<void>(r => http!.listen(0, '127.0.0.1', r))
+    const port = (http.address() as AddressInfo).port
+    const tracker = await connect(port, 'tracker')
+    const glasses = await connect(port, 'glasses')
+    const base = `http://127.0.0.1:${port}/notify`
+
+    const a = await fetch(`${base}?text=hello&from=me`).then(r => r.json())
+    expect(a).toEqual({ delivered: 1 })
+    await fetch(`${base}?from=CI`, { method: 'POST', body: 'build passed' })
+    await fetch(base, { method: 'POST', body: JSON.stringify({ from: 'bot', text: 'json works' }) })
+    expect((await fetch(`${base}?from=x`)).status).toBe(400)
+
+    const notes = () => tracker.inbox.filter(m => (m as { t: string }).t === 'notify')
+    await until(() => notes().length === 3)
+    expect(notes()).toEqual([
+      { t: 'notify', from: 'me', text: 'hello' },
+      { t: 'notify', from: 'CI', text: 'build passed' },
+      { t: 'notify', from: 'bot', text: 'json works' },
+    ])
+    expect(glasses.inbox.some(m => (m as { t: string }).t === 'notify')).toBe(false)
+    tracker.ws.close(); glasses.ws.close()
   })
 })

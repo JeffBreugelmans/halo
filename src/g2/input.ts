@@ -16,7 +16,24 @@
  *    dozens of times a second. So `imuData` is checked FIRST, before any
  *    defaulting happens.
  */
-import { OsEventTypeList } from '@evenrealities/even_hub_sdk'
+import { EventSourceType, OsEventTypeList } from '@evenrealities/even_hub_sdk'
+import type { InputSource } from '../shared/protocol'
+
+/**
+ * Which surface produced a touch event. Local addition (not in headgames):
+ * the SDK tags sysEvents with eventSource, and spatialG2 routes the R1 ring to
+ * the laptop screen and the temple touchpads to the glasses UI.
+ * NOT verified on device yet; 'unknown' when the host leaves it out.
+ */
+export function inputSource(event: unknown): InputSource {
+  const e = event as { sysEvent?: { eventSource?: unknown }; textEvent?: { eventSource?: unknown } }
+  const raw = e.sysEvent?.eventSource ?? e.textEvent?.eventSource
+  const s = raw === undefined ? undefined : EventSourceType.fromJson(raw)
+  if (s === EventSourceType.TOUCH_EVENT_FROM_RING) return 'ring'
+  if (s === EventSourceType.TOUCH_EVENT_FROM_GLASSES_L) return 'left'
+  if (s === EventSourceType.TOUCH_EVENT_FROM_GLASSES_R) return 'right'
+  return 'unknown'
+}
 
 export type G2Event =
   | { kind: 'imu'; x: number; y: number; z: number }

@@ -16,9 +16,9 @@
  */
 import { waitForEvenAppBridge, type EvenAppBridge } from '@evenrealities/even_hub_sdk'
 import { Display } from '../g2/display'
-import { normalize } from '../g2/input'
+import { inputSource, normalize } from '../g2/input'
 import { RelayLink } from '../shared/link'
-import type { GlassesInput, ToGlasses, ToTracker } from '../shared/protocol'
+import type { GlassesInput, InputSource, ToGlasses, ToTracker } from '../shared/protocol'
 import '../ui.css'
 
 let bridge: EvenAppBridge | null = null
@@ -76,8 +76,8 @@ async function pump() {
   }
 }
 
-function forward(kind: GlassesInput) {
-  link.send({ t: 'input', kind })
+function forward(kind: GlassesInput, source: InputSource = 'unknown') {
+  link.send({ t: 'input', kind, source })
 }
 
 async function boot() {
@@ -100,8 +100,8 @@ async function boot() {
       case 'scrollDown':
       case 'hold':
       case 'holdRelease':
-        note(`input ${ev.kind}`)
-        forward(ev.kind)
+        note(`input ${ev.kind} (${inputSource(raw)})`)
+        forward(ev.kind, inputSource(raw))
         return
       case 'foregroundEnter':
         if (display) void display.push(lastText, true)

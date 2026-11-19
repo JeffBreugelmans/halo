@@ -41,6 +41,12 @@ export interface HudItem {
   y: number
   text: string
   align?: 'center' | 'left'
+  /**
+   * Trim the characters that fall off a display edge instead of dropping the
+   * whole item. World-locked text that slides out of view should be cut by
+   * the edge, not blink out.
+   */
+  clip?: boolean
 }
 
 const SPACE_W = getTextWidth(' ') || 5
@@ -62,12 +68,19 @@ export function composeFrame(items: HudItem[]): string {
     const it = items[i]
     const r = Math.floor(it.y / LINE_H)
     if (r < 0 || r >= ROWS) continue
-    const w = textWidth(it.text)
-    const left = it.align === 'left' ? it.x : it.x - w / 2
+    let text = it.text
+    let w = textWidth(text)
+    let left = it.align === 'left' ? it.x : it.x - w / 2
+    if (it.clip && (left < 0 || left + w > SCREEN_W)) {
+      const c = clipToScreen(text, left)
+      if (!c) continue
+      ;({ text, left } = c)
+      w = textWidth(text)
+    }
     if (left < 0 || left + w > SCREEN_W) continue
     // One space of clearance, so the space-snapping below cannot merge two items.
     if (byRow[r].some(o => left < o.right + SPACE_W && left + w + SPACE_W > o.left)) continue
-    byRow[r].push({ left, right: left + w, text: it.text })
+    byRow[r].push({ left, right: left + w, text })
   }
   const lines = byRow.map(row => {
     row.sort((a, b) => a.left - b.left)
@@ -82,6 +95,54 @@ export function composeFrame(items: HudItem[]): string {
   })
   // A text container's content must not be empty.
   return lines.join('\n').trimEnd() || ' '
+}
+
+/**
+ * Drop characters that lie off the left or right display edge. Widths are
+ * re-measured on the remaining string (the font is kerned), and the left
+ * edge moves by however much the dropped prefix was worth. Leading and
+ * trailing spaces left by the cut are removed too. Null if nothing is left.
+ */
+export function clipToScreen(text: string, left: number): { text: string; left: number } | null {
+  const full = textWidth(text)
+  let chars = Array.from(text)
+  let x = left
+  while (chars.length && (x < 0 || chars[0] === ' ')) {
+    chars = chars.slice(1)
+    x = left + full - textWidth(chars.join(''))
+  }
+  while (chars.length && (x + textWidth(chars.join('')) > SCREEN_W || chars[chars.length - 1] === ' ')) chars.pop()
+  return chars.length ? { text: chars.join(''), left: x } : null
+}
+
+/** Greedy word wrap to a pixel width. Blank lines are kept; over-long words are broken. */
+export function wrapText(text: string, maxPx: number): string[] {
+  const out: string[] = []
+  for (const para of text.replace(/\r/g, '').split('\n')) {
+    let line = ''
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      const cand = line ? `${line} ${word}` : word
+      if (textWidth(cand) <= maxPx) { line = cand; continue }
+      if (line) out.push(line)
+      line = word
+      while (textWidth(line) > maxPx && line.length > 1) {
+        let n = line.length - 1
+        while (n > 1 && textWidth(line.slice(0, n)) > maxPx) n--
+        out.push(line.slice(0, n))
+        line = line.slice(n)
+      }
+    }
+    out.push(line)
+  }
+  return out
+}
+
+/** Cut a line to a pixel width, marking the cut with '...'. */
+export function truncate(text: string, maxPx: number): string {
+  if (textWidth(text) <= maxPx) return text
+  let n = text.length
+  while (n > 0 && textWidth(text.slice(0, n).trimEnd() + '...') > maxPx) n--
+  return text.slice(0, n).trimEnd() + '...'
 }
 
 /**

@@ -54,3 +54,33 @@ export class OneEuroBank<K extends string> {
   }
   reset() { for (const f of this.f.values()) f.reset() }
 }
+
+/**
+ * Constant-velocity extrapolation: value + velocity × lead, to hide part of
+ * the camera → phone → G2 latency on head turns. The velocity is EMA-smoothed
+ * so tracking jitter is not amplified; it overshoots briefly when a turn stops,
+ * so keep the lead below the measured send → shown time.
+ */
+export class Predictor {
+  private last: number | null = null
+  private lastT = 0
+  private v = 0
+
+  constructor(public smoothing = 0.3) {}
+
+  /** t and leadS in seconds. */
+  predict(value: number, t: number, leadS: number): number {
+    if (this.last !== null) {
+      const dt = t - this.lastT
+      if (dt > 1e-4) this.v += this.smoothing * ((value - this.last) / dt - this.v)
+    }
+    this.last = value
+    this.lastT = t
+    return value + this.v * leadS
+  }
+
+  reset() {
+    this.last = null
+    this.v = 0
+  }
+}

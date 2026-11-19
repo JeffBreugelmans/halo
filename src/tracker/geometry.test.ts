@@ -7,7 +7,7 @@ import {
 } from './geometry'
 
 const screen: ScreenSetup = { widthCm: 30, cameraAboveTopCm: 1, pxW: 1920, pxH: 1080 }
-const hud: HudModel = { hfovDeg: 25, aim: { yaw: 0, pitch: 0 }, eyeOffset: [0, 0, 0] }
+const hud: HudModel = { hfovDeg: 25, aim: { yaw: 0, pitch: 0, roll: 0 }, eyeOffset: [0, 0, 0] }
 const straight = (t: [number, number, number]): Pose => ({ R: rotationFromEuler({ yaw: 0, pitch: 0, roll: 0 }), t })
 
 describe('screen', () => {

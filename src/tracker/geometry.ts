@@ -90,8 +90,8 @@ export function outlinePoints(s: ScreenSetup, stepCm: number): Vec3[] {
 export interface HudModel {
   /** Horizontal field of view of the 576 px display, degrees. */
   hfovDeg: number
-  /** Rotation from the tracked head frame to the display's optical axis (from the aim step). */
-  aim: { yaw: number; pitch: number }
+  /** Rotation from the tracked head frame to the display's optical axis (from aim or calibration). */
+  aim: { yaw: number; pitch: number; roll: number }
   /** Eye position in the head frame, cm. MediaPipe's face origin is not the eye. */
   eyeOffset: Vec3
 }
@@ -100,7 +100,7 @@ export const focalPx = (m: HudModel) => SCREEN_W / 2 / Math.tan((m.hfovDeg / 2) 
 
 /** Display orientation in S: head rotation followed by the fixed aim offset. */
 export function displayRotation(pose: Pose, m: HudModel): Mat3 {
-  return mul(pose.R, rotationFromEuler({ yaw: m.aim.yaw, pitch: m.aim.pitch, roll: 0 }))
+  return mul(pose.R, rotationFromEuler(m.aim))
 }
 
 export function eyePosition(pose: Pose, m: HudModel): Vec3 {
@@ -112,10 +112,14 @@ export function displayForward(pose: Pose, m: HudModel): Vec3 {
   return apply(displayRotation(pose, m), FORWARD)
 }
 
+/** World point in S → the display's own frame (x right, y up, looking down -z), cm. */
+export function toDisplay(pose: Pose, m: HudModel, p: Vec3): Vec3 {
+  return apply(transpose(displayRotation(pose, m)), sub(p, eyePosition(pose, m)))
+}
+
 /** World point in S → HUD pixel, or null if behind the viewer. May be off-display. */
 export function projectToHud(pose: Pose, m: HudModel, p: Vec3): { x: number; y: number } | null {
-  const R = displayRotation(pose, m)
-  const local = apply(transpose(R), sub(p, eyePosition(pose, m)))
+  const local = toDisplay(pose, m, p)
   if (local[2] >= -1e-3) return null
   const f = focalPx(m)
   return {
@@ -124,12 +128,31 @@ export function projectToHud(pose: Pose, m: HudModel, p: Vec3): { x: number; y: 
   }
 }
 
+/** HUD pixel → world ray (origin at the eye, unit direction) in S. Inverse of projectToHud. */
+export function hudRay(pose: Pose, m: HudModel, x: number, y: number): { origin: Vec3; dir: Vec3 } {
+  const f = focalPx(m)
+  const local: Vec3 = [(x - SCREEN_W / 2) / f, -(y - SCREEN_H / 2) / f, -1]
+  return { origin: eyePosition(pose, m), dir: normalize(apply(displayRotation(pose, m), local)) }
+}
+
+/**
+ * Where the HUD's four corners land on the screen plane z = 0 (TL, TR, BR, BL),
+ * i.e. the patch of "wall" the display currently covers. A corner whose ray
+ * misses the plane is null.
+ */
+export function hudFootprint(pose: Pose, m: HudModel, bottom = SCREEN_H): (Vec3 | null)[] {
+  return ([[0, 0], [SCREEN_W, 0], [SCREEN_W, bottom], [0, bottom]] as const).map(([x, y]) => {
+    const r = hudRay(pose, m, x, y)
+    return hitScreenPlane(r.origin, r.dir)
+  })
+}
+
 /**
  * One-point aim: the aim offset that makes the display centre ray pass
  * through `target`, for the current head pose. This is SPAAM with a single
  * correspondence — it fixes rotation but cannot measure FOV.
  */
-export function aimAt(pose: Pose, m: HudModel, target: Vec3): { yaw: number; pitch: number } {
+export function aimAt(pose: Pose, m: HudModel, target: Vec3): HudModel['aim'] {
   const inHead = apply(transpose(pose.R), normalize(sub(target, eyePosition(pose, m))))
-  return yawPitchFromDir(inHead)
+  return { ...yawPitchFromDir(inHead), roll: 0 }
 }

@@ -2,25 +2,37 @@
  * TRACKER — runs in a laptop browser tab (http://localhost:4173/tracker.html).
  *
  * webcam → MediaPipe face transform → head pose in the screen frame →
- * filtered → HUD frame for the current mode → relay → phone → glasses.
+ * filtered (+ optional prediction) → HUD frame for the current mode → relay →
+ * phone → glasses.
  *
- * Also draws, on the laptop itself: a head cursor (where the display's centre
- * ray hits the screen), the aim target, and a preview of the exact frame the
- * glasses were sent. Run it fullscreen (F) so screen pixels = page pixels.
+ * Also draws, on the laptop itself: the stage (a world map or a long document
+ * that the glasses then extend), a head cursor (where the display's centre ray
+ * hits the screen), the aim/calibration target, the HUD footprint, a preview of
+ * the exact frame the glasses were sent, and a front-on "wall" map of
+ * everything world-locked. Run it fullscreen (F) so screen pixels = page
+ * pixels; H hides the side panel for filming.
  */
 import { FaceTracker } from './face'
-import { OneEuro, OneEuroBank } from './filter'
+import { OneEuro, OneEuroBank, Predictor } from './filter'
 import {
-  eulerFromRotation, poseFromMediaPipe, rotationFromEuler, type Pose,
+  eulerFromRotation, normalize, poseFromMediaPipe, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec3,
 } from '../shared/math'
-import { LINE_H, ROWS, SCREEN_H, SCREEN_W, byteLength, composeFrame, layoutFrame } from '../shared/hud'
+import { LINE_H, ROWS, SCREEN_H, SCREEN_W, byteLength, composeFrame, layoutFrame, type HudItem } from '../shared/hud'
 import { RelayLink } from '../shared/link'
-import type { ToGlasses, ToTracker } from '../shared/protocol'
+import type { InputSource, Notify, ToGlasses, ToTracker } from '../shared/protocol'
 import {
-  aimAt, displayForward, eyePosition, hitScreenPlane, screenPixel, screenPoint,
+  aimAt, displayForward, eyePosition, focalPx, hitScreenPlane, hudFootprint, projectToHud, screenPixel, screenPoint,
   type HudModel, type ScreenSetup,
 } from './geometry'
 import { MODES, frameItems, type Mode } from './frames'
+import { FocusTracker, spaceFrame, type Panel } from './space'
+import { DEMO_NOTES, FocusTimer, Inbox, Notes, clockContent } from './content'
+import { drawMap, fromClient, loadLand, mapHudItems, panBy, zoomAt, type MapView } from './map'
+import type { City } from './cities'
+import { docHudItems, markdownToHtml, noteLines, termsIn, type DocGeom } from './doc'
+import { CALIB_POINTS, PoseHistory, glyphCentre, solveCalibration, type CalibSample } from './calib'
+import planMd from '../../docs/PLAN.md?raw'
+import readmeMd from '../../README.md?raw'
 import './tracker.css'
 
 // ── Settings (persisted per browser; all of it is re-enterable) ──────────────
@@ -31,32 +43,47 @@ interface Settings {
   depthScale: number
   hfovDeg: number
   outsetCm: number
+  panelGapCm: number
+  leadMs: number
   outline: boolean
   status: boolean
   smooth: boolean
+  footprint: boolean
+  sim: boolean
   mode: Mode
-  aim: { yaw: number; pitch: number }
+  aim: HudModel['aim']
+  pins: Vec3[]
+  map: MapView
 }
 
 const DEFAULTS: Settings = {
   widthCm: 30,
   cameraAboveTopCm: 1,
   depthScale: 1,
-  // A guess, not a measured G2 number. Phase 4 calibration replaces it.
+  // A guess, not a measured G2 number. Calibration (calib mode) replaces it.
   hfovDeg: 25,
   outsetCm: 1.5,
+  panelGapCm: 10,
+  leadMs: 0,
   outline: false,
   status: true,
   smooth: true,
+  footprint: true,
+  sim: false,
   mode: 'test',
-  aim: { yaw: 0, pitch: 0 },
+  aim: { yaw: 0, pitch: 0, roll: 0 },
+  pins: [],
+  map: { lon: 10, lat: 35, zoom: 2.2 },
 }
 const STORE_KEY = 'spatialg2.settings'
+const NOTES_KEY = 'spatialg2.notes'
 
 function loadSettings(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}')
-    return { ...DEFAULTS, ...s, aim: { ...DEFAULTS.aim, ...(s.aim ?? {}) } }
+    const merged = { ...DEFAULTS, ...s, aim: { ...DEFAULTS.aim, ...(s.aim ?? {}) }, map: { ...DEFAULTS.map, ...(s.map ?? {}) } }
+    if (!MODES.includes(merged.mode)) merged.mode = DEFAULTS.mode
+    return merged
   } catch {
     return { ...DEFAULTS }
   }
@@ -81,6 +108,7 @@ const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElem
 const video = el<HTMLVideoElement>('video')
 
 let face: FaceTracker | null = null
+/** The pose everything draws with: filtered, then predicted if leadMs > 0. */
 let pose: Pose | null = null
 let rawPose: Pose | null = null
 let landmarks: { x: number; y: number }[] | null = null
@@ -88,10 +116,13 @@ let lastVideoTime = -1
 let lastFaceAt = 0
 let inferMs = 0
 const camStamps: number[] = []
+/** Filtered (unpredicted) poses, for calibration taps. */
+const history = new PoseHistory()
 
 // One Euro per channel, angles in degrees and position in cm. Same tuning for
 // both to start with; split them if one feels laggier than the other.
 const filters = new OneEuroBank<'yaw' | 'pitch' | 'roll' | 'x' | 'y' | 'z'>(() => new OneEuro(1.0, 0.05))
+const predictors = { yaw: new Predictor(), pitch: new Predictor() }
 
 let seq = 0
 let lastSentText = ''
@@ -100,6 +131,21 @@ let lastFrameText = ' '
 const sentAt = new Map<number, number>()
 const stats = { rtt: 0, pushMs: 0, glassesFps: 0, toGlassesMs: 0, shown: 0, failed: 0, lastInput: '-', bridge: '-' }
 
+// World content
+const focus = new FocusTracker()
+const inbox = new Inbox()
+const timer = new FocusTimer()
+const notes = new Notes(loadNotes())
+let layer: HudItem[] = []
+let panels: Panel[] = []
+let gazeCity: City | null = null
+let gazeClient: { x: number; y: number } | null = null
+/** Mouse position in screen px, for the simulated head. */
+let mouseScreen: { sx: number; sy: number } | null = null
+
+// Calibration
+let calibSamples: CalibSample[] = []
+
 const log: string[] = []
 function note(msg: string) {
   log.unshift(`${new Date().toLocaleTimeString()}  ${msg}`)
@@ -107,13 +153,17 @@ function note(msg: string) {
   console.log('[tracker]', msg)
 }
 
+function loadNotes(): string {
+  try { return localStorage.getItem(NOTES_KEY) ?? DEMO_NOTES } catch { return DEMO_NOTES }
+}
+
 // ── Relay ───────────────────────────────────────────────────────────────────
 
-const link = new RelayLink<ToTracker, ToGlasses>('tracker', onGlassesMessage, () => {})
+const link = new RelayLink<ToTracker | Notify, ToGlasses>('tracker', onGlassesMessage, () => {})
 
 const ema = (prev: number, v: number, k = 0.2) => (prev === 0 ? v : prev + k * (v - prev))
 
-function onGlassesMessage(m: ToTracker) {
+function onGlassesMessage(m: ToTracker | Notify) {
   const now = performance.now()
   switch (m.t) {
     case 'pong':
@@ -132,8 +182,12 @@ function onGlassesMessage(m: ToTracker) {
       note(`glasses: bridge ${stats.bridge}`)
       break
     case 'input':
-      stats.lastInput = m.kind
-      onInput(m.kind)
+      stats.lastInput = `${m.kind} (${m.source ?? '?'})`
+      onInput(m.kind, m.source ?? 'unknown')
+      break
+    case 'notify':
+      inbox.push({ from: m.from, text: m.text, at: Date.now() })
+      note(`notify from ${m.from}: ${m.text}`)
       break
   }
 }
@@ -143,8 +197,10 @@ setInterval(() => link.send({ t: 'ping', id: Date.now(), sentAt: performance.now
 // ── Interaction ─────────────────────────────────────────────────────────────
 
 function setMode(mode: Mode) {
+  if (mode === 'calib') calibSamples = []
   settings.mode = mode
   saveSettings()
+  showStage()
   note(`mode → ${mode}`)
 }
 
@@ -153,32 +209,112 @@ function cycleMode(dir: 1 | -1) {
   setMode(MODES[(i + dir + MODES.length) % MODES.length])
 }
 
-function captureAim() {
-  if (!pose) { note('aim: no face — nothing captured'); return }
+const centreTarget = () => {
   const s = screenSetup()
-  const target = screenPoint(s, s.pxW / 2, s.pxH / 2)
-  settings.aim = aimAt(pose, hudModel(), target)
+  return screenPoint(s, s.pxW / 2, s.pxH / 2)
+}
+
+function captureAim() {
+  const p = history.around(performance.now())
+  if (!p) { note('aim: no face — nothing captured'); return }
+  settings.aim = aimAt(p, hudModel(), centreTarget())
   saveSettings()
   note(`aim set: yaw ${settings.aim.yaw.toFixed(1)}°, pitch ${settings.aim.pitch.toFixed(1)}°`)
   setMode('world')
 }
 
-function onInput(kind: string) {
-  switch (kind) {
-    case 'click':
-      if (settings.mode === 'aim') captureAim()
-      else setMode('aim')
-      break
-    case 'scrollUp': cycleMode(-1); break
-    case 'scrollDown': cycleMode(1); break
-    case 'hold':
-      settings.status = !settings.status
-      saveSettings()
-      break
-    case 'double':
-      note('glasses: double-tap (exit)')
-      break
+function captureCalib() {
+  const p = history.around(performance.now())
+  if (!p) { note('calib: no face — tap ignored'); return }
+  const point = CALIB_POINTS[calibSamples.length]
+  calibSamples.push({ pose: p, hud: glyphCentre(point), target: centreTarget() })
+  note(`calib: sample ${calibSamples.length}/${CALIB_POINTS.length}`)
+  if (calibSamples.length < CALIB_POINTS.length) return
+  const r = solveCalibration(calibSamples, hudModel())
+  settings.aim = r.aim
+  settings.hfovDeg = Math.round(r.hfovDeg * 10) / 10
+  el<HTMLInputElement>('set-hfovDeg').value = String(settings.hfovDeg)
+  saveSettings()
+  el('calibres').textContent = `rms ${r.rmsPx.toFixed(1)} px · worst ${Math.max(...r.errors).toFixed(1)} px · fov ${r.hfovDeg.toFixed(1)}°`
+  note(`calibrated: fov ${r.hfovDeg.toFixed(1)}°, aim ${r.aim.yaw.toFixed(1)}/${r.aim.pitch.toFixed(1)}/${r.aim.roll.toFixed(1)}°, rms ${r.rmsPx.toFixed(1)} px`)
+  setMode('world')
+}
+
+function undoCalib() {
+  if (settings.mode !== 'calib' || !calibSamples.length) return
+  calibSamples.pop()
+  note(`calib: undo → ${calibSamples.length}/${CALIB_POINTS.length}`)
+}
+
+/** Where the display's centre ray hits the screen plane, in screen px. */
+function headCursor(): { sx: number; sy: number } | null {
+  if (!pose) return null
+  const m = hudModel()
+  const hit = hitScreenPlane(eyePosition(pose, m), displayForward(pose, m))
+  return hit ? screenPixel(screenSetup(), hit) : null
+}
+
+function dropPin() {
+  if (!pose) return
+  const m = hudModel()
+  const hit = hitScreenPlane(eyePosition(pose, m), displayForward(pose, m))
+  if (!hit) { note('pin: not looking toward the screen plane'); return }
+  settings.pins.push(hit)
+  if (settings.pins.length > 12) settings.pins.shift()
+  saveSettings()
+  note(`pin ${settings.pins.length} at (${hit[0].toFixed(0)}, ${hit[1].toFixed(0)}) cm`)
+}
+
+function clearPins() {
+  settings.pins = []
+  saveSettings()
+  note('pins cleared')
+}
+
+const NOTES_W = 260, NOTES_ROWS = 6, INBOX_W = 300, INBOX_ROWS = 4
+
+function panelAction(id: string) {
+  if (id === 'clock') { timer.toggle(Date.now()); note(timer.endsAt ? 'focus timer started' : 'focus timer stopped') }
+  else if (id === 'notes') {
+    const last = notes.pages(NOTES_W, NOTES_ROWS) - 1
+    notes.page = notes.page >= last ? 0 : notes.page + 1
+  } else if (id === 'inbox') inbox.markRead()
+}
+
+function panelScroll(id: string, dir: 1 | -1) {
+  if (id === 'notes') notes.turn(dir, NOTES_W, NOTES_ROWS)
+  else if (id === 'inbox') inbox.scrollBy(dir)
+}
+
+/**
+ * Glasses input. The R1 ring drives the laptop screen (scroll the doc, zoom
+ * the map); the temple touchpads drive the glasses UI. When the host does not
+ * say where a touch came from ('unknown'), scrolls in map/doc go to the screen.
+ */
+function onInput(kind: string, source: InputSource = 'unknown') {
+  const temple = source === 'left' || source === 'right'
+  const dir = kind === 'scrollUp' ? -1 : 1
+  const mode = settings.mode
+  if (kind === 'double') { note('glasses: double-tap (exit)'); return }
+  if (kind === 'hold') { settings.status = !settings.status; saveSettings(); return }
+  if (kind === 'holdRelease') return
+
+  if (kind === 'click') {
+    if (mode === 'aim') captureAim()
+    else if (mode === 'calib') captureCalib()
+    else if (mode === 'panels') focus.focused ? panelAction(focus.focused) : dropPin()
+    else if (mode === 'map') centreMapOnGaze()
+    else setMode('aim')
+    return
   }
+  // scrollUp / scrollDown
+  if (mode === 'panels' && focus.focused) { panelScroll(focus.focused, dir); return }
+  if ((mode === 'doc' || mode === 'map') && !temple) {
+    if (mode === 'doc') scrollDoc(dir)
+    else zoomMap(dir === -1 ? 0.5 : -0.5)
+    return
+  }
+  cycleMode(dir)
 }
 
 // ── Tracking ────────────────────────────────────────────────────────────────
@@ -191,6 +327,38 @@ function smooth(p: Pose, tSec: number): Pose {
     R: rotationFromEuler({ yaw: f('yaw', e.yaw), pitch: f('pitch', e.pitch), roll: f('roll', e.roll) }),
     t: [f('x', p.t[0]), f('y', p.t[1]), f('z', p.t[2])],
   }
+}
+
+/** Constant-velocity lead on yaw and pitch (the fast channels). */
+function predict(p: Pose, tSec: number): Pose {
+  const lead = settings.leadMs / 1000
+  const e = eulerFromRotation(p.R)
+  const yaw = predictors.yaw.predict(e.yaw, tSec, lead)
+  const pitch = predictors.pitch.predict(e.pitch, tSec, lead)
+  if (lead <= 0) return p
+  return { R: rotationFromEuler({ yaw, pitch, roll: e.roll }), t: p.t }
+}
+
+/**
+ * Simulated head: sits 55 cm in front of the screen centre and looks at the
+ * mouse. The mouse cannot leave the screen, so the outer 15% on each side
+ * ramps out to twice the distance: push the mouse to an edge to look past
+ * the bezel at the panels.
+ */
+function simulatedPose(): Pose | null {
+  if (!mouseScreen) return null
+  const s = screenSetup()
+  const t: Vec3 = [0, screenPoint(s, s.pxW / 2, s.pxH / 2)[1], 55]
+  const stretch = (v: number, size: number) => {
+    const u = (v - size / 2) / (size / 2)
+    const a = Math.abs(u)
+    const k = a < 0.7 ? a : 0.7 + (a - 0.7) * (1.3 / 0.3)
+    return size / 2 + Math.sign(u) * k * (size / 2)
+  }
+  const target = screenPoint(s, stretch(mouseScreen.sx, s.pxW), stretch(mouseScreen.sy, s.pxH))
+  const { yaw, pitch } = yawPitchFromDir(normalize(sub(target, t)))
+  // Undo the aim offset so the head cursor lands exactly on the mouse.
+  return { R: rotationFromEuler({ yaw: yaw - settings.aim.yaw, pitch: pitch - settings.aim.pitch, roll: 0 }), t }
 }
 
 async function startCamera() {
@@ -229,6 +397,12 @@ function watchVideoFrames() {
 }
 
 function track(now: number) {
+  if (settings.sim) {
+    const p = simulatedPose()
+    rawPose = pose = p
+    if (p) { history.push(now, p); lastFaceAt = now }
+    return
+  }
   if (!face || video.readyState < 2) return
   if (HAS_RVFC) {
     if (!newVideoFrame) return
@@ -244,11 +418,206 @@ function track(now: number) {
   landmarks = r.landmarks
   if (r.matrix) {
     rawPose = poseFromMediaPipe(r.matrix, settings.depthScale)
-    pose = smooth(rawPose, now / 1000)
+    const filtered = smooth(rawPose, now / 1000)
+    history.push(now, filtered)
+    pose = predict(filtered, now / 1000)
     lastFaceAt = now
   } else if (now - lastFaceAt > 300) {
     pose = rawPose = null
     filters.reset()
+    predictors.yaw.reset(); predictors.pitch.reset()
+  }
+}
+
+// ── Screen ↔ page ───────────────────────────────────────────────────────────
+
+/** Screen px → page px. Exact in fullscreen; approximate (browser chrome) otherwise. */
+function screenToClient(sx: number, sy: number) {
+  if (document.fullscreenElement) return { x: sx, y: sy }
+  const side = (window.outerWidth - window.innerWidth) / 2
+  const top = window.outerHeight - window.innerHeight - side
+  return { x: sx - window.screenX - side, y: sy - window.screenY - top }
+}
+
+function clientToScreen(x: number, y: number) {
+  const o = screenToClient(0, 0)
+  return { sx: x - o.x, sy: y - o.y }
+}
+
+const clientToWorld = (x: number, y: number): Vec3 => {
+  const s = clientToScreen(x, y)
+  return screenPoint(screenSetup(), s.sx, s.sy)
+}
+
+const worldToClient = (p: Vec3) => {
+  const px = screenPixel(screenSetup(), p)
+  return screenToClient(px.sx, px.sy)
+}
+
+// ── Stage: what the laptop screen shows in map / doc mode ───────────────────
+
+const stage = el('stage')
+const mapCanvas = el<HTMLCanvasElement>('mapcanvas')
+const mctx = mapCanvas.getContext('2d')!
+const doc = el('doc')
+const docBody = el('docbody')
+let land: ReturnType<typeof loadLand> | null = null
+
+/** Right edge of the visible stage: the side panel covers the rest. */
+const stageRight = () => (document.body.classList.contains('panel-hidden') ? innerWidth : el('panel').getBoundingClientRect().left)
+const mapStage = () => ({ cx: stageRight() / 2, cy: innerHeight / 2 })
+
+function showStage() {
+  stage.dataset.scene = settings.mode === 'map' || settings.mode === 'doc' ? settings.mode : ''
+  if (settings.mode === 'map' && !land) land = loadLand()
+}
+
+function zoomMap(dz: number) {
+  const c = gazeClient ?? { x: mapStage().cx, y: mapStage().cy }
+  settings.map = zoomAt(settings.map, mapStage(), c.x, c.y, dz)
+  saveSettings()
+}
+
+function centreMapOnGaze() {
+  if (!gazeClient) return
+  const s = mapStage()
+  settings.map = panBy(settings.map, s.cx - gazeClient.x, s.cy - gazeClient.y)
+  saveSettings()
+}
+
+function bindMap() {
+  let drag: { x: number; y: number } | null = null
+  mapCanvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; mapCanvas.setPointerCapture(e.pointerId) })
+  mapCanvas.addEventListener('pointermove', e => {
+    if (!drag) return
+    settings.map = panBy(settings.map, e.clientX - drag.x, e.clientY - drag.y)
+    drag = { x: e.clientX, y: e.clientY }
+  })
+  mapCanvas.addEventListener('pointerup', () => { drag = null; saveSettings() })
+  mapCanvas.addEventListener('wheel', e => {
+    e.preventDefault()
+    settings.map = zoomAt(settings.map, mapStage(), e.clientX, e.clientY, -Math.sign(e.deltaY) * 0.25)
+    saveSettings()
+  }, { passive: false })
+}
+
+function drawStage() {
+  if (settings.mode !== 'map' || !land) return
+  const dpr = window.devicePixelRatio || 1
+  const w = innerWidth, h = innerHeight
+  if (mapCanvas.width !== w * dpr || mapCanvas.height !== h * dpr) { mapCanvas.width = w * dpr; mapCanvas.height = h * dpr }
+  mctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  drawMap(mctx, land, settings.map, mapStage(), w, h, gazeCity)
+  const g = fromClient(settings.map, mapStage(), mapStage().cx, mapStage().cy)
+  el('mapinfo').textContent = `${g.lat.toFixed(1)}°, ${g.lon.toFixed(1)}° · zoom ${settings.map.zoom.toFixed(2)}`
+}
+
+// Doc: README + PLAN, so the demo document is the project's own write-up.
+function renderDoc() {
+  docBody.innerHTML = markdownToHtml(`${readmeMd}\n\n${planMd}`)
+}
+
+function scrollDoc(dir: 1 | -1) {
+  doc.scrollBy({ top: dir * doc.clientHeight * 0.6, behavior: 'smooth' })
+}
+
+function docGeom(): DocGeom {
+  const base = docBody.getBoundingClientRect().top - doc.getBoundingClientRect().top + doc.scrollTop
+  const headings = [...docBody.querySelectorAll('h1, h2')].map(h => ({
+    text: h.textContent ?? '',
+    y: (h as HTMLElement).getBoundingClientRect().top - doc.getBoundingClientRect().top + doc.scrollTop - base,
+  }))
+  return { scrollTop: doc.scrollTop, clientHeight: doc.clientHeight, scrollHeight: docBody.scrollHeight, headings }
+}
+
+/** The glossary note for the block under the head cursor. */
+function docNote(): { lines: string[]; anchor: Vec3; side: 'left' | 'right' } | null {
+  if (!gazeClient) return null
+  const hitEl = document.elementFromPoint(gazeClient.x, gazeClient.y)
+  const block = hitEl?.closest('#docbody p, #docbody li, #docbody h1, #docbody h2, #docbody h3, #docbody pre')
+  for (const b of docBody.querySelectorAll('.gazed')) if (b !== block) b.classList.remove('gazed')
+  if (!block) return null
+  block.classList.add('gazed')
+  const terms = termsIn(block.textContent ?? '')
+  if (!terms.length) return null
+  const col = docBody.getBoundingClientRect()
+  const r = block.getBoundingClientRect()
+  const side = gazeClient.x < (col.left + col.right) / 2 ? 'left' : 'right'
+  const x = side === 'left' ? col.left - 12 : col.right + 12
+  return { lines: noteLines(terms, 210, 5), anchor: clientToWorld(x, Math.max(r.top, 0) + 10), side }
+}
+
+// ── World layers ────────────────────────────────────────────────────────────
+
+function buildPanels(): Panel[] {
+  const s = screenSetup()
+  const tl = screenPoint(s, 0, 0), br = screenPoint(s, s.pxW, s.pxH)
+  const h = tl[1] - br[1], g = settings.panelGapCm
+  const now = Date.now()
+  return [
+    { id: 'clock', anchor: [tl[0] - g, tl[1] - h * 0.25, 0], content: clockContent(now, timer) },
+    {
+      id: 'notes', anchor: [br[0] + g, tl[1] - h * 0.1, 0], content: notes.content(NOTES_W, NOTES_ROWS),
+      scroll: { first: notes.page * NOTES_ROWS, visible: NOTES_ROWS, total: notes.lines(NOTES_W).length },
+    },
+    {
+      id: 'inbox', anchor: [0, tl[1] + g * 0.6, 0], content: inbox.content(now, INBOX_W, INBOX_ROWS),
+      scroll: { first: inbox.scroll, visible: INBOX_ROWS, total: inbox.messages.length },
+    },
+  ]
+}
+
+/** Client-px bounding box of what the HUD can see on the screen plane. */
+function hudWindow(): { x0: number; y0: number; x1: number; y1: number } | null {
+  if (!pose) return null
+  const pts = hudFootprint(pose, hudModel(), ROWS * LINE_H)
+  if (pts.some(p => !p)) {
+    const r = stageRight()
+    return { x0: -1500, y0: -1500, x1: r + 1500, y1: innerHeight + 1500 }
+  }
+  const c = pts.map(p => worldToClient(p!))
+  return {
+    x0: Math.min(...c.map(p => p.x)), y0: Math.min(...c.map(p => p.y)),
+    x1: Math.max(...c.map(p => p.x)), y1: Math.max(...c.map(p => p.y)),
+  }
+}
+
+function updateLayer() {
+  layer = []
+  gazeCity = null
+  const cur = headCursor()
+  gazeClient = cur ? screenToClient(cur.sx, cur.sy) : null
+  if (settings.mode !== 'doc') for (const b of docBody.querySelectorAll('.gazed')) b.classList.remove('gazed')
+  if (!pose) return
+  const hud = hudModel()
+  const s = screenSetup()
+
+  if (settings.mode === 'panels') {
+    panels = buildPanels()
+    const f = spaceFrame(pose, hud, panels, settings.pins, focus, performance.now())
+    layer = f.items
+    if (f.focused === 'inbox' && focus.heldFor(performance.now()) > 1500) inbox.markRead()
+  } else if (settings.mode === 'map' && land) {
+    // Coastline dots ~11 HUD px apart: convert to client px at the current distance.
+    const hudPerClient = (focalPx(hud) * (s.widthCm / s.pxW)) / Math.max(20, pose.t[2])
+    const r = mapHudItems({
+      pose, hud, land, view: settings.map, stage: mapStage(), clientToWorld,
+      onScreen: { x0: 0, y0: 0, x1: stageRight(), y1: innerHeight },
+      window: hudWindow(), stepPx: 11 / hudPerClient, gaze: gazeClient, now: Date.now(),
+    })
+    layer = r.items
+    gazeCity = r.gazeCity
+  } else if (settings.mode === 'doc') {
+    const tl = screenPoint(s, 0, 0), br = screenPoint(s, s.pxW, s.pxH)
+    const col = docBody.getBoundingClientRect()
+    const vp = doc.getBoundingClientRect()
+    const cx = (col.left + col.right) / 2
+    layer = docHudItems({
+      pose, hud, geom: docGeom(),
+      barTop: [br[0] + 2.5, tl[1], 0], barBottom: [br[0] + 2.5, br[1], 0],
+      columnTop: clientToWorld(cx, vp.top), columnBottom: clientToWorld(cx, vp.bottom),
+      note: docNote(),
+    })
   }
 }
 
@@ -261,6 +630,7 @@ function statusText(): string {
 }
 
 function sendFrame(now: number) {
+  const idx = calibSamples.length
   lastFrameText = composeFrame(frameItems({
     mode: settings.mode,
     clock: Math.floor(now / 100),
@@ -270,6 +640,8 @@ function sendFrame(now: number) {
     outsetCm: settings.outsetCm,
     outline: settings.outline,
     status: statusText(),
+    layer,
+    calib: idx < CALIB_POINTS.length ? { point: CALIB_POINTS[idx], index: idx, total: CALIB_POINTS.length } : undefined,
   }))
   // Unchanged frames are not re-sent, but a 1 s keepalive covers a phone that
   // reconnected and missed the last one.
@@ -291,13 +663,26 @@ const hudCanvas = el<HTMLCanvasElement>('hud')
 const hctx = hudCanvas.getContext('2d')!
 const lmCanvas = el<HTMLCanvasElement>('landmarks')
 const lctx = lmCanvas.getContext('2d')!
+const wallCanvas = el<HTMLCanvasElement>('wall')
+const wctx = wallCanvas.getContext('2d')!
 
-/** Screen px → page px. Exact in fullscreen; approximate (browser chrome) otherwise. */
-function screenToClient(sx: number, sy: number) {
-  if (document.fullscreenElement) return { x: sx, y: sy }
-  const side = (window.outerWidth - window.innerWidth) / 2
-  const top = window.outerHeight - window.innerHeight - side
-  return { x: sx - window.screenX - side, y: sy - window.screenY - top }
+function drawTarget(cx: number, cy: number, label: string) {
+  octx.strokeStyle = '#fbbf24'
+  octx.lineWidth = 2
+  for (const r of [6, 18, 34]) {
+    octx.beginPath(); octx.arc(cx, cy, r, 0, Math.PI * 2); octx.stroke()
+  }
+  octx.beginPath()
+  octx.moveTo(cx - 50, cy); octx.lineTo(cx + 50, cy)
+  octx.moveTo(cx, cy - 50); octx.lineTo(cx, cy + 50)
+  octx.stroke()
+  if (label) {
+    octx.fillStyle = '#fbbf24'
+    octx.font = '14px ui-monospace, Consolas, monospace'
+    octx.textAlign = 'center'
+    octx.fillText(label, cx, cy + 72)
+    octx.textAlign = 'start'
+  }
 }
 
 function drawOverlay() {
@@ -310,25 +695,32 @@ function drawOverlay() {
   octx.clearRect(0, 0, innerWidth, innerHeight)
   const s = screenSetup()
 
-  if (settings.mode === 'aim') {
+  if (settings.mode === 'aim' || settings.mode === 'calib') {
     const c = screenToClient(s.pxW / 2, s.pxH / 2)
-    octx.strokeStyle = '#fbbf24'
-    octx.lineWidth = 2
-    for (const r of [6, 18, 34]) {
-      octx.beginPath(); octx.arc(c.x, c.y, r, 0, Math.PI * 2); octx.stroke()
-    }
-    octx.beginPath()
-    octx.moveTo(c.x - 50, c.y); octx.lineTo(c.x + 50, c.y)
-    octx.moveTo(c.x, c.y - 50); octx.lineTo(c.x, c.y + 50)
-    octx.stroke()
+    const label = settings.mode === 'calib' ? `calibration ${Math.min(calibSamples.length + 1, CALIB_POINTS.length)}/${CALIB_POINTS.length}` : 'aim'
+    drawTarget(c.x, c.y, label)
   }
 
   if (!pose) return
   const m = hudModel()
-  const hit = hitScreenPlane(eyePosition(pose, m), displayForward(pose, m))
-  if (!hit) return
-  const px = screenPixel(s, hit)
-  const c = screenToClient(px.sx, px.sy)
+
+  // What the glasses can see, outlined on the screen (looks good on video).
+  if (settings.footprint) {
+    const pts = hudFootprint(pose, m, ROWS * LINE_H)
+    if (pts.every(Boolean)) {
+      octx.strokeStyle = 'rgba(74, 222, 128, 0.55)'
+      octx.lineWidth = 1.5
+      octx.setLineDash([6, 5])
+      octx.beginPath()
+      pts.forEach((p, i) => { const c = worldToClient(p!); i ? octx.lineTo(c.x, c.y) : octx.moveTo(c.x, c.y) })
+      octx.closePath()
+      octx.stroke()
+      octx.setLineDash([])
+    }
+  }
+
+  if (!gazeClient) return
+  const c = gazeClient
   octx.strokeStyle = '#38bdf8'
   octx.lineWidth = 3
   octx.beginPath(); octx.arc(c.x, c.y, 14, 0, Math.PI * 2); octx.stroke()
@@ -336,17 +728,93 @@ function drawOverlay() {
   octx.beginPath(); octx.arc(c.x, c.y, 3, 0, Math.PI * 2); octx.fill()
 }
 
+/** The frame as the glasses lay it out, over a ghost of the monitor for world-lock checks. */
 function drawHudPreview() {
   hctx.fillStyle = '#000'
   hctx.fillRect(0, 0, SCREEN_W, SCREEN_H)
   hctx.strokeStyle = '#13261a'
+  hctx.lineWidth = 1
   for (let r = 1; r < ROWS; r++) {
     hctx.beginPath(); hctx.moveTo(0, r * LINE_H + 0.5); hctx.lineTo(SCREEN_W, r * LINE_H + 0.5); hctx.stroke()
+  }
+  if (pose) {
+    // Ghost monitor: where the real screen sits behind the HUD (not sent to the glasses).
+    const s = screenSetup(), m = hudModel()
+    const corners = [screenPoint(s, 0, 0), screenPoint(s, s.pxW, 0), screenPoint(s, s.pxW, s.pxH), screenPoint(s, 0, s.pxH)]
+    const pts = corners.map(p => projectToHud(pose!, m, p))
+    if (pts.every(Boolean)) {
+      hctx.strokeStyle = '#1e3a5f'
+      hctx.lineWidth = 2
+      hctx.beginPath()
+      pts.forEach((p, i) => (i ? hctx.lineTo(p!.x, p!.y) : hctx.moveTo(p!.x, p!.y)))
+      hctx.closePath()
+      hctx.stroke()
+    }
+    hctx.strokeStyle = '#334155'
+    hctx.beginPath()
+    hctx.moveTo(SCREEN_W / 2 - 8, SCREEN_H / 2); hctx.lineTo(SCREEN_W / 2 + 8, SCREEN_H / 2)
+    hctx.moveTo(SCREEN_W / 2, SCREEN_H / 2 - 8); hctx.lineTo(SCREEN_W / 2, SCREEN_H / 2 + 8)
+    hctx.stroke()
   }
   hctx.fillStyle = '#4ade80'
   hctx.font = '20px "Segoe UI Symbol", "Segoe UI", system-ui, sans-serif'
   hctx.textBaseline = 'middle'
   for (const g of layoutFrame(lastFrameText)) hctx.fillText(g.ch, g.x, g.y + LINE_H / 2)
+}
+
+/**
+ * Front-on view of the screen plane: the monitor, the panels, pins, and the
+ * patch the HUD currently covers. Shows the world-locked layout without
+ * glasses, and why content outside the monitor is only visible on a head turn.
+ */
+function drawWall() {
+  const W = wallCanvas.width, H = wallCanvas.height
+  wctx.fillStyle = '#070b0f'
+  wctx.fillRect(0, 0, W, H)
+  const s = screenSetup()
+  const tl = screenPoint(s, 0, 0), br = screenPoint(s, s.pxW, s.pxH)
+  const spanX = (br[0] - tl[0]) / 2 + settings.panelGapCm + 22
+  const midY = (tl[1] + br[1]) / 2
+  const k = Math.min(W / (2 * spanX), H / (tl[1] - br[1] + 2 * settings.panelGapCm + 16))
+  const X = (x: number) => W / 2 + x * k
+  const Y = (y: number) => H / 2 - (y - midY) * k
+
+  wctx.fillStyle = '#0f1d2b'
+  wctx.strokeStyle = '#38bdf8'
+  wctx.lineWidth = 1.5
+  wctx.fillRect(X(tl[0]), Y(tl[1]), (br[0] - tl[0]) * k, (tl[1] - br[1]) * k)
+  wctx.strokeRect(X(tl[0]), Y(tl[1]), (br[0] - tl[0]) * k, (tl[1] - br[1]) * k)
+  wctx.fillStyle = '#38bdf8'
+  wctx.beginPath(); wctx.arc(X(0), Y(0), 3, 0, Math.PI * 2); wctx.fill()
+
+  wctx.font = '11px ui-monospace, Consolas, monospace'
+  wctx.textAlign = 'center'
+  wctx.textBaseline = 'middle'
+  const ps = panels.length ? panels : buildPanels()
+  for (const p of ps) {
+    const focused = p.id === focus.focused && settings.mode === 'panels'
+    wctx.fillStyle = focused ? '#4ade80' : '#94a3b8'
+    wctx.fillText(p.id, X(p.anchor[0]), Y(p.anchor[1]))
+    wctx.fillRect(X(p.anchor[0]) - 2, Y(p.anchor[1]) + 8, 4, 4)
+  }
+  wctx.fillStyle = '#fbbf24'
+  for (const p of settings.pins) wctx.fillText('★', X(p[0]), Y(p[1]))
+
+  if (pose) {
+    const pts = hudFootprint(pose, hudModel(), ROWS * LINE_H)
+    if (pts.every(Boolean)) {
+      wctx.strokeStyle = '#4ade80'
+      wctx.fillStyle = 'rgba(74, 222, 128, 0.08)'
+      wctx.beginPath()
+      pts.forEach((p, i) => (i ? wctx.lineTo(X(p![0]), Y(p![1])) : wctx.moveTo(X(p![0]), Y(p![1]))))
+      wctx.closePath()
+      wctx.fill()
+      wctx.stroke()
+    }
+    wctx.strokeStyle = '#64748b'
+    wctx.beginPath(); wctx.arc(X(pose.t[0]), Y(pose.t[1]), 6, 0, Math.PI * 2); wctx.stroke()
+  }
+  wctx.textAlign = 'start'
 }
 
 function drawLandmarks() {
@@ -370,7 +838,7 @@ function renderPanel(now: number) {
     el('roll').textContent = `${f1(e.roll)}°`
     el('pos').textContent = `${f1(pose.t[0])}  ${f1(pose.t[1])}  ${pose.t[2].toFixed(1)}`
   }
-  el('face').textContent = pose ? 'tracking' : face ? 'no face' : 'loading model…'
+  el('face').textContent = settings.sim ? (pose ? 'simulated' : 'sim: move the mouse') : pose ? 'tracking' : face ? 'no face' : 'loading model…'
   el('face').className = pose ? 'ok' : 'bad'
   el('camfps').textContent = camFps.toFixed(1)
   el('infer').textContent = `${inferMs.toFixed(1)} ms${face ? ` (${face.delegate})` : ''}`
@@ -387,15 +855,24 @@ function renderPanel(now: number) {
   el('shown').textContent = `${stats.shown} ok / ${stats.failed} failed`
   el('input').textContent = stats.lastInput
   el('bytes').textContent = `${byteLength(lastFrameText)} B · #${seq}`
-  el('aimval').textContent = `yaw ${f1(settings.aim.yaw)}°  pitch ${f1(settings.aim.pitch)}°`
+  el('aimval').textContent = `yaw ${f1(settings.aim.yaw)}°  pitch ${f1(settings.aim.pitch)}°  roll ${f1(settings.aim.roll)}°  fov ${settings.hfovDeg}°`
+  el('focus').textContent = settings.mode === 'panels' ? (focus.focused ?? 'none') : '-'
+  el('inboxcount').textContent = `${inbox.messages.length} messages · ${inbox.unread} unread`
+  el('pincount').textContent = `${settings.pins.length} pins`
   for (const m of MODES) el(`mode-${m}`).classList.toggle('active', settings.mode === m)
   el('log').textContent = log.join('\n')
 }
 
 // ── Settings form ───────────────────────────────────────────────────────────
 
-const NUMERIC: (keyof Settings)[] = ['widthCm', 'cameraAboveTopCm', 'depthScale', 'hfovDeg', 'outsetCm']
-const BOOLEAN: (keyof Settings)[] = ['outline', 'status', 'smooth']
+const NUMERIC: (keyof Settings)[] = ['widthCm', 'cameraAboveTopCm', 'depthScale', 'hfovDeg', 'outsetCm', 'panelGapCm', 'leadMs']
+const BOOLEAN: (keyof Settings)[] = ['outline', 'status', 'smooth', 'footprint', 'sim']
+
+function setBool(k: (typeof BOOLEAN)[number], v: boolean) {
+  (settings[k] as boolean) = v
+  el<HTMLInputElement>(`set-${k}`).checked = v
+  saveSettings()
+}
 
 function bindSettings() {
   for (const k of NUMERIC) {
@@ -409,12 +886,37 @@ function bindSettings() {
   for (const k of BOOLEAN) {
     const input = el<HTMLInputElement>(`set-${k}`)
     input.checked = settings[k] as boolean
-    input.addEventListener('change', () => { (settings[k] as boolean) = input.checked; saveSettings() })
+    input.addEventListener('change', () => setBool(k, input.checked))
   }
   for (const m of MODES) el(`mode-${m}`).addEventListener('click', () => setMode(m))
-  el('btn-aim-reset').addEventListener('click', () => { settings.aim = { yaw: 0, pitch: 0 }; saveSettings(); note('aim reset') })
+  el('btn-aim-reset').addEventListener('click', () => {
+    settings.aim = { yaw: 0, pitch: 0, roll: 0 }
+    saveSettings()
+    note('aim reset')
+  })
+  el('btn-calib').addEventListener('click', () => setMode('calib'))
   el('btn-full').addEventListener('click', toggleFullscreen)
   el('btn-cam').addEventListener('click', () => void startCamera())
+  el('btn-hide').addEventListener('click', togglePanel)
+
+  const notesBox = el<HTMLTextAreaElement>('notes')
+  notesBox.value = notes.text
+  notesBox.addEventListener('input', () => {
+    notes.text = notesBox.value
+    try { localStorage.setItem(NOTES_KEY, notes.text) } catch { /* private window */ }
+  })
+  const notifyText = el<HTMLInputElement>('notify-text')
+  const send = () => {
+    const text = notifyText.value.trim()
+    if (!text) return
+    inbox.push({ from: 'laptop', text, at: Date.now() })
+    notifyText.value = ''
+  }
+  el('btn-notify').addEventListener('click', send)
+  notifyText.addEventListener('keydown', e => { if (e.key === 'Enter') send() })
+  el('btn-demo').addEventListener('click', () => inbox.pushDemo(Date.now()))
+  el('btn-pins').addEventListener('click', clearPins)
+  el('notify-url').textContent = `curl -d "build passed" "http://${location.host}/notify?from=CI"`
 }
 
 function toggleFullscreen() {
@@ -422,13 +924,39 @@ function toggleFullscreen() {
   else void document.documentElement.requestFullscreen()
 }
 
+function togglePanel() {
+  document.body.classList.toggle('panel-hidden')
+}
+
 document.addEventListener('keydown', e => {
-  if ((e.target as HTMLElement).tagName === 'INPUT') return
-  if (e.code === 'Space') { e.preventDefault(); onInput('click') }
+  const tag = (e.target as HTMLElement).tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return
+  const mode = settings.mode
+  if (e.code === 'Space') { e.preventDefault(); onInput('click', 'unknown') }
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault()
+    const dir = e.key === 'ArrowUp' ? -1 : 1
+    if (mode === 'panels' && focus.focused) panelScroll(focus.focused, dir)
+    else if (mode === 'doc') doc.scrollBy({ top: dir * 120, behavior: 'smooth' })
+    else if (mode === 'map') settings.map = panBy(settings.map, 0, -dir * 80)
+  }
+  else if (mode === 'map' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) settings.map = panBy(settings.map, e.key === 'ArrowLeft' ? 80 : -80, 0)
+  else if (mode === 'map' && (e.key === '+' || e.key === '=' || e.key === '-')) zoomMap(e.key === '-' ? -0.5 : 0.5)
+  else if (e.key === 'Backspace') undoCalib()
   else if (e.key === 'f') toggleFullscreen()
-  else if (e.key === 'o') { settings.outline = !settings.outline; el<HTMLInputElement>('set-outline').checked = settings.outline; saveSettings() }
-  else if (e.key === 's') { settings.status = !settings.status; el<HTMLInputElement>('set-status').checked = settings.status; saveSettings() }
+  else if (e.key === 'h') togglePanel()
+  else if (e.key === 'o') setBool('outline', !settings.outline)
+  else if (e.key === 's') setBool('status', !settings.status)
+  else if (e.key === 'v') setBool('footprint', !settings.footprint)
+  else if (e.key === 'm') setBool('sim', !settings.sim)
+  else if (e.key === 'p') dropPin()
+  else if (e.key === 'c') clearPins()
+  else if (e.key === 'n') inbox.pushDemo(Date.now())
   else if (e.key >= '1' && e.key <= String(MODES.length)) setMode(MODES[Number(e.key) - 1])
+})
+
+document.addEventListener('pointermove', e => {
+  mouseScreen = clientToScreen(e.clientX, e.clientY)
 })
 
 // ── Main loop ───────────────────────────────────────────────────────────────
@@ -437,18 +965,24 @@ let lastPanel = 0
 function frame() {
   const now = performance.now()
   track(now)
+  updateLayer()
   sendFrame(now)
+  drawStage()
   drawOverlay()
   drawHudPreview()
   if (now - lastPanel > 100) {
     lastPanel = now
     drawLandmarks()
+    drawWall()
     renderPanel(now)
   }
   requestAnimationFrame(frame)
 }
 
 bindSettings()
+bindMap()
+renderDoc()
+showStage()
 watchVideoFrames()
 note('starting camera + face landmarker…')
 void startCamera()

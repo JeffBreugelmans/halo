@@ -4,6 +4,7 @@
  * centre is the aim point.
  */
 html, body { height: 100%; margin: 0; }
+:root { --panel-w: min(600px, 46vw); }
 
 body {
   background: #0b0f14;
@@ -15,7 +16,7 @@ body {
 #overlay { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 10; }
 
 #panel {
-  position: fixed; top: 0; right: 0; bottom: 0; width: 600px; max-width: 46vw;
+  position: fixed; top: 0; right: 0; bottom: 0; width: var(--panel-w); z-index: 5;
   overflow-y: auto; box-sizing: border-box; padding: 12px;
   background: #0e141b; border-left: 1px solid #1b2733;
   display: flex; flex-direction: column; gap: 10px;
@@ -61,3 +62,52 @@ button.small { flex: 0; padding: 1px 8px; font-size: 11px; }
   margin: 0; min-height: 80px; flex: 1; overflow-y: auto; font-size: 11px; color: #8aa0b6;
   background: #070b0f; border: 1px solid #1b2733; border-radius: 5px; padding: 6px; white-space: pre-wrap;
 }
+
+#wall { width: 100%; margin-top: 6px; border: 1px solid #1b2733; border-radius: 4px; }
+
+body.panel-hidden { --panel-w: 0px; }
+body.panel-hidden #panel { display: none; }
+
+.row input[type=text] {
+  flex: 3; min-width: 0; font: inherit; background: #070b0f; color: #e6edf3;
+  border: 1px solid #2c3a4a; border-radius: 4px; padding: 3px 6px;
+}
+.hint { display: block; margin-top: 4px; font-size: 11px; color: #fbbf24; word-break: break-all; }
+label.stack { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; color: #6b7a8c; font-size: 11px; }
+textarea {
+  font: inherit; font-size: 12px; background: #070b0f; color: #e6edf3; border: 1px solid #2c3a4a;
+  border-radius: 4px; padding: 4px 6px; resize: vertical;
+}
+
+/* ── Stage: the laptop half of the map / doc scenes ───────────────────────── */
+
+#stage { position: fixed; inset: 0; z-index: 0; }
+#stage > * { display: none; }
+#stage[data-scene=map] #mapcanvas, #stage[data-scene=map] #mapinfo { display: block; }
+#stage[data-scene=doc] #doc { display: block; }
+
+#mapcanvas { position: absolute; inset: 0; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+#mapcanvas:active { cursor: grabbing; }
+#mapinfo {
+  position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: #6b7a8c;
+  background: rgba(7, 11, 15, .7); padding: 2px 8px; border-radius: 4px; pointer-events: none;
+}
+
+#doc {
+  position: absolute; top: 0; bottom: 0; left: 0; right: var(--panel-w);
+  overflow-y: scroll; background: #f6f4ee; color: #1f2328;
+  scrollbar-width: auto; scrollbar-color: #9aa4ae #e3e0d8;
+}
+#docbody {
+  max-width: 680px; margin: 0 auto; padding: 48px 32px 40vh;
+  font: 17px/1.6 Georgia, "Iowan Old Style", serif;
+}
+#docbody h1, #docbody h2, #docbody h3 { font-family: system-ui, "Segoe UI", sans-serif; line-height: 1.25; }
+#docbody h1 { font-size: 30px; margin: 1.6em 0 .5em; }
+#docbody h2 { font-size: 23px; margin: 1.5em 0 .4em; border-bottom: 1px solid #d8d4ca; padding-bottom: 4px; }
+#docbody h3 { font-size: 18px; margin: 1.2em 0 .3em; }
+#docbody code { font: 14px ui-monospace, Consolas, monospace; background: #e9e5da; padding: 1px 4px; border-radius: 3px; }
+#docbody pre { font: 13px/1.45 ui-monospace, Consolas, monospace; background: #e9e5da; padding: 10px 12px; border-radius: 5px; overflow-x: auto; }
+#docbody pre.row { padding: 3px 12px; margin: 0; border-radius: 0; }
+/* The block under the head cursor: its glossary note is in the glasses. */
+#docbody .gazed { box-shadow: -10px 0 0 -6px #38bdf8; }

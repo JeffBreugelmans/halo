@@ -6,14 +6,22 @@
   <title>spatialG2 Tracker</title>
 </head>
 <body>
+  <!-- What the laptop screen shows in map / doc mode; the glasses extend it. -->
+  <div id="stage" data-scene="">
+    <canvas id="mapcanvas"></canvas>
+    <div id="mapinfo"></div>
+    <div id="doc"><article id="docbody"></article></div>
+  </div>
+
   <canvas id="overlay"></canvas>
 
   <aside id="panel">
     <header>
       <h1>spatialG2 tracker</h1>
-      <span class="keys">F fullscreen · Space aim/tap · 1-4 mode · O outline · S status</span>
+      <span class="keys">F fullscreen · H hide panel · Space tap · 1-8 mode · M simulate head (mouse) · V footprint · O outline · S status · P pin · C clear pins · N demo message · ↑↓ scroll</span>
       <div class="row">
         <button id="btn-full">fullscreen</button>
+        <button id="btn-hide">hide panel (H)</button>
         <button id="btn-cam">restart camera</button>
       </div>
     </header>
@@ -50,9 +58,41 @@
         <button id="mode-test">1 test</button>
         <button id="mode-readout">2 readout</button>
         <button id="mode-aim">3 aim</button>
-        <button id="mode-world">4 world</button>
+        <button id="mode-calib">4 calib</button>
+      </div>
+      <div class="row modes">
+        <button id="mode-world">5 world</button>
+        <button id="mode-panels">6 panels</button>
+        <button id="mode-map">7 map</button>
+        <button id="mode-doc">8 doc</button>
       </div>
       <canvas id="hud" width="576" height="288"></canvas>
+      <canvas id="wall" width="576" height="230"></canvas>
+    </section>
+
+    <section>
+      <h2>Space</h2>
+      <div class="kv">
+        <span class="k">focused panel</span><span id="focus">-</span>
+        <span class="k">inbox</span><span id="inboxcount">-</span>
+        <span class="k">pins</span><span><span id="pincount">-</span> <button id="btn-pins" class="small">clear</button></span>
+      </div>
+      <div class="row">
+        <input id="notify-text" type="text" placeholder="send a notification to the inbox…" />
+        <button id="btn-notify" class="small">send</button>
+        <button id="btn-demo" class="small">demo</button>
+      </div>
+      <code id="notify-url" class="hint"></code>
+      <label class="stack">notes panel ("second screen")<textarea id="notes" rows="5"></textarea></label>
+    </section>
+
+    <section>
+      <h2>Calibration</h2>
+      <div class="kv">
+        <span class="k">HUD model</span><span><span id="aimval">-</span> <button id="btn-aim-reset" class="small">reset aim</button></span>
+        <span class="k">last fit</span><span id="calibres">-</span>
+      </div>
+      <div class="row"><button id="btn-calib">start 7-point calibration</button></div>
     </section>
 
     <section>
@@ -61,14 +101,15 @@
         <label>monitor width (cm, lit area)<input id="set-widthCm" type="number" step="0.1" /></label>
         <label>camera above top edge (cm)<input id="set-cameraAboveTopCm" type="number" step="0.1" /></label>
         <label>depth scale<input id="set-depthScale" type="number" step="0.01" /></label>
-        <label>HUD horizontal FOV (°, guess)<input id="set-hfovDeg" type="number" step="0.5" /></label>
+        <label>HUD horizontal FOV (°)<input id="set-hfovDeg" type="number" step="0.5" /></label>
         <label>corner marker outset (cm)<input id="set-outsetCm" type="number" step="0.5" /></label>
+        <label>panel gap from monitor (cm)<input id="set-panelGapCm" type="number" step="0.5" /></label>
+        <label>prediction lead (ms, 0 = off)<input id="set-leadMs" type="number" step="10" /></label>
+        <label class="check"><input id="set-sim" type="checkbox" /> simulate head (mouse)</label>
+        <label class="check"><input id="set-footprint" type="checkbox" /> HUD footprint</label>
         <label class="check"><input id="set-outline" type="checkbox" /> monitor outline</label>
         <label class="check"><input id="set-status" type="checkbox" /> status row</label>
         <label class="check"><input id="set-smooth" type="checkbox" /> smoothing</label>
-      </div>
-      <div class="kv">
-        <span class="k">aim offset</span><span><span id="aimval">-</span> <button id="btn-aim-reset" class="small">reset</button></span>
       </div>
     </section>
 

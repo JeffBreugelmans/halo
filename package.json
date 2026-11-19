@@ -16,10 +16,14 @@
     "@evenrealities/even_hub_sdk": "0.0.14",
     "@evenrealities/pretext": "^0.1.4",
     "@mediapipe/tasks-vision": "^1.1.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2",
     "ws": "^8.22.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
+    "@types/topojson-client": "^3.1.5",
+    "@types/topojson-specification": "^1.0.5",
     "@types/ws": "^8.18.2",
     "typescript": "^5.9.3",
     "vite": "^8.3.4",

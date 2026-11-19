@@ -8,7 +8,7 @@ const base: FrameInput = {
   mode: 'test',
   clock: 0,
   pose: null,
-  hud: { hfovDeg: 25, aim: { yaw: 0, pitch: 0 }, eyeOffset: [0, 0, 0] },
+  hud: { hfovDeg: 25, aim: { yaw: 0, pitch: 0, roll: 0 }, eyeOffset: [0, 0, 0] },
   screen: { widthCm: 30, cameraAboveTopCm: 1, pxW: 1920, pxH: 1080 },
   outsetCm: 1.5,
   outline: false,

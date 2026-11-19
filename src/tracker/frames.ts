@@ -7,14 +7,23 @@
  *           quickest feel for end-to-end latency.
  *  aim      a centre mark; line it up with the target on the laptop screen
  *           and tap (or press Space). Sets HudModel.aim.
+ *  calib    multi-point SPAAM: the crosshair moves between HUD positions,
+ *           each aligned with the same screen target and tapped (calib.ts).
  *  world    world-locked markers beside each monitor corner (+ optional
  *           dotted outline of the monitor). The point of the whole thing.
+ *  panels   clock, notes and inbox hanging beside the monitor (space.ts).
+ *  map      the laptop's world map continued past the bezel (map.ts).
+ *  doc      scroll bar, off-screen headings and glossary notes for the
+ *           document on the laptop screen (doc.ts).
+ *
+ * panels/map/doc need state or DOM measurements, so the tracker computes
+ * their items and passes them in as `layer`.
  */
 import { type Pose, eulerFromRotation } from '../shared/math'
 import { GLYPH, LINE_H, ROWS, SCREEN_H, SCREEN_W, rowY, type HudItem } from '../shared/hud'
 import { cornerAnchors, outlinePoints, projectToHud, type HudModel, type ScreenSetup } from './geometry'
 
-export const MODES = ['test', 'readout', 'aim', 'world'] as const
+export const MODES = ['test', 'readout', 'aim', 'calib', 'world', 'panels', 'map', 'doc'] as const
 export type Mode = (typeof MODES)[number]
 
 export interface FrameInput {
@@ -28,6 +37,10 @@ export interface FrameInput {
   outline: boolean
   /** Bottom-row status text, or '' for none. */
   status: string
+  /** Precomputed world-layer items for panels / map / doc. */
+  layer?: HudItem[]
+  /** Calibration progress: the crosshair to show and how far along we are. */
+  calib?: { point: HudItem; index: number; total: number }
 }
 
 const f1 = (v: number) => (v >= 0 ? '+' : '') + v.toFixed(1)
@@ -60,6 +73,22 @@ export function frameItems(inp: FrameInput): HudItem[] {
       items.push({ x: SCREEN_W / 2, y: SCREEN_H / 2, text: GLYPH.diamond })
       items.push({ x: SCREEN_W / 2, y: rowY(1), text: 'put the diamond on the target' })
       items.push({ x: SCREEN_W / 2, y: rowY(7), text: 'then tap' })
+      break
+    }
+    case 'calib': {
+      if (!inp.calib) { line(4, 'calibration done'); break }
+      const { point, index, total } = inp.calib
+      items.push(point)
+      // Instructions on whichever half the crosshair is not in.
+      const r = Math.floor(point.y / LINE_H) <= 4 ? 7 : 2
+      items.push({ x: SCREEN_W / 2, y: rowY(r), text: `${index + 1}/${total}  put ${GLYPH.diamond} on the target, tap` })
+      break
+    }
+    case 'panels':
+    case 'map':
+    case 'doc': {
+      if (!inp.pose) { line(4, 'no face'); break }
+      items.push(...(inp.layer ?? []))
       break
     }
     case 'world': {

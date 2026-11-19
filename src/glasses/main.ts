@@ -109,9 +109,14 @@ async function boot() {
     }
   })
 
-  display = new Display(bridge, { containerName: 'spatial' })
-  // Small seed, never a full frame (headgames rule 4).
-  const created = await display.create('spatialG2 - waiting for tracker')
+  // Small seed, never a full frame (headgames rule 4). `display` is published
+  // only once create() has resolved: pump(), foregroundEnter and the resync
+  // timer all key off it, and create() is not covered by Display's busy flag.
+  // A frame that arrives meanwhile (the tracker usually runs first) waits in
+  // `pending` and goes out on the pump() below. One bridge call at a time.
+  const d = new Display(bridge, { containerName: 'spatial' })
+  const created = await d.create('spatialG2 - waiting for tracker')
+  display = d
   note(`page create=${created}`)
   link.send({ t: 'status', bridge: 'ready', created })
   void pump()

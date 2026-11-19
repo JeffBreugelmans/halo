@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { rotationFromEuler, type Pose, type Vec3 } from '../shared/math'
-import { LINE_H, SCREEN_W, clipToScreen, composeFrame, layoutFrame, rowY, textWidth, truncate, wrapText } from '../shared/hud'
+import { LINE_H, SCREEN_W, clipToScreen, composeFrame, hudSafe, layoutFrame, rowY, textWidth, truncate, wrapText } from '../shared/hud'
 import type { HudModel } from './geometry'
 import { FocusTracker, indicator, layoutPanel, panelAt, scrollBar, spaceFrame, type Panel } from './space'
-import { FocusTimer, Inbox, Notes, clockContent } from './content'
+import { DEMO_NOTES, FocusTimer, Inbox, Notes, clockContent } from './content'
 
 const hud: HudModel = { hfovDeg: 25, aim: { yaw: 0, pitch: 0, roll: 0 }, eyeOffset: [0, 0, 0] }
 const head = (yaw: number, pitch = 0): Pose => ({ R: rotationFromEuler({ yaw, pitch, roll: 0 }), t: [0, -10, 55] })
@@ -44,6 +44,80 @@ describe('hud text helpers', () => {
     expect(t.endsWith('...')).toBe(true)
     expect(textWidth(t)).toBeLessThanOrEqual(100)
     expect(truncate('short', 100)).toBe('short')
+  })
+
+  const loneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+
+  it('never splits an emoji when wrapping or truncating', () => {
+    const lines = wrapText('😀'.repeat(10), 30)
+    expect(lines.length).toBeGreaterThan(1)
+    for (const l of lines) expect(loneSurrogate.test(l), JSON.stringify(l)).toBe(false)
+    expect(lines.join('')).toBe('😀'.repeat(10))
+    for (let w = 20; w < 120; w += 7) expect(loneSurrogate.test(truncate('ok 😀😀😀😀😀😀', w))).toBe(false)
+  })
+
+  it('truncate never returns more than the width asked for', () => {
+    for (const w of [0, 4, 6, 12, 14]) expect(textWidth(truncate('hello world', w))).toBeLessThanOrEqual(Math.max(w, 0) || 0)
+  })
+
+  it('hudSafe flattens line breaks and typographic characters', () => {
+    expect(hudSafe('spatialG2 — Plan')).toBe('spatialG2 - Plan')
+    expect(hudSafe('commit abc\n\n  fix: “quotes”…\ttab')).toBe('commit abc fix: "quotes"... tab')
+    expect(hudSafe('  \n ')).toBe('')
+  })
+
+  it('a line break inside an item cannot shift later rows', () => {
+    const f = composeFrame([
+      { x: 8, y: rowY(1), text: 'one\ntwo', align: 'left' },
+      { x: 8, y: rowY(2), text: 'row2', align: 'left' },
+    ])
+    const rows = f.split('\n')
+    expect(rows[1]).toContain('one two')
+    expect(rows[2]).toContain('row2')
+  })
+})
+
+/** Rows of the composed frame, the way the glasses receive them. */
+const composedRows = (items: Parameters<typeof composeFrame>[0]) => composeFrame(items).split('\n')
+
+describe('panels as the glasses see them (composed)', () => {
+  it('every notes line survives next to the scroll bar, on every page', () => {
+    const notes = new Notes(DEMO_NOTES)
+    const W = 260, R = 6
+    for (let page = 0; page < notes.pages(W, R); page++) {
+      notes.page = page
+      const p: Panel = {
+        id: 'notes', anchor: [0, 0, 0], content: notes.content(W, R),
+        scroll: { first: page * R, visible: R, total: notes.lines(W).length },
+      }
+      const l = layoutPanel(p, { x: 288, y: rowY(4) }, true)
+      const text = composeFrame(l.items)
+      for (const line of p.content.body) if (line.trim()) expect(text, `page ${page}: "${line}"`).toContain(line)
+      // And the bar itself is there: one glyph per visible row.
+      const barGlyphs = [...text].filter(ch => ch === '●' || ch === '·').length
+      expect(barGlyphs).toBe(R)
+    }
+  })
+
+  it('every inbox line survives next to the scroll bar', () => {
+    const inbox = new Inbox()
+    for (let i = 0; i < 8; i++) inbox.push({ from: 'CI', text: `build ${i} passed on main after a very long pipeline run`, at: 0 })
+    const c = inbox.content(0, 300, 4)
+    const p: Panel = { id: 'inbox', anchor: [0, 0, 0], content: c, scroll: { first: 0, visible: 4, total: 8 } }
+    const text = composeFrame(layoutPanel(p, { x: 288, y: rowY(4) }, true).items)
+    for (const line of c.body) expect(text).toContain(line)
+  })
+
+  it('a multi-line /notify message stays on one inbox row', () => {
+    const inbox = new Inbox()
+    inbox.push({ from: 'git', text: 'commit 1a2b3c\nAuthor: someone\n\n    Fix the thing', at: 0 })
+    inbox.push({ from: 'CI', text: 'second', at: 0 })
+    const c = inbox.content(0, 400, 4)
+    expect(c.body.every(l => !/[\n\r\t]/.test(l))).toBe(true)
+    const rows = composedRows(layoutPanel({ id: 'inbox', anchor: [0, 0, 0], content: c }, { x: 288, y: rowY(4) }, true).items)
+    expect(rows.findIndex(r => r.includes('second'))).toBe(rows.findIndex(r => r.includes('commit')) - 1)
+    inbox.push({ from: 'x', text: ' \n ', at: 0 })
+    expect(inbox.messages).toHaveLength(2) // blank messages are ignored
   })
 })
 

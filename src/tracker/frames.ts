@@ -40,7 +40,7 @@ export interface FrameInput {
   /** Precomputed world-layer items for panels / map / doc. */
   layer?: HudItem[]
   /** Calibration progress: the crosshair to show and how far along we are. */
-  calib?: { point: HudItem; index: number; total: number }
+  calib?: { point: HudItem; index: number; total: number; message?: string }
 }
 
 const f1 = (v: number) => (v >= 0 ? '+' : '') + v.toFixed(1)
@@ -77,11 +77,13 @@ export function frameItems(inp: FrameInput): HudItem[] {
     }
     case 'calib': {
       if (!inp.calib) { line(4, 'calibration done'); break }
-      const { point, index, total } = inp.calib
+      const { point, index, total, message } = inp.calib
       items.push(point)
-      // Instructions on whichever half the crosshair is not in.
-      const r = Math.floor(point.y / LINE_H) <= 4 ? 7 : 2
-      items.push({ x: SCREEN_W / 2, y: rowY(r), text: `${index + 1}/${total}  put ${GLYPH.diamond} on the target, tap` })
+      // Instructions on whichever half the crosshair is not in. Words only: a
+      // second ◆ in the text would be a second crosshair to align.
+      const r = Math.floor(point.y / LINE_H) <= 4 ? 6 : 1
+      items.push({ x: SCREEN_W / 2, y: rowY(r), text: message ?? `${index + 1}/${total}  diamond on the target, tap` })
+      if (index > 0) items.push({ x: SCREEN_W / 2, y: rowY(r + 1), text: 'swipe up: undo' })
       break
     }
     case 'panels':

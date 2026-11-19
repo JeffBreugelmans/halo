@@ -16,7 +16,7 @@
  *
  * Pure apart from FocusTracker's own state; time is passed in.
  */
-import { GLYPH, LINE_H, ROWS, SCREEN_H, SCREEN_W, rowY, textWidth, type HudItem } from '../shared/hud'
+import { GLYPH, LINE_H, ROWS, SCREEN_H, SCREEN_W, SPACE_W, rowY, textWidth, type HudItem } from '../shared/hud'
 import type { Pose, Vec3 } from '../shared/math'
 import { projectToHud, toDisplay, type HudModel } from './geometry'
 import type { PanelContent } from './content'
@@ -74,7 +74,13 @@ export function layoutPanel(p: Panel, at: { x: number; y: number }, expanded: bo
   const header = `${RULE} ${c.title} ${RULE}`
   const bodyW = c.body.reduce((m, l) => Math.max(m, textWidth(l)), 0)
   const bar = p.scroll && p.scroll.total > p.scroll.visible
-  const w = Math.max(textWidth(header), bodyW + (bar ? 16 : 0))
+  // composeFrame drops an item that comes within one space of another on its
+  // row, so the bar glyph needs more than SPACE_W of gap after the widest line.
+  const dotW = textWidth(GLYPH.dot)
+  const barW = bar ? SPACE_W + 2 + dotW : 0
+  // Rounded up to 20 px so the block doesn't shift sideways every time a line's
+  // width changes by a few px (the clock's seconds, the focus timer).
+  const w = Math.ceil(Math.max(textWidth(header), bodyW + barW) / 20) * 20
   const left = at.x - w / 2
   const rows = Math.max(c.body.length, bar ? p.scroll!.visible : 0)
   // Expanded, the whole block is centred on the anchor row, so looking at a
@@ -82,7 +88,7 @@ export function layoutPanel(p: Panel, at: { x: number; y: number }, expanded: bo
   const h0 = r0 - Math.floor((1 + rows) / 2)
   const items: HudItem[] = [{ x: at.x, y: rowY(h0), text: header, clip: true }]
   c.body.forEach((text, i) => { if (text.trim()) items.push({ x: left, y: rowY(h0 + 1 + i), text, align: 'left', clip: true }) })
-  if (bar) items.push(...scrollBar(left + w - 4, h0 + 1, p.scroll!.visible, p.scroll!))
+  if (bar) items.push(...scrollBar(left + w - dotW / 2, h0 + 1, p.scroll!.visible, p.scroll!))
   return { id: p.id, expanded, items, rect: { x0: left, y0: h0 * LINE_H, x1: left + w, y1: (h0 + 1 + rows) * LINE_H } }
 }
 

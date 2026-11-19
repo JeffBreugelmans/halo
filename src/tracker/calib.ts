@@ -152,6 +152,32 @@ export function solveCalibration(samples: CalibSample[], init: HudModel): CalibR
   }
 }
 
+/**
+ * Above this RMS the fit counts as a failed calibration. 40 px is about 1.8° at
+ * a 25° FOV (f ≈ 1300 px). Simulated with ±4 px tap error over 29 seeds:
+ * - Uniform pose jitter of ±1° gives at most 24 px; ±1.5° gives at most 37 px.
+ * - Taps made without moving the head give about 146 px.
+ * Re-check once real taps have been measured.
+ */
+export const MAX_RMS_PX = 40
+/** A fitted FOV outside this range means the taps did not constrain it. */
+export const FOV_RANGE = [12, 45] as const
+
+/**
+ * Whether a fit is good enough to replace the current aim and FOV, and if not,
+ * why not. Catches:
+ * - Taps made without turning the head: the FOV is unobservable, and the
+ *   solver either stays put or runs off to a bound.
+ * - A bad tap or a sign error: large residuals.
+ */
+export function judgeCalibration(r: CalibResult): { ok: true } | { ok: false; reason: string } {
+  const finite = [r.aim.yaw, r.aim.pitch, r.aim.roll, r.hfovDeg, r.rmsPx].every(Number.isFinite)
+  if (!finite) return { ok: false, reason: 'fit failed' }
+  if (r.rmsPx > MAX_RMS_PX) return { ok: false, reason: `error too large (${r.rmsPx.toFixed(0)} px)` }
+  if (r.hfovDeg < FOV_RANGE[0] || r.hfovDeg > FOV_RANGE[1]) return { ok: false, reason: `FOV ${r.hfovDeg.toFixed(0)}° is implausible` }
+  return { ok: true }
+}
+
 // ── Pose history ────────────────────────────────────────────────────────────
 
 /** Recent poses with timestamps, for picking the pose from before a tap. */
@@ -166,14 +192,20 @@ export class PoseHistory {
 
   /**
    * Mean pose over [t - fromMs, t - toMs]. Euler-averaged, which is fine for
-   * the few degrees of spread in a held pose. Falls back to the newest pose
-   * before the window end, or null if there is none.
+   * the few degrees of spread in a held pose.
+   *
+   * With an empty window (camera hiccup), falls back to the newest pose before
+   * the window end, but only if it is at most maxStaleMs old. Otherwise null:
+   * - Without the age limit, a tap long after the face was lost would calibrate
+   *   against a pose from whenever tracking stopped.
+   * - Poses newer than the window end are never used; those are the tap jerk
+   *   the window exists to avoid.
    */
-  around(t: number, fromMs = 600, toMs = 250): Pose | null {
+  around(t: number, fromMs = 600, toMs = 250, maxStaleMs = 1000): Pose | null {
     const win = this.buf.filter(b => b.t >= t - fromMs && b.t <= t - toMs)
     if (!win.length) {
-      const before = this.buf.filter(b => b.t <= t - toMs)
-      return before.length ? before[before.length - 1].pose : this.buf.length ? this.buf[this.buf.length - 1].pose : null
+      const before = this.buf.filter(b => b.t <= t - toMs && b.t >= t - maxStaleMs)
+      return before.length ? before[before.length - 1].pose : null
     }
     const e = { yaw: 0, pitch: 0, roll: 0 }
     const tr: Vec3 = [0, 0, 0]

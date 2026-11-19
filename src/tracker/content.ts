@@ -7,7 +7,7 @@
  *  inbox  notifications: a scripted demo feed plus anything POSTed to /notify
  *  notes  a "second screen": pasted text, word-wrapped and paged
  */
-import { GLYPH, textWidth, truncate, wrapText } from '../shared/hud'
+import { GLYPH, hudSafe, textWidth, truncate, wrapText } from '../shared/hud'
 
 export interface PanelContent {
   /** One line, shown while the panel is not focused. */
@@ -96,8 +96,11 @@ export class Inbox {
   scroll = 0
   private demoNext = 0
 
+  /** Text is flattened to one line (hudSafe): /notify bodies are often multi-line. */
   push(m: Message) {
-    this.messages.unshift(m)
+    const text = hudSafe(m.text)
+    if (!text) return
+    this.messages.unshift({ from: hudSafe(m.from) || 'notify', text, at: m.at })
     if (this.messages.length > 50) this.messages.pop()
     this.unread++
     this.scroll = 0

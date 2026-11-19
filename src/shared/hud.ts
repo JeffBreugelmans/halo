@@ -49,10 +49,33 @@ export interface HudItem {
   clip?: boolean
 }
 
-const SPACE_W = getTextWidth(' ') || 5
+export const SPACE_W = getTextWidth(' ') || 5
 
 export function textWidth(s: string): number {
   return getTextWidth(s) || s.length * 12
+}
+
+/**
+ * Make outside text (notifications, pasted notes, document headings) safe to
+ * draw on one HUD row:
+ * - Common typographic characters become their ASCII look-alikes, since only
+ *   GLYPH is device-confirmed (— and – become -, curly quotes become straight
+ *   ones, … becomes ..., and NBSP becomes a space).
+ * - Every run of whitespace, line breaks included, becomes one space. A '\n'
+ *   inside an item would otherwise split its row and shift the whole frame down.
+ * - Control characters are dropped.
+ * Emoji and other non-ASCII characters are kept: they may show as tofu, but
+ * they are the user's own text.
+ */
+export function hudSafe(text: string): string {
+  return text
+    .replace(/[–—−]/g, '-')
+    .replace(/[‘’‛]/g, "'")
+    .replace(/[“”‟]/g, '"')
+    .replace(/…/g, '...')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 /** Centre y of a text row, for HudItem.y. */
@@ -68,7 +91,8 @@ export function composeFrame(items: HudItem[]): string {
     const it = items[i]
     const r = Math.floor(it.y / LINE_H)
     if (r < 0 || r >= ROWS) continue
-    let text = it.text
+    // A line break inside an item would split its row and push every later row down.
+    let text = /[\r\n]/.test(it.text) ? it.text.replace(/[\r\n]+/g, ' ') : it.text
     let w = textWidth(text)
     let left = it.align === 'left' ? it.x : it.x - w / 2
     if (it.clip && (left < 0 || left + w > SCREEN_W)) {
@@ -115,7 +139,10 @@ export function clipToScreen(text: string, left: number): { text: string; left: 
   return chars.length ? { text: chars.join(''), left: x } : null
 }
 
-/** Greedy word wrap to a pixel width. Blank lines are kept; over-long words are broken. */
+/**
+ * Greedy word wrap to a pixel width. Blank lines are kept; over-long words are
+ * broken. Splits by code point, so an emoji is never cut in half.
+ */
 export function wrapText(text: string, maxPx: number): string[] {
   const out: string[] = []
   for (const para of text.replace(/\r/g, '').split('\n')) {
@@ -124,25 +151,35 @@ export function wrapText(text: string, maxPx: number): string[] {
       const cand = line ? `${line} ${word}` : word
       if (textWidth(cand) <= maxPx) { line = cand; continue }
       if (line) out.push(line)
-      line = word
-      while (textWidth(line) > maxPx && line.length > 1) {
-        let n = line.length - 1
-        while (n > 1 && textWidth(line.slice(0, n)) > maxPx) n--
-        out.push(line.slice(0, n))
-        line = line.slice(n)
+      let chars = Array.from(word)
+      while (chars.length > 1 && textWidth(chars.join('')) > maxPx) {
+        let n = chars.length - 1
+        while (n > 1 && textWidth(chars.slice(0, n).join('')) > maxPx) n--
+        out.push(chars.slice(0, n).join(''))
+        chars = chars.slice(n)
       }
+      line = chars.join('')
     }
     out.push(line)
   }
   return out
 }
 
-/** Cut a line to a pixel width, marking the cut with '...'. */
+/**
+ * Cut a line to a pixel width, marking the cut with '...'. Code-point safe. If
+ * even '...' does not fit, returns as many dots as do (possibly '').
+ */
 export function truncate(text: string, maxPx: number): string {
   if (textWidth(text) <= maxPx) return text
-  let n = text.length
-  while (n > 0 && textWidth(text.slice(0, n).trimEnd() + '...') > maxPx) n--
-  return text.slice(0, n).trimEnd() + '...'
+  const chars = Array.from(text)
+  let n = chars.length
+  while (n > 0 && textWidth(chars.slice(0, n).join('').trimEnd() + '...') > maxPx) n--
+  if (n === 0) {
+    let dots = '...'
+    while (dots && textWidth(dots) > maxPx) dots = dots.slice(1)
+    return dots
+  }
+  return chars.slice(0, n).join('').trimEnd() + '...'
 }
 
 /**

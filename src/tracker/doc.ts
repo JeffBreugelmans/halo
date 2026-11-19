@@ -13,7 +13,7 @@
  *
  * DOM-free: the caller measures the page and supplies client→world.
  */
-import { GLYPH, LINE_H, SCREEN_W, rowY, textWidth, truncate, wrapText, type HudItem } from '../shared/hud'
+import { GLYPH, LINE_H, SCREEN_W, SPACE_W, hudSafe, rowY, textWidth, truncate, wrapText, type HudItem } from '../shared/hud'
 import type { Pose, Vec3 } from '../shared/math'
 import { projectToHud, type HudModel } from './geometry'
 
@@ -69,13 +69,19 @@ export function docHudItems(inp: DocHudInput): HudItem[] {
     for (const x of rows) {
       items.push({ x: lerpX(rowY(x.r)), y: rowY(x.r), text: thumbRows.includes(x) ? GLYPH.dot : GLYPH.mid })
     }
-    // Section labels right of the bar. Earlier sections first; a later one on the same row loses.
+    // Section labels right of the bar, starting more than one space clear of the
+    // widest bar glyph (composeFrame drops whichever of two touching items it
+    // meets first). Later items win a row, so the current section goes last:
+    // its ◆ survives a neighbouring heading on the same row.
     const cur = currentSection(g)
-    g.headings.forEach((h, i) => {
+    const gap = textWidth(GLYPH.dot) / 2 + SPACE_W + 3
+    const label = (h: DocHeading, i: number): HudItem => {
       const y = t.y + (b.y - t.y) * (h.y / total)
       const mark = i === cur ? GLYPH.diamond : GLYPH.dash
-      items.push({ x: lerpX(y) + 12, y, text: truncate(`${mark} ${h.text}`, 200), align: 'left', clip: true })
-    })
+      return { x: lerpX(y) + gap, y, text: truncate(`${mark} ${hudSafe(h.text)}`, 200), align: 'left', clip: true }
+    }
+    g.headings.forEach((h, i) => { if (i !== cur) items.push(label(h, i)) })
+    if (cur >= 0) items.push(label(g.headings[cur], cur))
   }
 
   // Off-screen headings, stacked outward from the column's top and bottom edges.
@@ -84,11 +90,11 @@ export function docHudItems(inp: DocHudInput): HudItem[] {
   const top = at(inp.columnTop), bottom = at(inp.columnBottom)
   if (top) {
     const r = Math.floor(top.y / LINE_H)
-    above.forEach((h, i) => items.push({ x: top.x, y: rowY(r - 1 - i), text: truncate(`^ ${h.text}`, 300), clip: true }))
+    above.forEach((h, i) => items.push({ x: top.x, y: rowY(r - 1 - i), text: truncate(`^ ${hudSafe(h.text)}`, 300), clip: true }))
   }
   if (bottom) {
     const r = Math.floor(bottom.y / LINE_H)
-    below.forEach((h, i) => items.push({ x: bottom.x, y: rowY(r + 1 + i), text: truncate(`v ${h.text}`, 300), clip: true }))
+    below.forEach((h, i) => items.push({ x: bottom.x, y: rowY(r + 1 + i), text: truncate(`v ${hudSafe(h.text)}`, 300), clip: true }))
   }
 
   // Glossary note last, so it wins its rows.
@@ -178,7 +184,8 @@ export function markdownToHtml(md: string): string {
     if (h) { flush(); out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`); continue }
     if (line.startsWith('|')) {
       flush()
-      if (!/^\|[\s|:-]+\|$/.test(line)) out.push(`<pre class="row">${esc(line.split('|').slice(1, -1).map(c => c.trim()).join('  ·  '))}</pre>`)
+      // Cells get the same inline formatting as text (inline() escapes first).
+      if (!/^\|[\s|:-]+\|$/.test(line)) out.push(`<pre class="row">${line.split('|').slice(1, -1).map(c => inline(c.trim())).join('  ·  ')}</pre>`)
       continue
     }
     const li = /^\s*[-*]\s+(.*)$/.exec(line) ?? /^\s*\d+\.\s+(.*)$/.exec(line)

@@ -19,7 +19,7 @@ import {
 } from '../shared/math'
 import { LINE_H, ROWS, SCREEN_H, SCREEN_W, byteLength, composeFrame, layoutFrame, type HudItem } from '../shared/hud'
 import { RelayLink } from '../shared/link'
-import type { InputSource, Notify, ToGlasses, ToTracker } from '../shared/protocol'
+import type { GlassesInput, InputSource, Notify, ToGlasses, ToTracker } from '../shared/protocol'
 import {
   aimAt, displayForward, eyePosition, focalPx, hitScreenPlane, hudFootprint, projectToHud, screenPixel, screenPoint,
   type HudModel, type ScreenSetup,
@@ -30,7 +30,8 @@ import { DEMO_NOTES, FocusTimer, Inbox, Notes, clockContent } from './content'
 import { drawMap, fromClient, loadLand, mapHudItems, panBy, zoomAt, type MapView } from './map'
 import type { City } from './cities'
 import { docHudItems, markdownToHtml, noteLines, termsIn, type DocGeom } from './doc'
-import { CALIB_POINTS, PoseHistory, glyphCentre, solveCalibration, type CalibSample } from './calib'
+import { CALIB_POINTS, PoseHistory, glyphCentre, judgeCalibration, solveCalibration, type CalibSample } from './calib'
+import { route } from './routing'
 import planMd from '../../docs/PLAN.md?raw'
 import readmeMd from '../../README.md?raw'
 import './tracker.css'
@@ -143,8 +144,11 @@ let gazeClient: { x: number; y: number } | null = null
 /** Mouse position in screen px, for the simulated head. */
 let mouseScreen: { sx: number; sy: number } | null = null
 
-// Calibration
+// Calibration. Taps survive leaving calib mode (a stray swipe must not throw
+// them away); they are cleared when a fit completes or via the Setup button.
 let calibSamples: CalibSample[] = []
+/** Shown on the glasses' calibration screen until `until` (performance.now ms). */
+let calibMsg: { text: string; until: number } | null = null
 
 const log: string[] = []
 function note(msg: string) {
@@ -197,7 +201,6 @@ setInterval(() => link.send({ t: 'ping', id: Date.now(), sentAt: performance.now
 // ── Interaction ─────────────────────────────────────────────────────────────
 
 function setMode(mode: Mode) {
-  if (mode === 'calib') calibSamples = []
   settings.mode = mode
   saveSettings()
   showStage()
@@ -225,17 +228,30 @@ function captureAim() {
 
 function captureCalib() {
   const p = history.around(performance.now())
-  if (!p) { note('calib: no face — tap ignored'); return }
+  if (!p) {
+    note('calib: no face — tap ignored')
+    calibMsg = { text: 'no face - hold still, tap again', until: performance.now() + 2500 }
+    return
+  }
   const point = CALIB_POINTS[calibSamples.length]
   calibSamples.push({ pose: p, hud: glyphCentre(point), target: centreTarget() })
+  calibMsg = null
   note(`calib: sample ${calibSamples.length}/${CALIB_POINTS.length}`)
   if (calibSamples.length < CALIB_POINTS.length) return
   const r = solveCalibration(calibSamples, hudModel())
+  calibSamples = []
+  const verdict = judgeCalibration(r)
+  el('calibres').textContent = `${verdict.ok ? '' : 'REJECTED · '}rms ${r.rmsPx.toFixed(1)} px · worst ${Math.max(...r.errors).toFixed(1)} px · fov ${r.hfovDeg.toFixed(1)}°`
+  if (!verdict.ok) {
+    // Keep the previous aim and FOV, and start over.
+    note(`calibration rejected: ${verdict.reason}; aim and FOV unchanged`)
+    calibMsg = { text: `rejected: ${verdict.reason}. again`, until: performance.now() + 5000 }
+    return
+  }
   settings.aim = r.aim
   settings.hfovDeg = Math.round(r.hfovDeg * 10) / 10
   el<HTMLInputElement>('set-hfovDeg').value = String(settings.hfovDeg)
   saveSettings()
-  el('calibres').textContent = `rms ${r.rmsPx.toFixed(1)} px · worst ${Math.max(...r.errors).toFixed(1)} px · fov ${r.hfovDeg.toFixed(1)}°`
   note(`calibrated: fov ${r.hfovDeg.toFixed(1)}°, aim ${r.aim.yaw.toFixed(1)}/${r.aim.pitch.toFixed(1)}/${r.aim.roll.toFixed(1)}°, rms ${r.rmsPx.toFixed(1)} px`)
   setMode('world')
 }
@@ -286,35 +302,29 @@ function panelScroll(id: string, dir: 1 | -1) {
   else if (id === 'inbox') inbox.scrollBy(dir)
 }
 
-/**
- * Glasses input. The R1 ring drives the laptop screen (scroll the doc, zoom
- * the map); the temple touchpads drive the glasses UI. When the host does not
- * say where a touch came from ('unknown'), scrolls in map/doc go to the screen.
- */
-function onInput(kind: string, source: InputSource = 'unknown') {
-  const temple = source === 'left' || source === 'right'
-  const dir = kind === 'scrollUp' ? -1 : 1
-  const mode = settings.mode
-  if (kind === 'double') { note('glasses: double-tap (exit)'); return }
-  if (kind === 'hold') { settings.status = !settings.status; saveSettings(); return }
-  if (kind === 'holdRelease') return
-
-  if (kind === 'click') {
-    if (mode === 'aim') captureAim()
-    else if (mode === 'calib') captureCalib()
-    else if (mode === 'panels') focus.focused ? panelAction(focus.focused) : dropPin()
-    else if (mode === 'map') centreMapOnGaze()
-    else setMode('aim')
-    return
+/** Glasses input (and Space as a tap). The rules live in routing.ts. */
+function onInput(kind: GlassesInput, source: InputSource = 'unknown') {
+  if (kind === 'double') note('glasses: double-tap (exit)')
+  const a = route(kind, source, {
+    mode: settings.mode,
+    focused: settings.mode === 'panels' ? focus.focused : null,
+    calibSamples: calibSamples.length,
+  })
+  switch (a.do) {
+    case 'none': return
+    case 'toggleStatus': return setBool('status', !settings.status)
+    case 'captureAim': return captureAim()
+    case 'captureCalib': return captureCalib()
+    case 'undoCalib': return undoCalib()
+    case 'panelAction': return panelAction(a.id)
+    case 'dropPin': return dropPin()
+    case 'centreMap': return centreMapOnGaze()
+    case 'setMode': return setMode(a.mode)
+    case 'cycleMode': return cycleMode(a.dir)
+    case 'panelScroll': return panelScroll(a.id, a.dir)
+    case 'scrollDoc': return scrollDoc(a.dir)
+    case 'zoomMap': return zoomMap(a.dz)
   }
-  // scrollUp / scrollDown
-  if (mode === 'panels' && focus.focused) { panelScroll(focus.focused, dir); return }
-  if ((mode === 'doc' || mode === 'map') && !temple) {
-    if (mode === 'doc') scrollDoc(dir)
-    else zoomMap(dir === -1 ? 0.5 : -0.5)
-    return
-  }
-  cycleMode(dir)
 }
 
 // ── Tracking ────────────────────────────────────────────────────────────────
@@ -396,6 +406,23 @@ function watchVideoFrames() {
   video.requestVideoFrameCallback(onFrame)
 }
 
+/**
+ * Drop the pose once no face has been seen for FACE_TIMEOUT_MS. Checked on
+ * every animation frame, not only on new camera frames. Otherwise a stalled
+ * webcam, a model that never loaded, or switching sim off would freeze the
+ * last pose on the HUD and still report "tracking".
+ */
+const FACE_TIMEOUT_MS = 300
+function expirePose(now: number) {
+  if (now - lastFaceAt <= FACE_TIMEOUT_MS || (!pose && !rawPose)) return
+  pose = rawPose = null
+  landmarks = null
+  filters.reset()
+  predictors.yaw.reset(); predictors.pitch.reset()
+  // Calibration taps must not reach back to a pose from before the loss.
+  history.clear()
+}
+
 function track(now: number) {
   if (settings.sim) {
     const p = simulatedPose()
@@ -403,6 +430,7 @@ function track(now: number) {
     if (p) { history.push(now, p); lastFaceAt = now }
     return
   }
+  expirePose(now)
   if (!face || video.readyState < 2) return
   if (HAS_RVFC) {
     if (!newVideoFrame) return
@@ -422,10 +450,6 @@ function track(now: number) {
     history.push(now, filtered)
     pose = predict(filtered, now / 1000)
     lastFaceAt = now
-  } else if (now - lastFaceAt > 300) {
-    pose = rawPose = null
-    filters.reset()
-    predictors.yaw.reset(); predictors.pitch.reset()
   }
 }
 
@@ -641,7 +665,12 @@ function sendFrame(now: number) {
     outline: settings.outline,
     status: statusText(),
     layer,
-    calib: idx < CALIB_POINTS.length ? { point: CALIB_POINTS[idx], index: idx, total: CALIB_POINTS.length } : undefined,
+    calib: idx < CALIB_POINTS.length
+      ? {
+          point: CALIB_POINTS[idx], index: idx, total: CALIB_POINTS.length,
+          message: calibMsg && now < calibMsg.until ? calibMsg.text : undefined,
+        }
+      : undefined,
   }))
   // Unchanged frames are not re-sent, but a 1 s keepalive covers a phone that
   // reconnected and missed the last one.
@@ -894,7 +923,11 @@ function bindSettings() {
     saveSettings()
     note('aim reset')
   })
-  el('btn-calib').addEventListener('click', () => setMode('calib'))
+  el('btn-calib').addEventListener('click', () => {
+    calibSamples = []
+    calibMsg = null
+    setMode('calib')
+  })
   el('btn-full').addEventListener('click', toggleFullscreen)
   el('btn-cam').addEventListener('click', () => void startCamera())
   el('btn-hide').addEventListener('click', togglePanel)
@@ -928,9 +961,18 @@ function togglePanel() {
   document.body.classList.toggle('panel-hidden')
 }
 
+/** True when keys should go to a focused text field rather than the shortcuts. */
+function typingInto(t: EventTarget | null): boolean {
+  if (!(t instanceof HTMLElement)) return false
+  if (t.tagName === 'TEXTAREA' || t.isContentEditable) return true
+  if (t.tagName !== 'INPUT') return false
+  // Checkboxes and buttons keep the shortcuts, so Space still taps after you
+  // click "sim". Without this, Space would toggle the checkbox instead.
+  return !['checkbox', 'radio', 'button', 'submit', 'range', 'color'].includes((t as HTMLInputElement).type)
+}
+
 document.addEventListener('keydown', e => {
-  const tag = (e.target as HTMLElement).tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA') return
+  if (typingInto(e.target)) return
   const mode = settings.mode
   if (e.code === 'Space') { e.preventDefault(); onInput('click', 'unknown') }
   else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {

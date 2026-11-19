@@ -93,9 +93,10 @@ export function loadLand(): Land {
     const g = f.geometry
     const polys = g.type === 'MultiPolygon' ? g.coordinates : g.type === 'Polygon' ? [g.coordinates] : []
     for (const poly of polys) for (const ring of poly) {
-      const a = new Float64Array(ring.length * 2)
+      const pts = unwrapRing(ring as [number, number][])
+      const a = new Float64Array(pts.length * 2)
       const b = new Float64Array([Infinity, Infinity, -Infinity, -Infinity])
-      ring.forEach(([lon, lat], i) => {
+      pts.forEach(([lon, lat], i) => {
         const [x, y] = project(lon, lat)
         a[i * 2] = x; a[i * 2 + 1] = y
         b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y)
@@ -106,18 +107,68 @@ export function loadLand(): Land {
   return (landCache = { rings, boxes })
 }
 
+/**
+ * Make a ring's longitudes continuous across the antimeridian. world-atlas has
+ * rings (Fiji, Chukotka, Wrangel, Antarctica) with segments that jump from
+ * about +179° to -180°. Drawn as they are, each jump becomes a line straight
+ * across the world. After unwrapping, a ring may extend a little past ±180°;
+ * the neighbouring world copy draws that part.
+ *
+ * A ring that goes around a pole (Antarctica) crosses an odd number of times
+ * and ends 360° from where it started. It is closed along the pole, which
+ * projects onto the map's top or bottom edge (MAX_LAT). sampleCoast skips
+ * those edge segments, so they are filled but not drawn as coast.
+ */
+export function unwrapRing(ring: [number, number][]): [number, number][] {
+  const out: [number, number][] = []
+  let off = 0
+  ring.forEach(([lon, lat], i) => {
+    if (i > 0) {
+      const d = lon + off - out[i - 1][0]
+      if (d > 180) off -= 360
+      else if (d < -180) off += 360
+    }
+    out.push([lon + off, lat])
+  })
+  if (out.length > 1) {
+    const first = out[0], last = out[out.length - 1]
+    if (Math.abs(last[0] - first[0]) > 180) {
+      const pole = ring.reduce((s, p) => s + p[1], 0) < 0 ? -90 : 90
+      out.push([last[0], pole], [first[0], pole])
+    }
+  }
+  return out
+}
+
 const overlaps = (a: Rect, b: Rect) => a.x0 <= b.x1 && a.x1 >= b.x0 && a.y0 <= b.y1 && a.y1 >= b.y0
 const within = (r: Rect, x: number, y: number) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1
 
-/** World copies to consider, as x offsets in client px (the map wraps east-west). */
-const wraps = (v: MapView) => [-1, 0, 1].map(k => k * worldPx(v.zoom))
+/**
+ * World copies needed to cover client x in [x0, x1], as x offsets in client
+ * px (the map wraps east-west). Unwrapped rings reach slightly past ±180°, so
+ * each copy is treated as a little wider than one world. Capped so that a
+ * huge window at zoom 1 can't ask for hundreds of copies.
+ */
+export function wrapOffsets(v: MapView, s: MapStage, x0: number, x1: number): number[] {
+  const W = worldPx(v.zoom)
+  const base = s.cx - project(v.lon, v.lat)[0] * W
+  const k0 = Math.max(-20, Math.ceil((x0 - base - 1.05 * W) / W))
+  const k1 = Math.min(20, Math.floor((x1 - base + 0.05 * W) / W))
+  const out: number[] = []
+  for (let k = k0; k <= k1; k++) out.push(k * W)
+  return out
+}
+
+/** Normalised y of the map's top and bottom edges (MAX_LAT), where pole closures run. */
+const EDGE_Y = [project(0, MAX_LAT)[1], project(0, -MAX_LAT)[1]]
+const onEdge = (ny0: number, ny1: number) => EDGE_Y.some(e => Math.abs(ny0 - e) < 1e-9 && Math.abs(ny1 - e) < 1e-9)
 
 /** Points every stepPx (client px) along the coastlines, inside `win`. */
 export function sampleCoast(land: Land, v: MapView, s: MapStage, win: Rect, stepPx: number): { x: number; y: number }[] {
   const out: { x: number; y: number }[] = []
   const [cx, cy] = project(v.lon, v.lat)
   const W = worldPx(v.zoom)
-  for (const off of wraps(v)) {
+  for (const off of wrapOffsets(v, s, win.x0, win.x1)) {
     const X = (nx: number) => s.cx + (nx - cx) * W + off
     const Y = (ny: number) => s.cy + (ny - cy) * W
     land.rings.forEach((ring, i) => {
@@ -125,6 +176,7 @@ export function sampleCoast(land: Land, v: MapView, s: MapStage, win: Rect, step
       if (!overlaps({ x0: X(b[0]), y0: Y(b[1]), x1: X(b[2]), y1: Y(b[3]) }, win)) return
       let carry = 0
       for (let j = 2; j < ring.length; j += 2) {
+        if (onEdge(ring[j - 1], ring[j + 1])) { carry = 0; continue }
         const x0 = X(ring[j - 2]), y0 = Y(ring[j - 1]), x1 = X(ring[j]), y1 = Y(ring[j + 1])
         const len = Math.hypot(x1 - x0, y1 - y0)
         let d = stepPx - carry
@@ -142,7 +194,7 @@ export function sampleCoast(land: Land, v: MapView, s: MapStage, win: Rect, step
 
 export function citiesIn(v: MapView, s: MapStage, win: Rect): { city: City; x: number; y: number }[] {
   const out: { city: City; x: number; y: number }[] = []
-  for (const off of wraps(v)) for (const city of CITIES) {
+  for (const off of wrapOffsets(v, s, win.x0, win.x1)) for (const city of CITIES) {
     const p = toClient(v, s, ...project(city.lon, city.lat))
     if (within(win, p.x + off, p.y)) out.push({ city, x: p.x + off, y: p.y })
   }
@@ -257,7 +309,8 @@ export function drawMap(
   ctx.strokeStyle = '#13283a'
   ctx.lineWidth = 1
   ctx.beginPath()
-  for (let lon = -180; lon <= 180; lon += 30) for (const off of wraps(v)) {
+  const offs = wrapOffsets(v, s, 0, w)
+  for (let lon = -180; lon <= 180; lon += 30) for (const off of offs) {
     const x = s.cx + ((lon + 180) / 360 - cx) * W + off
     if (x >= 0 && x <= w) { ctx.moveTo(x, 0); ctx.lineTo(x, h) }
   }
@@ -270,7 +323,7 @@ export function drawMap(
   ctx.fillStyle = '#16302a'
   ctx.strokeStyle = '#3f8f6a'
   ctx.lineWidth = 1.2
-  for (const off of wraps(v)) {
+  for (const off of offs) {
     ctx.beginPath()
     for (const ring of land.rings) {
       for (let j = 0; j < ring.length; j += 2) {

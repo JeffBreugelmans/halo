@@ -1,0 +1,347 @@
+/**
+ * End-to-end smoke test, no glasses needed: `npm run smoke`.
+ *
+ * 1. Starts its own Vite dev server (relay + /notify included) on a free port.
+ * 2. Relay: pages and modules load, HMR socket coexists, frames and input are
+ *    forwarded both ways, and every /notify form plus its errors behave.
+ * 3. Browser (skipped if no Chrome/Edge is found; set CHROME_PATH to override):
+ *    loads tracker.html in headless Chrome with a fake camera and the SIMULATED
+ *    HEAD, while a fake glasses client on the relay records the frames the
+ *    tracker sends. Each check asserts on those frames, i.e. on exactly what
+ *    the real glasses would be asked to show.
+ *
+ * Screenshots and HUD previews go to a temp folder printed at the end.
+ * Exit code 0 = all passed.
+ */
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createServer } from 'vite'
+import { WebSocket } from 'ws'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+const wait = ms => new Promise(r => setTimeout(r, ms))
+const until = async (fn, ms = 2500) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await wait(25) } return false }
+
+let fails = 0
+const ok = (cond, name, extra = '') => {
+  console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? `  — ${extra}` : ''}`)
+  if (!cond) fails++
+}
+
+// ── Server ──────────────────────────────────────────────────────────────────
+
+const server = await createServer({ root, configFile: join(root, 'vite.config.ts'), logLevel: 'error', server: { port: 4199, strictPort: false, host: '127.0.0.1' } })
+await server.listen()
+const PORT = server.config.server.port ?? server.httpServer.address().port
+const addr = server.httpServer.address()
+const port = typeof addr === 'object' && addr ? addr.port : PORT
+const BASE = `http://127.0.0.1:${port}`
+const WSB = `ws://127.0.0.1:${port}`
+console.log(`dev server on ${BASE}\n`)
+
+function open(url, protocols) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(url, protocols)
+    const msgs = []
+    ws.on('message', d => { try { msgs.push(JSON.parse(d.toString())) } catch { /* not JSON */ } })
+    ws.once('open', () => resolve({ ws, msgs }))
+    ws.once('error', reject)
+    ws.once('close', () => resolve({ ws, msgs, closed: true }))
+  })
+}
+
+async function relayChecks() {
+  console.log('── relay + /notify')
+  for (const p of ['/tracker.html', '/glasses.html', '/src/tracker/main.ts', '/src/glasses/main.ts', '/src/tracker/map.ts',
+    '/docs/PLAN.md?raw', '/README.md?raw', '/mediapipe/face_landmarker.task']) {
+    const r = await fetch(BASE + p)
+    await r.arrayBuffer()
+    ok(r.status === 200, `GET ${p}`, String(r.status))
+  }
+  const hmr = await open(`${WSB}/`, 'vite-hmr')
+  ok(await until(() => hmr.msgs.some(m => m.type === 'connected')), 'Vite HMR socket coexists with the relay')
+  hmr.ws.close()
+  const bad = await open(`${WSB}/relay?role=nope`).catch(e => ({ error: e }))
+  ok(!!bad.error || bad.closed, 'relay rejects an unknown role')
+
+  const tr = await open(`${WSB}/relay?role=tracker`)
+  const gl = await open(`${WSB}/relay?role=glasses`)
+  ok(await until(() => gl.msgs.some(m => m.t === 'peers' && m.tracker === 1 && m.glasses === 1)), 'peers announced')
+  tr.ws.send(JSON.stringify({ t: 'frame', seq: 1, text: 'hello' }))
+  ok(await until(() => gl.msgs.some(m => m.t === 'frame' && m.text === 'hello')), 'tracker → glasses')
+  gl.ws.send(JSON.stringify({ t: 'input', kind: 'click', source: 'ring' }))
+  ok(await until(() => tr.msgs.some(m => m.t === 'input' && m.source === 'ring')), 'glasses → tracker (with source)')
+
+  const notifs = () => tr.msgs.filter(m => m.t === 'notify')
+  const req = async (method, path, body) => {
+    const r = await fetch(BASE + path, { method, body })
+    const text = await r.text()
+    let j = null; try { j = JSON.parse(text) } catch { /* not JSON */ }
+    return { status: r.status, j }
+  }
+  let r = await req('GET', '/notify?text=hi&from=me')
+  ok(r.j?.delivered === 1 && await until(() => notifs().some(n => n.text === 'hi')), 'GET /notify delivered')
+  r = await req('POST', '/notify?from=CI', 'build passed')
+  ok(r.j?.delivered === 1 && await until(() => notifs().some(n => n.from === 'CI')), 'POST text /notify delivered')
+  r = await req('POST', '/notify', JSON.stringify({ from: 'json', text: 'from json' }))
+  ok(r.j?.delivered === 1 && await until(() => notifs().some(n => n.from === 'json')), 'POST JSON /notify delivered')
+  ok((await req('POST', '/notify', '')).status === 400, 'empty /notify → 400')
+  ok((await req('POST', '/notify', '{bad')).status === 400, 'bad JSON → 400')
+  ok((await req('PUT', '/notify', 'x')).status === 405, 'PUT → 405')
+  ok(!gl.msgs.some(m => m.t === 'notify'), 'glasses never get notify')
+  tr.ws.close()
+  ok(await until(() => gl.msgs.some(m => m.t === 'peers' && m.tracker === 0)), 'peers update on disconnect')
+  ok((await req('GET', '/notify?text=x')).j?.delivered === 0, 'no tracker → delivered 0')
+  gl.ws.close()
+}
+
+// ── Browser ─────────────────────────────────────────────────────────────────
+
+function findChrome() {
+  const c = [
+    process.env.CHROME_PATH,
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+  ]
+  return c.find(p => p && existsSync(p))
+}
+
+/** Page size; the page is told the monitor is exactly this size, at (0, 0). */
+const W = 1600, H = 900
+/** Seeded settings: a 34 cm wide screen, camera 1 cm above it, panels 10 cm out. */
+const SEED = { sim: true, mode: 'test', widthCm: 34, cameraAboveTopCm: 1, panelGapCm: 10, status: true }
+
+/**
+ * Mouse position (page px) that makes the simulated head look at world point
+ * (x, y) cm on the screen plane. Inverts main.ts's screenPoint and its edge
+ * stretch (outer 30% of each half ramps out to twice the distance).
+ */
+function mouseFor(x, y) {
+  const hCm = SEED.widthCm * H / W
+  const sx = (x / SEED.widthCm + 0.5) * W
+  const sy = ((-SEED.cameraAboveTopCm - y) / hCm) * H
+  const unstretch = (v, size) => {
+    const u = (v - size / 2) / (size / 2), k = Math.abs(u)
+    const a = k < 0.7 ? k : 0.7 + (k - 0.7) * (0.3 / 1.3)
+    return size / 2 + Math.sign(u) * a * (size / 2)
+  }
+  return [unstretch(sx, W), unstretch(sy, H)]
+}
+/** Panel anchors as main.ts buildPanels() places them for SEED. */
+function anchors() {
+  const hCm = SEED.widthCm * H / W
+  const tl = [-SEED.widthCm / 2, -SEED.cameraAboveTopCm], br = [SEED.widthCm / 2, -SEED.cameraAboveTopCm - hCm]
+  const g = SEED.panelGapCm, h = tl[1] - br[1]
+  return { clock: [tl[0] - g, tl[1] - h * 0.25], notes: [br[0] + g, tl[1] - h * 0.1], inbox: [0, tl[1] + g * 0.6] }
+}
+
+async function browserChecks(chromePath, outDir) {
+  console.log('\n── browser (headless, simulated head)')
+  const profile = mkdtempSync(join(tmpdir(), 'spatialg2-chrome-'))
+  const debugPort = 9300 + Math.floor(Math.random() * 500)
+  const chrome = spawn(chromePath, [
+    '--headless=new', `--remote-debugging-port=${debugPort}`, `--window-size=${W},${H}`,
+    '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required',
+    `--user-data-dir=${profile}`, 'about:blank',
+  ], { stdio: 'ignore' })
+  try {
+    let target
+    for (let i = 0; i < 60 && !target; i++) {
+      try { target = (await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json()).find(t => t.type === 'page') } catch { await wait(200) }
+    }
+    if (!target) { ok(false, 'Chrome DevTools reachable'); return }
+    const cdp = new WebSocket(target.webSocketDebuggerUrl)
+    await new Promise(r => cdp.once('open', r))
+    let id = 0
+    const pending = new Map(), exceptions = []
+    cdp.on('message', d => {
+      const m = JSON.parse(d.toString())
+      if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return }
+      if (m.method === 'Runtime.exceptionThrown') exceptions.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text)
+    })
+    const send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); cdp.send(JSON.stringify({ id: i, method, params })) })
+    const js = async expr => (await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result?.result?.value
+    const key = async (k, code) => {
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, text: k.length === 1 ? k : undefined })
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code })
+    }
+    const mode = n => key(String(n), `Digit${n}`)
+    const mouse = (x, y) => send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+    const look = ([x, y]) => mouse(...mouseFor(x, y))
+    const settings = () => js(`JSON.parse(localStorage.getItem('spatialg2.settings'))`)
+    const shot = async name => {
+      const r = await send('Page.captureScreenshot', { format: 'png' })
+      writeFileSync(join(outDir, `${name}.png`), Buffer.from(r.result.data, 'base64'))
+      const hud = await js(`document.getElementById('hud').toDataURL('image/png')`)
+      if (hud) writeFileSync(join(outDir, `${name}-hud.png`), Buffer.from(hud.split(',')[1], 'base64'))
+    }
+
+    await send('Runtime.enable'); await send('Page.enable')
+    await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false, screenWidth: W, screenHeight: H, positionX: 0, positionY: 0 })
+
+    // Fake glasses: record every frame the tracker sends.
+    const frames = []
+    const gl = new WebSocket(`${WSB}/relay?role=glasses`)
+    gl.on('message', d => { const m = JSON.parse(d.toString()); if (m.t === 'frame') frames.push(m.text) })
+    await new Promise(r => gl.once('open', r))
+    const tap = (kind, source) => gl.send(JSON.stringify({ t: 'input', kind, source }))
+    const frame = () => frames.at(-1) ?? ''
+    /** Wait until the latest frame satisfies fn. */
+    const frameMatches = (fn, ms = 2500) => until(() => fn(frame()), ms)
+
+    await send('Page.navigate', { url: `${BASE}/tracker.html` })
+    await wait(2000)
+    await js(`localStorage.setItem('spatialg2.settings', JSON.stringify(${JSON.stringify(SEED)})); true`)
+    // Frames from the first load must not count as the reloaded page being up.
+    frames.length = 0
+    await send('Page.reload')
+    await until(() => frames.length > 3, 8000)
+    await wait(500)
+    ok(frames.length > 3, 'tracker sends frames to the glasses')
+
+    // Every mode renders, without NaN/undefined, looking straight at the screen centre.
+    // The sim head exists only after a pointermove, so make sure one really happens.
+    await mouse(W / 2 + 5, H / 2 + 5)
+    await mouse(W / 2, H / 2)
+    ok(await until(async () => (await js(`document.getElementById('face').textContent`)) === 'simulated'), 'sim head active')
+    const MODES = ['test', 'readout', 'aim', 'calib', 'world', 'panels', 'map', 'doc']
+    for (let i = 0; i < MODES.length; i++) {
+      await mode(i + 1)
+      await wait(700)
+      const s = await settings()
+      ok(s.mode === MODES[i] && !/NaN|undefined|Infinity/.test(frame()), `mode ${MODES[i]} renders`)
+      await shot(`mode-${i + 1}-${MODES[i]}`)
+    }
+    ok(await frameMatches(f => !f.includes('NO FACE') && f.trimEnd().split('\n').at(-1).includes('doc')), 'status row shows the mode, face present',
+      JSON.stringify(frame().trimEnd().split('\n').at(-1)))
+
+    // Look-to-expand on each panel.
+    await mode(6)
+    await fetch(`${BASE}/notify?from=smoke&text=${encodeURIComponent('first line\nsecond line')}`)
+    for (let i = 0; i < 6; i++) await fetch(`${BASE}/notify?from=CI&text=build%20${i}%20passed`)
+    const A = anchors()
+    for (const [name, title] of [['clock', /── \d\d:\d\d:\d\d ──/], ['notes', /── notes 1\/\d ──/], ['inbox', /── inbox/]]) {
+      await look(A[name])
+      ok(await frameMatches(f => title.test(f)), `looking at ${name} expands it`)
+      // The side panel refreshes every 100 ms, so poll it.
+      ok(await until(async () => (await js(`document.getElementById('focus').textContent`)) === name), `${name} is the focused panel`)
+      await shot(`panel-${name}`)
+    }
+    // Notes page 2: the line the scroll bar used to eat.
+    await look(A.notes)
+    await frameMatches(f => f.includes('notes 1/'))
+    tap('click', 'unknown')
+    ok(await frameMatches(f => f.includes('notes 2/')), 'tap turns the notes page')
+    ok(await frameMatches(f => f.includes('room beside the monitor. Turn')), 'notes page 2 keeps the line next to the scroll bar')
+    // The multi-line notification stayed on one row.
+    await look(A.inbox)
+    await frameMatches(f => f.includes('── inbox'))
+    for (let i = 0; i < 6; i++) tap('scrollDown', 'left')
+    ok(await frameMatches(f => f.includes('first line second line')), 'a multi-line /notify shows on one row')
+    await mouse(W / 2, H / 2)
+    ok(await frameMatches(f => !f.includes('──'), 3000), 'looking away collapses the panel')
+
+    // Routing: untagged and temple swipes leave map; the ring zooms it.
+    await mode(7)
+    const z0 = (await settings()).map.zoom
+    tap('scrollUp', 'ring')
+    ok(await until(async () => (await settings()).map.zoom > z0), 'ring swipe zooms the map')
+    tap('scrollDown', 'unknown')
+    ok(await until(async () => (await settings()).mode !== 'map'), 'an untagged swipe leaves map mode')
+    await mode(7)
+    tap('scrollDown', 'left')
+    ok(await until(async () => (await settings()).mode !== 'map'), 'a temple swipe leaves map mode')
+    await mode(7)
+    await mouse(W / 2, H / 3)
+    await wait(500)
+    ok(!/NaN|undefined/.test(frame()), 'map frame is clean after zoom')
+    await shot('map')
+    // Fully zoomed out: the world copies must fill the stage (check map-zoom1.png by eye
+    // for lines across the oceans or a badly filled Antarctica).
+    for (let i = 0; i < 8; i++) await key('-', 'Minus')
+    await wait(400)
+    ok((await settings()).map.zoom === 1 && !/NaN|undefined/.test(frame()), 'map at zoom 1 renders')
+    await shot('map-zoom1')
+
+    // Calibration: taps from one pose are rejected, aim/FOV unchanged. The head
+    // is off-centre: from there an unchecked fit runs off (FOV 90°, roll -36° seen),
+    // whereas from dead centre it would land near the old values by coincidence.
+    await mode(4)
+    await mouse(W * 0.72, H * 0.3)
+    await wait(800)
+    const before = await settings()
+    ok(await frameMatches(f => f.includes('1/7') && [...f].filter(c => c === '◆').length === 1), 'calibration shows exactly one diamond')
+    for (let i = 0; i < 3; i++) { await key(' ', 'Space'); await wait(150) }
+    ok(await frameMatches(f => f.includes('4/7') && f.includes('swipe up: undo')), 'calib progress 4/7 with undo hint')
+    tap('scrollUp', 'left')
+    ok(await frameMatches(f => f.includes('3/7')), 'swipe up undoes a calib tap')
+    tap('scrollDown', 'left')
+    ok(await until(async () => (await settings()).mode !== 'calib'), 'swipe down leaves calibration')
+    await mode(4)
+    ok(await frameMatches(f => f.includes('3/7')), 'coming back to calibration keeps the taps')
+    for (let i = 0; i < 5; i++) { await key(' ', 'Space'); await wait(150) } // 2 kept + 5 = 7
+    ok(await frameMatches(f => f.includes('rejected')), 'a degenerate calibration is rejected on the glasses')
+    const after = await settings()
+    ok(JSON.stringify(after.aim) === JSON.stringify(before.aim) && after.hfovDeg === before.hfovDeg, 'rejected calibration leaves aim and FOV unchanged',
+      `${JSON.stringify(after.aim)} ${after.hfovDeg}`)
+    ok(after.mode === 'calib', 'stays in calibration after a rejection')
+    ok(String(await js(`document.getElementById('calibres').textContent`)).startsWith('REJECTED'), 'Setup shows REJECTED')
+
+    // Space taps even when a settings checkbox has focus (and doesn't toggle it).
+    await mode(3)
+    await js(`document.getElementById('set-outline').focus(); true`)
+    const outline0 = (await settings()).outline
+    await key(' ', 'Space')
+    await wait(300)
+    const s3 = await settings()
+    ok(s3.mode === 'world' && s3.outline === outline0, 'Space captures aim while a checkbox has focus')
+
+    // Hold toggles the status row and its checkbox together.
+    const st0 = (await settings()).status
+    tap('hold', 'unknown')
+    ok(await until(async () => (await settings()).status !== st0), 'hold toggles status')
+    ok((await js(`document.getElementById('set-status').checked`)) === !st0, 'status checkbox follows hold')
+    tap('hold', 'unknown')
+
+    // Double-tap is a no-op on the tracker.
+    const m0 = (await settings()).mode
+    tap('double', 'left')
+    await wait(300)
+    ok((await settings()).mode === m0, 'double-tap changes nothing on the tracker')
+
+    // Sim off with no real face: the pose must drop, not freeze.
+    await mode(6)
+    await key('m', 'KeyM')
+    ok(await frameMatches(f => f.includes('no face') || f.includes('NO FACE'), 3000), 'turning sim off without a face drops the pose (no freeze)')
+    await key('m', 'KeyM')
+
+    ok(exceptions.length === 0, 'no uncaught exceptions in the page', exceptions.slice(0, 3).join(' | '))
+    gl.close(); cdp.close()
+  } finally {
+    chrome.kill()
+    await wait(300)
+    try { rmSync(profile, { recursive: true, force: true }) } catch { /* Chrome may still hold files */ }
+  }
+}
+
+try {
+  await relayChecks()
+  const chromePath = findChrome()
+  if (!chromePath) console.log('\n(no Chrome/Edge found: browser checks skipped; set CHROME_PATH)')
+  else {
+    const outDir = join(tmpdir(), 'spatialg2-smoke')
+    mkdirSync(outDir, { recursive: true })
+    await browserChecks(chromePath, outDir)
+    console.log(`\nscreenshots: ${outDir}`)
+  }
+} finally {
+  await server.close()
+}
+console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED')
+process.exit(fails ? 1 : 0)

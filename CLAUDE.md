@@ -20,12 +20,24 @@ laptop, and **nothing has run on the glasses yet**. Session 1 (2026-10-12)
 wrote the scaffold. Session 2 (2026-10-13) added multi-point calibration,
 three demo scenes (`panels`, `map`, `doc`), the `/notify` endpoint, yaw/pitch
 prediction and ring-vs-temple input routing. Session 2 left that work
-uncommitted; it was committed on 2026-11-18.
+uncommitted; it was committed on 2026-11-18. Session 3 (2026-11-18) reviewed
+that code, ran it in a browser for the first time, and fixed what it found
+(see "Fixed in the review" below).
 
 **Verified:**
-- `npm run typecheck`, `npm test` (54 tests: coordinate conventions,
-  projection, frame composition, relay + /notify, calibration solver, spatial
-  panels, map, doc), and `npm run build` all pass.
+- `npm run typecheck`, `npm test` (80 tests) and `npm run build` pass. The
+  tests cover coordinate conventions, projection, frame composition, relay +
+  /notify, the calibration solver and its acceptance check, input routing,
+  panels, map and doc. Panel/doc tests assert on the **composed** frame.
+- `npm run smoke` (63 checks) passes, run several times in a row. It covers the
+  real dev server and relay, then tracker.html in headless Chrome with the
+  **sim head**, asserting on the frames a fake glasses client receives:
+  - every mode renders
+  - look-to-expand on all three panels, plus tap and swipe actions
+  - map zoom and leaving map
+  - calibration undo, resume and rejection
+  - pose drop when the face is lost
+  Against the pre-fix code, 12 of its checks fail.
 - Real dev server (session 1): the relay forwards both ways alongside Vite's
   HMR socket, and the MediaPipe WASM and model are served from
   `public/mediapipe/`.
@@ -33,8 +45,8 @@ uncommitted; it was committed on 2026-11-18.
   **GPU** (~10–25 ms/frame), the webcam opens at **1280×720 @ 30 fps**, a face
   was tracked (readout ~yaw +17°, z ≈ 47 cm), and a second tab on
   `glasses.html` received frames over the relay (~14 ms RTT on localhost).
-- Session 2's code has **not** been run in a browser since it was written:
-  only the unit tests and the build cover it.
+- Nothing from sessions 2–3 has run on the glasses or with a real face; the
+  smoke test uses the sim head and a stand-in glasses client.
 
 **NOT verified yet (do these first, in order):**
 1. **Sign conventions on a real head.** On the tracker, turn right → yaw
@@ -57,17 +69,57 @@ uncommitted; it was committed on 2026-11-18.
    bound for **lead ms** (prediction, default 0 = off).
 6. **Calibration.** In **calib** mode the diamond steps through 7 HUD positions
    (`CALIB_POINTS` in calib.ts). For each, put it on the screen-centre target
-   and tap (Backspace on the laptop undoes one). The fit sets aim + FOV and
-   shows rms / worst px under Setup. **Write the fitted FOV down here**: the
-   25° default is a guess. A few px rms is fine. Tens of px means a sign flip
-   (step 1) or a bad tap.
-7. **World.** Calibration switches to **world** when it finishes. Look at each
-   monitor corner. Its dot should appear near the display centre.
+   and tap.
+   - To undo a tap, swipe up on the glasses (Backspace on the laptop). Leaving
+     calibration keeps the taps; "start calibration" in Setup starts over.
+   - The fit sets aim + FOV only if `judgeCalibration` accepts it: rms ≤ 40 px
+     and FOV between 12° and 45°. Otherwise the glasses say "rejected", nothing
+     changes, and you go again.
+   - Setup shows rms / worst px. **Write the fitted FOV and rms down here**: the
+     25° default is a guess, and the 40 px threshold comes from simulation
+     (≈ ±1.5° pose jitter).
+   - Constant rejections mean a sign flip (step 1) or the threshold is too
+     tight for real jitter.
+7. **World.** Calibration switches to **world** when it is accepted. Look at
+   each monitor corner. Its dot should appear near the display centre.
 8. **Input source.** Tap the ring, then each temple, and check the status shows
-   `(ring)`, `(left)`, `(right)`. If the host leaves `eventSource` out it shows
-   `(unknown)`: taps still work, but in map/doc the temple swipes then go to
-   the screen instead of changing the mode.
+   `(ring)`, `(left)`, `(right)`.
+   - The SDK only puts `eventSource` on sysEvents, and taps on a text container
+     arrive as textEvents, so expect `(unknown)`.
+   - Only a confirmed `ring` drives the laptop screen (doc scroll, map zoom).
+     Anything else drives the glasses UI (routing.ts), so you can always swipe
+     out of a mode.
+   - If the ring also comes back `unknown`, scroll the doc and zoom the map from
+     the keyboard instead.
 9. **Scenes.** `panels`, `map`, `doc` (see Modes), with lead ms tuned.
+
+**Fixed in the review (session 3)**, so don't re-debug these:
+- **Calibration:**
+  - A bad fit (taps without moving: 146 px, FOV 90°, roll −36°) used to
+    overwrite aim and FOV. It is now rejected.
+  - Taps used a stale pose after the face was lost. History is now cleared on
+    loss, and poses older than 1 s are refused.
+  - A stray swipe threw all taps away.
+  - The instruction text showed a second ◆.
+- **Glasses page:** frames could be pushed while `create()` was still in
+  flight. `display` is now set only after it resolves. Not testable without
+  the device.
+- **Input:** an `unknown` touch source trapped you in map mode.
+- **Panels and doc:**
+  - Panel lines were eaten by the scroll bar.
+  - Doc labels erased the position dot, and a neighbouring heading hid the ◆.
+- **Map:** antimeridian lines crossed the whole map, and there were blank
+  strips at zoom 1.
+- **Text:**
+  - A multi-line /notify shifted the whole HUD down a row.
+  - Emoji were split in half where text wraps.
+  - `—` was sent to the glasses.
+- **Pose:** froze (still shown as "tracking") when the camera stalled or sim
+  was switched off.
+- **Smaller:**
+  - Space did nothing while a settings checkbox had focus.
+  - Hold didn't update the status checkbox.
+  - Table cells in the doc showed raw backticks.
 
 ## Architecture
 
@@ -94,7 +146,8 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `src/shared/link.ts` | Relay client used by both pages (auto-reconnect) |
 | `src/tracker/geometry.ts` | Monitor model (width cm + camera offset), ray/plane hit, `HudModel` pinhole projection and its inverse (`hudRay`, `hudFootprint`), `aimAt` |
 | `src/tracker/frames.ts` | What each mode draws. Items for `panels` / `map` / `doc` are computed in main.ts and passed in as `layer` |
-| `src/tracker/calib.ts` | Multi-point SPAAM: `CALIB_POINTS`, `PoseHistory` (uses the pose from *before* the tap), Levenberg–Marquardt fit of aim yaw/pitch/roll + hfovDeg |
+| `src/tracker/calib.ts` | Multi-point SPAAM: `CALIB_POINTS`; `PoseHistory` (pose from *before* the tap, never older than 1 s); Levenberg–Marquardt fit of aim yaw/pitch/roll + hfovDeg; `judgeCalibration` (accept/reject) |
+| `src/tracker/routing.ts` | Pure input routing: touch kind + source + mode → action. Only `ring` drives the laptop screen |
 | `src/tracker/space.ts` | World panels as billboards of fixed-size text rows, `FocusTracker` (look-to-expand: dwell 250 ms, release 700 ms), scroll bars, off-screen indicators, pins |
 | `src/tracker/content.ts` | Panel contents: clock (+ time zones, focus timer), inbox (demo feed + /notify), notes (paged text) |
 | `src/tracker/map.ts`, `cities.ts` | Map scene: Mercator map on the laptop; coastline and cities continue past the bezel in the HUD; city card under the head cursor |
@@ -107,6 +160,7 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `server/relay.ts` | Relay, plus `GET/POST /notify` → inbox panel, e.g. `curl -d "build passed" "localhost:4173/notify?from=CI"`. No auth: LAN demo only |
 | `scripts/setup-mediapipe.mjs` | postinstall: copies the WASM files and downloads the model into `public/mediapipe/` (git-ignored) so it works offline |
 | `scripts/test.mjs` | `npm test` wrapper (see Findings) |
+| `scripts/smoke.mjs` | `npm run smoke`: own dev server, relay checks, then headless-Chrome checks with the sim head (screenshots to `%TEMP%/spatialg2-smoke`). Set `CHROME_PATH` if Chrome/Edge isn't found |
 
 ### Conventions (short version; full version in math.ts)
 
@@ -131,9 +185,9 @@ Space on the laptop acts like a tap.
 | | tracker keyboard | glasses |
 | --- | --- | --- |
 | tap | Space | tap. aim/calib: capture. panels: act on the focused panel, or drop a pin. map: centre on the gaze. Other modes: go to aim |
-| modes | 1–8 | temple swipe up/down |
-| scroll | ↑/↓ (panel, doc, map pan); ←/→ and +/− on the map | ring swipe: doc scroll, map zoom. Any swipe scrolls a focused panel |
-| undo last calib tap | Backspace | — |
+| modes | 1–8 | swipe up/down (temple or untagged; in calib, swipe up undoes instead while there are taps) |
+| scroll | ↑/↓ (panel, doc, map pan); ←/→ and +/− on the map | ring swipe (only if tagged `ring`): doc scroll, map zoom. Any swipe scrolls a focused panel |
+| undo last calib tap | Backspace | swipe up |
 | status row | S | hold |
 | monitor outline / HUD footprint | O / V | — |
 | **sim head** (the mouse is the gaze, no camera; screen edges look past the bezel) | M | — |
@@ -150,11 +204,13 @@ npm run dev          # 0.0.0.0:4173, relay included
 # laptop: open http://localhost:4173/tracker.html  (NOT the LAN IP: the webcam needs a secure context)
 npm run glasses      # QR for the Even App → glasses.html
 npm test / npm run typecheck / npm run build   # npm test -- <vitest args> passes them through
+npm run smoke        # end-to-end without glasses (~30 s): own dev server + headless Chrome; run before each device session
 ```
 
 - The QR may show the **Tailscale** IP (this laptop has 100.64.0.10) instead
-  of the Wi-Fi one (192.168.68.79 on 2026-10-12). Pass
-  `-- -i <lan-ip>` if the phone can't load it (same issue as in headgames).
+  of the Wi-Fi one. The Wi-Fi IP changes (192.168.68.79 on 2026-10-12, .83 on
+  2026-11-18); Vite prints the current one. Pass `-- -i <lan-ip>` if the phone
+  can't load the page (same issue as in headgames).
 - `npm install <pkg>` does not re-run the root postinstall. Run
   `node scripts/setup-mediapipe.mjs` if `public/mediapipe/` is missing.
 - The tracker tab has to stay visible: `requestAnimationFrame` stops in
@@ -181,6 +237,26 @@ npm test / npm run typecheck / npm run build   # npm test -- <vitest args> passe
   `test.root` does not fix it. `npm test` goes through `scripts/test.mjs`,
   which re-launches vitest from `realpathSync.native(root)`. Bare
   `npx vitest` (or a VS Code test extension) started from `c:\` still fails.
+- **composeFrame clearance.** Two items on one row need more than one space
+  (5 px) between them. Otherwise the one drawn first is dropped **silently**.
+  Glyphs are wide: ● ◆ ★ ─ are 20 px, · is 5 px. That is how the scroll bars
+  ate panel lines and doc labels ate the position dot. Test layouts on the
+  composed frame, not on the `HudItem[]`.
+- **Later items win a row** in composeFrame. Push what must survive last
+  (e.g. the current section's ◆ label).
+- **world-atlas crosses the antimeridian.** land-110m has rings (Fiji,
+  Chukotka, Wrangel, Antarctica) with +179° → −180° jumps.
+  `map.ts unwrapRing` makes them continuous. Antarctica goes around the pole,
+  so it is closed along the map's bottom edge.
+- **Outside text goes through `hudSafe`.** /notify bodies (git log, JSON with
+  `\n`) and headings with `—` would split rows or use glyphs nobody has
+  checked on the device. composeFrame also flattens stray line breaks.
+- **Headless-Chrome harness gotchas** (scripts/smoke.mjs):
+  - Set the screen size with `Emulation.setDeviceMetricsOverride`, or the sim
+    head's screen↔page mapping is off.
+  - Clear recorded frames before a reload, or the "page is up" wait passes on
+    old frames and the mouse events are lost.
+  - Port 4190 is on fetch's blocked-port list ("bad port").
 
 ## Inherited rules (do not relearn them)
 
@@ -195,7 +271,12 @@ sparse frame should be faster (measure it, see the test pattern).
 ## Next steps
 
 See docs/PLAN.md for the phases. The code for all of them exists, so the next
-job is the device checklist above, not more features. After that:
+job is the device checklist above, not more features. Run `npm run smoke`
+first. After that:
+- **Calibration on real data.** The solver tests build their taps with the
+  same `projectToHud` the solver fits, so a wrong sign convention would not
+  show up there. The real check is checklist step 6: world dots landing on
+  the corners. Re-tune `MAX_RMS_PX` from real taps.
 - **Film it.** For a laptop-only screen capture, use the sim head (M) and hide
   the side panel (H). The real demo is a shot through the lens of the panels
   and map scenes.

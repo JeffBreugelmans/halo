@@ -9,7 +9,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "node scripts/test.mjs",
     "glasses": "evenhub qr -p 4173 --http --path glasses.html"
   },
   "dependencies": {

@@ -62,8 +62,8 @@ BLE.
 | 1 | Tracker: webcam → pose readout, head cursor on screen. Judge jitter and range with the G2 on. | scaffolded, runs on the laptop |
 | 2 | Pipe: phone thin client + relay. Test pattern; measure RTT, push time, fps. | scaffolded, relay verified without glasses |
 | 3 | Rough world-lock: project corner markers with the spec FOV guess. | scaffolded (`world` mode) |
-| 4 | Crosshair (SPAAM) calibration. | 1-point `aim` done (rotation only); multi-point fit TODO |
-| 5 | Demo content: virtual side panels (clock, notifications, "second screen" text), look-to-expand. | TODO |
+| 4 | Crosshair (SPAAM) calibration. | written: 1-point `aim` and 7-point `calib` (fits aim + FOV); not run on device |
+| 5 | Demo content: virtual side panels (clock, notifications, "second screen" text), look-to-expand. | written: `panels`, plus `map` and `doc` scenes; not run on device |
 
 ## Known limits
 

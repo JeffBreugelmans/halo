@@ -13,20 +13,28 @@ no yaw"). The camera supplies the heading the glasses can't.
 
 ---
 
-## Status (2026-10-12)
+## Status (2026-11-18)
 
-Scaffold for phases 1–2, plus an uncalibrated phase 3 and a one-point phase 4
-("aim"), written in the first session.
+All phases in docs/PLAN.md are **written** but only phases 1–2 have run on a
+laptop, and **nothing has run on the glasses yet**. Session 1 (2026-10-12)
+wrote the scaffold. Session 2 (2026-10-13) added multi-point calibration,
+three demo scenes (`panels`, `map`, `doc`), the `/notify` endpoint, yaw/pitch
+prediction and ring-vs-temple input routing. Session 2 left that work
+uncommitted; it was committed on 2026-11-18.
 
 **Verified:**
-- `npm run typecheck`, `npm test` (23 tests: coordinate conventions, projection,
-  frame composition, relay), and `npm run build` all pass.
-- Real dev server: the relay forwards both ways alongside Vite's HMR socket, and
-  the MediaPipe WASM and model are served from `public/mediapipe/`.
-- In Chrome on this laptop: the Face Landmarker loads on the **GPU**
-  (~10–25 ms/frame), the webcam opens at **1280×720 @ 30 fps**, a face was
-  tracked (readout ~yaw +17°, z ≈ 47 cm), and a second tab on `glasses.html`
-  received frames over the relay (~14 ms RTT on localhost).
+- `npm run typecheck`, `npm test` (54 tests: coordinate conventions,
+  projection, frame composition, relay + /notify, calibration solver, spatial
+  panels, map, doc), and `npm run build` all pass.
+- Real dev server (session 1): the relay forwards both ways alongside Vite's
+  HMR socket, and the MediaPipe WASM and model are served from
+  `public/mediapipe/`.
+- In Chrome on this laptop (session 1): the Face Landmarker loads on the
+  **GPU** (~10–25 ms/frame), the webcam opens at **1280×720 @ 30 fps**, a face
+  was tracked (readout ~yaw +17°, z ≈ 47 cm), and a second tab on
+  `glasses.html` received frames over the relay (~14 ms RTT on localhost).
+- Session 2's code has **not** been run in a browser since it was written:
+  only the unit tests and the build cover it.
 
 **NOT verified yet (do these first, in order):**
 1. **Sign conventions on a real head.** On the tracker, turn right → yaw
@@ -45,11 +53,21 @@ Scaffold for phases 1–2, plus an uncalibrated phase 3 and a one-point phase 4
    Even App, and check the **test** pattern: four corner dots, a centre diamond
    and a ticking counter. Note the push ms and fps.
 5. **Latency feel.** In **readout** mode, turn your head and watch the numbers
-   on the glasses lag.
-6. **World.** On the glasses, **aim** (tap with the diamond on the screen-centre
-   target), then **world**. Look at each monitor corner. Its dot should appear
-   near the display centre. If the dots are consistently too far out or in, the
-   FOV guess (25°) is wrong; adjust it in Setup (phase 4 will fit it properly).
+   on the glasses lag. Note the send→shown ms in the status; it is the upper
+   bound for **lead ms** (prediction, default 0 = off).
+6. **Calibration.** In **calib** mode the diamond steps through 7 HUD positions
+   (`CALIB_POINTS` in calib.ts). For each, put it on the screen-centre target
+   and tap (Backspace on the laptop undoes one). The fit sets aim + FOV and
+   shows rms / worst px under Setup. **Write the fitted FOV down here**: the
+   25° default is a guess. A few px rms is fine. Tens of px means a sign flip
+   (step 1) or a bad tap.
+7. **World.** Calibration switches to **world** when it finishes. Look at each
+   monitor corner. Its dot should appear near the display centre.
+8. **Input source.** Tap the ring, then each temple, and check the status shows
+   `(ring)`, `(left)`, `(right)`. If the host leaves `eventSource` out it shows
+   `(unknown)`: taps still work, but in map/doc the temple swipes then go to
+   the screen instead of changing the mode.
+9. **Scenes.** `panels`, `map`, `doc` (see Modes), with lead ms tuned.
 
 ## Architecture
 
@@ -72,16 +90,23 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | path | what |
 | --- | --- |
 | `src/shared/math.ts` | Frames C/S/F/H, angle conventions, `poseFromMediaPipe`. **Read its header first.** |
-| `src/shared/hud.ts` | 576×288 HUD: `composeFrame` (glyphs at px → text), `layoutFrame` (inverse, for the preview), confirmed glyphs |
+| `src/shared/hud.ts` | 576×288 HUD: `composeFrame` (glyphs at px → text; `clip` cuts text at the edge), `layoutFrame` (inverse, for the preview), `wrapText` / `truncate`, confirmed glyphs |
 | `src/shared/link.ts` | Relay client used by both pages (auto-reconnect) |
-| `src/tracker/geometry.ts` | Monitor model (width cm + camera offset), ray/plane hit, `HudModel` pinhole projection, `aimAt` |
-| `src/tracker/frames.ts` | What each mode draws (`test`, `readout`, `aim`, `world`) |
+| `src/tracker/geometry.ts` | Monitor model (width cm + camera offset), ray/plane hit, `HudModel` pinhole projection and its inverse (`hudRay`, `hudFootprint`), `aimAt` |
+| `src/tracker/frames.ts` | What each mode draws. Items for `panels` / `map` / `doc` are computed in main.ts and passed in as `layer` |
+| `src/tracker/calib.ts` | Multi-point SPAAM: `CALIB_POINTS`, `PoseHistory` (uses the pose from *before* the tap), Levenberg–Marquardt fit of aim yaw/pitch/roll + hfovDeg |
+| `src/tracker/space.ts` | World panels as billboards of fixed-size text rows, `FocusTracker` (look-to-expand: dwell 250 ms, release 700 ms), scroll bars, off-screen indicators, pins |
+| `src/tracker/content.ts` | Panel contents: clock (+ time zones, focus timer), inbox (demo feed + /notify), notes (paged text) |
+| `src/tracker/map.ts`, `cities.ts` | Map scene: Mercator map on the laptop; coastline and cities continue past the bezel in the HUD; city card under the head cursor |
+| `src/tracker/doc.ts` | Doc scene (README + PLAN shown on the laptop): world-locked scroll bar, headings above/below the monitor, glossary notes |
 | `src/tracker/face.ts` | MediaPipe wrapper (GPU, falls back to CPU) |
-| `src/tracker/filter.ts` | One Euro filter |
-| `src/tracker/main.ts` | Tracker page: loop, overlay (head cursor, aim target), HUD preview, settings |
-| `src/glasses/main.ts` | Thin client |
-| `src/g2/display.ts`, `src/g2/input.ts` | Copied from headgames (rules inside). Local change: `push()` returns `'ok' \| 'same' \| 'busy' \| 'fail'` |
+| `src/tracker/filter.ts` | One Euro filter; constant-velocity `Predictor` (lead ms) |
+| `src/tracker/main.ts` | Tracker page: loop, sim head, overlay (head cursor, targets, footprint), map/doc stage, HUD preview, wall map, settings, input routing |
+| `src/glasses/main.ts` | Thin client; forwards taps with their source (ring / left / right) |
+| `src/g2/display.ts`, `src/g2/input.ts` | Copied from headgames (rules inside). Local changes: `push()` returns `'ok' \| 'same' \| 'busy' \| 'fail'`; `inputSource()` |
+| `server/relay.ts` | Relay, plus `GET/POST /notify` → inbox panel, e.g. `curl -d "build passed" "localhost:4173/notify?from=CI"`. No auth: LAN demo only |
 | `scripts/setup-mediapipe.mjs` | postinstall: copies the WASM files and downloads the model into `public/mediapipe/` (git-ignored) so it works offline |
+| `scripts/test.mjs` | `npm test` wrapper (see Findings) |
 
 ### Conventions (short version; full version in math.ts)
 
@@ -92,15 +117,29 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 - **The HUD is a pinhole camera looking down −z** in the head frame, rotated by
   the `aim` offset and with an `hfovDeg` FOV.
 
+### Modes
+
+Keys 1–8, in this order: `test`, `readout`, `aim` (1-point), `calib`
+(multi-point), `world` (corner dots + pins), `panels` (clock left, notes
+right, inbox above the monitor), `map`, `doc`. Settings persist in
+localStorage (`spatialg2.settings`).
+
 ### Controls
+
+Space on the laptop acts like a tap.
 
 | | tracker keyboard | glasses |
 | --- | --- | --- |
-| aim capture / go to aim | Space | tap |
-| modes | 1–4 | swipe up/down |
+| tap | Space | tap. aim/calib: capture. panels: act on the focused panel, or drop a pin. map: centre on the gaze. Other modes: go to aim |
+| modes | 1–8 | temple swipe up/down |
+| scroll | ↑/↓ (panel, doc, map pan); ←/→ and +/− on the map | ring swipe: doc scroll, map zoom. Any swipe scrolls a focused panel |
+| undo last calib tap | Backspace | — |
 | status row | S | hold |
-| monitor outline | O | — |
-| fullscreen | F | — |
+| monitor outline / HUD footprint | O / V | — |
+| **sim head** (the mouse is the gaze, no camera; screen edges look past the bezel) | M | — |
+| pin / clear pins | P / C | — |
+| demo notification | N | — |
+| hide side panel (filming) / fullscreen | H / F | — |
 | exit | — | double-tap |
 
 ## Running
@@ -110,7 +149,7 @@ npm install          # also runs scripts/setup-mediapipe.mjs (needs internet onc
 npm run dev          # 0.0.0.0:4173, relay included
 # laptop: open http://localhost:4173/tracker.html  (NOT the LAN IP: the webcam needs a secure context)
 npm run glasses      # QR for the Even App → glasses.html
-npm test / npm run typecheck / npm run build
+npm test / npm run typecheck / npm run build   # npm test -- <vitest args> passes them through
 ```
 
 - The QR may show the **Tailscale** IP (this laptop has 100.64.0.10) instead
@@ -135,6 +174,13 @@ npm test / npm run typecheck / npm run build
   relay.
 - Text rows end at **270 px** (10 × 27), not 288. Anything placed at y ≥ 270
   is silently dropped.
+- **vitest and drive-letter case (Windows).** With a lowercase drive letter in
+  the cwd (`c:\git\…`, which VS Code and Git Bash both give), vitest loads
+  twice and every suite fails with "Vitest failed to find the current suite"
+  or "Cannot read properties of undefined (reading 'config')". Setting
+  `test.root` does not fix it. `npm test` goes through `scripts/test.mjs`,
+  which re-launches vitest from `realpathSync.native(root)`. Bare
+  `npx vitest` (or a VS Code test extension) started from `c:\` still fails.
 
 ## Inherited rules (do not relearn them)
 
@@ -148,18 +194,15 @@ sparse frame should be faster (measure it, see the test pattern).
 
 ## Next steps
 
-See docs/PLAN.md for the phases. Immediately after the device checks above:
-- **Phase 4 proper (multi-point SPAAM).** Show the crosshair at several HUD
-  pixels (not only the centre). For each, the user aligns it to an on-screen
-  target and taps. Fit `aim` (yaw, pitch, roll) + `hfovDeg` (+ optionally
-  `eyeOffset`) by least squares over all taps. Collect taps per HUD position,
-  and use targets at the screen corners and centre.
+See docs/PLAN.md for the phases. The code for all of them exists, so the next
+job is the device checklist above, not more features. After that:
+- **Film it.** For a laptop-only screen capture, use the sim head (M) and hide
+  the side panel (H). The real demo is a shot through the lens of the panels
+  and map scenes.
 - **Vertical resolution.** If tracking is steadier than one 27 px row, add the
   confetti-engine two-container trick (second layer offset by 14 px).
-- **Latency.** Once measured, consider constant-velocity prediction of yaw and
-  pitch by the measured send→shown time.
-- **Phase 5 content.** Virtual panels left and right of the monitor (clock,
-  notifications, a text "second screen"), and look-to-expand.
+- **Eye offset.** Not fitted, because it is nearly unobservable while sitting
+  still. Revisit only if world points drift when you lean in or out.
 
 ## Repo
 

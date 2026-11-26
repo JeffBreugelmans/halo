@@ -4,7 +4,8 @@
  * server, never ship keys in the app).
  *
  *   POST /halo/assist  JSON AssistRequest → AssistResult (Claude)
- *   POST /halo/stt     audio body → { text } (OpenAI speech-to-text)
+ *   POST /halo/stt     audio body → { text } (HALO_STT_URL, the Spark's Whisper,
+ *                        for glasses audio; else OpenAI speech-to-text)
  *                      ?format=pcm16&rate=16000  raw little-endian PCM from the
  *                        glasses mic, wrapped into a WAV here
  *                      ?format=webm  the laptop mic stand-in (MediaRecorder)
@@ -14,7 +15,7 @@
  * should be able to spend the key. /halo/stt has to take the phone's uploads,
  * so it is LAN-wide, like /notify: run the demo on a network you trust.
  *
- * Without ANTHROPIC_API_KEY (or OPENAI_API_KEY) an endpoint answers 503
+ * Without ANTHROPIC_API_KEY (or OPENAI_API_KEY / HALO_STT_URL) an endpoint answers 503
  * { offline: true }, and the tracker falls back to the mock item's own
  * summary and drafts, so the demo still runs end to end. Keys are read from the
  * environment, or from a .env.local next to package.json (git-ignored via *.local).
@@ -125,10 +126,61 @@ export function pcm16ToWav(pcm: Uint8Array, rate: number): Uint8Array<ArrayBuffe
 
 const STT_MODEL = process.env.HALO_STT_MODEL || 'whisper-1'
 
-export async function transcribe(audio: Uint8Array, format: 'pcm16' | 'webm', rate = 16000): Promise<{ text: string } | { offline: true } | { error: string }> {
+type SttResult = { text: string } | { offline: true } | { error: string }
+
+/**
+ * Resample mono s16le PCM to 16 kHz (linear), for the Spark service, which
+ * reads every body as 16 kHz. Always a copy, so the result owns its buffer.
+ */
+export function pcm16To16k(pcm: Uint8Array, rate: number): Uint8Array<ArrayBuffer> {
+  if (rate === 16000 || !(rate > 0)) return new Uint8Array(pcm)
+  const src = new DataView(pcm.buffer, pcm.byteOffset, pcm.length & ~1)
+  const inN = src.byteLength / 2
+  const n = Math.floor(inN * 16000 / rate)
+  const out = new Uint8Array(n * 2)
+  const dst = new DataView(out.buffer)
+  for (let i = 0; i < n; i++) {
+    const t = i * rate / 16000, j = Math.floor(t), f = t - j
+    const a = src.getInt16(j * 2, true)
+    const b = j + 1 < inN ? src.getInt16((j + 1) * 2, true) : a
+    dst.setInt16(i * 2, Math.round(a + (b - a) * f), true)
+  }
+  return out
+}
+
+/**
+ * The faster-whisper service on the Spark (conferences repo, server/voice):
+ * raw 16 kHz s16le mono in the body, `{ text }` back. Its public URL needs no
+ * credential from the client (the Cloudflare edge adds its own secret).
+ */
+async function transcribeLocal(url: string, pcm: Uint8Array, rate: number): Promise<SttResult> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: pcm16To16k(pcm, rate),
+    signal: AbortSignal.timeout(15_000),
+  })
+  if (!res.ok) return { error: `local speech-to-text ${res.status}` }
+  const j = (await res.json()) as { text?: string }
+  return { text: (j.text ?? '').trim() }
+}
+
+/**
+ * Glasses audio (pcm16) goes to HALO_STT_URL when it is set, and to OpenAI only
+ * if that fails and OPENAI_API_KEY is there. The laptop mic's webm needs OpenAI.
+ */
+export async function transcribe(audio: Uint8Array, format: 'pcm16' | 'webm', rate = 16000): Promise<SttResult> {
+  const local = format === 'pcm16' ? process.env.HALO_STT_URL : undefined
   const key = process.env.OPENAI_API_KEY
-  if (!key) return { offline: true }
+  if (!key && !local) return { offline: true }
   if (audio.length < 1000) return { error: 'too short' }
+  if (local) {
+    let out: SttResult
+    try { out = await transcribeLocal(local, audio, rate) } catch (e) { out = { error: `local speech-to-text: ${String(e).slice(0, 60)}` } }
+    if (!('error' in out) || !key) return out
+    console.warn(`[halo] ${out.error}; trying OpenAI`)
+  }
+  if (!key) return { offline: true }
   const body = new FormData()
   const file = format === 'pcm16'
     ? new Blob([pcm16ToWav(audio, rate)], { type: 'audio/wav' })

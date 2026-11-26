@@ -110,10 +110,14 @@ restart `npm run dev`:
 
 ```
 ANTHROPIC_API_KEY=...
-OPENAI_API_KEY=...        # speech to text for hold-to-talk
+HALO_STT_URL=...          # speech to text for hold-to-talk: a Whisper service taking raw 16 kHz PCM
+OPENAI_API_KEY=...        # or OpenAI speech to text (also the fallback, and the laptop-mic stand-in)
 ```
 
 Without them the cards use the scripted summaries and drafts.
+`HALO_STT_URL` is the faster-whisper proxy on the Spark from the conferences
+repo (`https://<your-stt-host>/voice/transcribe`): raw 16 kHz s16le mono in
+the body, `{ text }` back, no key on the client side.
 
 **3. On the glasses.** Install the [Even Hub CLI](https://hub.evenrealities.com)
 (`npm install -g @evenrealities/evenhub-cli`), then `npm run glasses` and scan

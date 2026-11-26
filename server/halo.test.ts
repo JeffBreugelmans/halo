@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
-import { assistHandler, assistPrompt, cleanResult, isLoopback, pcm16ToWav, sttHandler } from './halo'
+import { assistHandler, assistPrompt, cleanResult, isLoopback, pcm16To16k, pcm16ToWav, sttHandler, transcribe } from './halo'
 
 let http: Server | null = null
 afterEach(() => new Promise<void>(r => (http ? http.close(() => r()) : r())))
@@ -89,5 +89,52 @@ describe('halo server', () => {
     res = await fetch(`${url}/halo/stt?format=webm`, { method: 'POST', body: new Uint8Array(10) })
     expect(res.status).toBe(503)
     expect(seen).toEqual([{ n: 2000, format: 'pcm16', rate: 8000 }, { n: 10, format: 'webm', rate: 16000 }])
+  })
+
+  it('resamples 8 kHz PCM to 16 kHz, linearly', () => {
+    const src = new Uint8Array(6)
+    const v = new DataView(src.buffer)
+    v.setInt16(0, 0, true); v.setInt16(2, 1000, true); v.setInt16(4, -1000, true)
+    const out = pcm16To16k(src, 8000)
+    const o = new DataView(out.buffer)
+    expect(out.length).toBe(12)
+    expect([0, 1, 2, 3, 4, 5].map(i => o.getInt16(i * 2, true))).toEqual([0, 500, 1000, 0, -1000, -1000])
+    expect(pcm16To16k(src, 16000)).toEqual(src)
+  })
+
+  describe('stt via HALO_STT_URL (the Spark)', () => {
+    const saved = { url: process.env.HALO_STT_URL, key: process.env.OPENAI_API_KEY }
+    afterEach(() => {
+      for (const [k, v] of [['HALO_STT_URL', saved.url], ['OPENAI_API_KEY', saved.key]] as const) {
+        if (v === undefined) delete process.env[k]; else process.env[k] = v
+      }
+    })
+
+    it('posts raw 16 kHz PCM and returns its text; webm still needs OpenAI', async () => {
+      const got: { n: number; type?: string }[] = []
+      const url = await serve(((req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => {
+        let n = 0
+        req.on('data', (c: Buffer) => (n += c.length))
+        req.on('end', () => {
+          got.push({ n, type: req.headers['content-type'] })
+          res.setHeader('Content-Type', 'application/json')
+          res.end(JSON.stringify({ text: ' send it ', match: null, intent: null }))
+        })
+      }) as never)
+      process.env.HALO_STT_URL = `${url}/voice/transcribe`
+      delete process.env.OPENAI_API_KEY
+      expect(await transcribe(new Uint8Array(4000), 'pcm16', 8000)).toEqual({ text: 'send it' })
+      expect(got).toEqual([{ n: 8000, type: 'application/octet-stream' }])
+      expect(await transcribe(new Uint8Array(4000), 'webm')).toEqual({ offline: true })
+    })
+
+    it('reports a failing service when there is no OpenAI key to fall back on', async () => {
+      const url = await serve(((_req: unknown, res: import('node:http').ServerResponse) => {
+        res.statusCode = 503; res.end('{"detail":"model still loading"}')
+      }) as never)
+      process.env.HALO_STT_URL = `${url}/voice/transcribe`
+      delete process.env.OPENAI_API_KEY
+      expect(await transcribe(new Uint8Array(4000), 'pcm16')).toEqual({ error: 'local speech-to-text 503' })
+    })
   })
 })

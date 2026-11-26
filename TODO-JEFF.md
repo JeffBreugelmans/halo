@@ -6,11 +6,12 @@ Assistants & Work). Tick boxes as you go; Claude keeps this list current.
 
 ## 1. Get the code on the laptop
 
-- [ ] `git fetch origin && git checkout claude/project-thread-c19pm7`. It is
+- [x] `git fetch origin && git checkout claude/project-thread-c19pm7`. It is
       the one branch: Halo plus the capture page (already merged in).
-- [ ] `npm install` (also fetches the MediaPipe model once).
-- [ ] `npm test` and `npm run smoke` pass on the laptop. Smoke has never run
-      with Halo in it (no Chrome in the cloud session).
+- [x] `npm install` (also fetches the MediaPipe model once).
+- [x] `npm test` (201) and `npm run smoke` pass on the laptop (2026-11-25).
+      Smoke's Halo checks needed the seed to skip first-run setup and a wait
+      for the launch splash.
 
 ## 2. Keys in `.env.local`
 
@@ -18,7 +19,10 @@ The file is git-ignored; never commit it. One `NAME=value` per line, then
 restart `npm run dev`.
 
 - [ ] `ANTHROPIC_API_KEY=` (summaries and drafts)
-- [ ] `OPENAI_API_KEY=` (speech to text for hold-to-talk)
+- [ ] `HALO_STT_URL=https://<your-stt-host>/voice/transcribe` (speech to
+      text for hold-to-talk, on the Spark's Whisper; already answers from the
+      laptop). `OPENAI_API_KEY=` is now optional: a fallback if the Spark
+      fails, and needed only for the laptop-mic stand-in (needs $5 of credit).
 - [ ] `TELEGRAM_BOT_TOKEN=` (the token for `@halo_g2_bot` from BotFather)
 - [ ] `DISCORD_BOT_TOKEN=` and `DISCORD_EVENTS_CHANNEL_ID=` (step 4)
 - [ ] `HALO_LIVE_SLOTS=repo,chat` for everyday use (the Spark agent and

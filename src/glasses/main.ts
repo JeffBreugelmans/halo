@@ -211,7 +211,7 @@ async function uploadSpeech(pcm: Uint8Array) {
   try {
     const res = await fetch(`${server}${HALO_STT_PATH}?format=pcm16&rate=${MIC_RATE}`, { method: 'POST', body: pcm as BodyInit })
     const j = (await res.json()) as { text?: string; error?: string; offline?: boolean }
-    link.send(j.text !== undefined ? { t: 'speech', text: j.text } : { t: 'speech', error: j.offline ? 'no OPENAI_API_KEY' : j.error ?? `stt ${res.status}` })
+    link.send(j.text !== undefined ? { t: 'speech', text: j.text } : { t: 'speech', error: j.offline ? 'no HALO_STT_URL or OPENAI_API_KEY' : j.error ?? `stt ${res.status}` })
   } catch (e) {
     link.send({ t: 'speech', error: String(e).slice(0, 60) })
   }

@@ -74,6 +74,16 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   `OPENAI_API_KEY`; optional `HALO_MODEL` (default `claude-opus-5-5`),
   `HALO_STT_MODEL` (default `whisper-1`), `HALO_STT_LANG`. Without them the
   endpoints answer 503 `{offline:true}` and the cards use the mocks' fallbacks.
+- **Speech to text on the Spark** (2026-11-25): `HALO_STT_URL=https://<your-stt-host>/voice/transcribe`
+  sends glasses audio (pcm16) to the conferences repo's faster-whisper proxy
+  (`c:\git\conferences\server\voice`, large-v3 on the Spark's GPU; behind a
+  Cloudflare Worker that adds its secret and falls back to Workers AI). Raw
+  16 kHz s16le body, resampled first if `MIC_RATE` is 8 kHz; `{text}` back.
+  OpenAI is only the fallback, and still the only path for the laptop mic's
+  webm. It is a production service for the conference app: 60 req/min per IP,
+  15 s max clip, and a Spark outage spends the shared Workers AI allowance.
+  Checked from the laptop: empty POST → 400 and 1 s of silence → `{"text":""}`,
+  both `X-Voice-Source: spark`. Not yet heard: a real clip from the glasses.
 - **Jeff's to-do list** is [TODO-JEFF.md](TODO-JEFF.md). Keep it current when
   you add something only he can do (keys, accounts, device checks, filming).
 - **Live slots:** a bot (Telegram, Discord) takes its slot from the scripts only
@@ -101,8 +111,10 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
 - **Confetti reactions:** Halo's Discord bot reacts as itself. Confetti Bot
   counts only Jeff's reaction, so it must also accept the Halo bot's user id
   (logged at start). That change is in Jeff's Confetti Bot, not here.
-- **Not run yet:** `npm run smoke` (no Chrome in the cloud session; halo
-  checks were added to it), any browser run of halo, and anything on the glasses.
+- **Smoke on the laptop (2026-11-25):** passes, halo checks included. Its seed
+  sets `haloOnboarded` and it waits out `SPLASH_MS` after R, since splash and
+  first-run setup both cover the icons.
+- **Not run yet:** a hands-on browser run of halo, and anything on the glasses.
 - **Unverified on device:**
   - The mic PCM format. Assumed 16 kHz s16le mono. The tracker logs B/s on mic close: ~32000 confirms it, ~16000 means 8 kHz (set `MIC_RATE` in glasses/main.ts).
   - Whether hold sends LONG_PRESS then LONG_PRESS_RELEASE. If no release arrives, a tap ends the talk, and so does the 15 s limit.

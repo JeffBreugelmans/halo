@@ -172,7 +172,10 @@ laptop dev server: /halo/assist → Claude      (API keys stay here, never on th
 - **During the hackathon (from Nov 23):** everything under Halo (mode 9):
   - the five slots, look-to-open cards and edge arrows ([src/tracker/halo.ts](src/tracker/halo.ts));
   - the scripted timelines, including the demo video's ([src/tracker/haloSources.ts](src/tracker/haloSources.ts));
-  - nod and shake from the webcam pose ([src/tracker/gesture.ts](src/tracker/gesture.ts));
+  - nod and shake from the webcam pose ([src/tracker/gesture.ts](src/tracker/gesture.ts)); a nod is
+    told by its shape (a quick dip and back up, [src/tracker/nod.ts](src/tracker/nod.ts)), so a small
+    natural nod counts and a held look down at the keyboard does not. First-run setup asks for one
+    nod and tunes the thresholds to it (U runs setup again);
   - Claude summaries, drafts and spoken instructions, and speech to text ([server/halo.ts](server/halo.ts));
   - hold-to-talk on the glasses microphone ([src/glasses/main.ts](src/glasses/main.ts));
   - live sources whose answers go back to where they came from ([server/hub.ts](server/hub.ts)):

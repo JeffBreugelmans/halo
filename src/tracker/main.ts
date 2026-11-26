@@ -35,6 +35,7 @@ import { route } from './routing'
 import { DWELL_MS, HIT_DEG, Halo, sightPoint, type AssistFn } from './halo'
 import { MockFeed, SCRIPTS, scriptById } from './haloSources'
 import { HeadGestures } from './gesture'
+import { NOD_MEASURE, NodDetector, nodConfig, tuneFromNod, type NodTune } from './nod'
 import { IMU_PACE, ImuGestures } from './imuGesture'
 import planMd from '../../docs/PLAN.md?raw'
 import readmeMd from '../../README.md?raw'
@@ -78,6 +79,8 @@ interface Settings {
    * Null: the open zone sits at the display centre.
    */
   haloSight: { yaw: number; pitch: number } | null
+  /** His nod, measured in Halo setup ("nod once"); null = NOD_DEFAULTS. */
+  nodTune: NodTune | null
   mode: Mode
   aim: HudModel['aim']
   /**
@@ -114,6 +117,7 @@ const DEFAULTS: Settings = {
   haloOpenDeg: HIT_DEG,
   haloHoldMs: DWELL_MS,
   haloSight: null,
+  nodTune: null,
   mode: 'test',
   aim: { yaw: 0, pitch: 0, roll: 0 },
   aimFrom: 'none',
@@ -313,7 +317,9 @@ halo.onResolve = (item, outcome) => {
     .catch(e => note(`halo: could not reach the server for ${item.live}: ${e}`))
 }
 let haloStarted = false
-const gestures = new HeadGestures()
+const gestures = new HeadGestures(undefined, nodConfig(settings.nodTune))
+/** Setup's "nod once": loose settings, so any nod-shaped move is measured. */
+const nodMeasure = new NodDetector(NOD_MEASURE)
 /**
  * Glasses-only gestures. The IMU stream is asked for only while halo has no
  * head tracking (ring only, or no face for IMU_AFTER_MS), so it never competes
@@ -552,6 +558,8 @@ function restartHalo() {
   halo.reset(now)
   refreshLinks()
   halo.splash(now)
+  // Setup's nod step needs the webcam gestures.
+  halo.nodStep = settings.gestures && !settings.haloRingOnly
   // The demo video starts set up; anything else runs first-run setup once.
   if (!settings.haloOnboarded && settings.haloScript !== 'film') halo.startSetup()
   void fetchHaloItems()
@@ -663,10 +671,26 @@ async function uploadSpeech(blob: Blob) {
 
 /** Head nod and shake, fed every frame while a halo card is open. */
 function feedGestures(now: number) {
+  measureNod(now)
   if (settings.mode !== 'halo' || !settings.gestures || !pose || !halo.current()) { gestures.reset(); return }
   const e = eulerFromRotation(pose.R)
-  const g = gestures.push(now, e.yaw, e.pitch)
+  const r = rawPose ? eulerFromRotation(rawPose.R) : undefined
+  const g = gestures.push(now, e.yaw, e.pitch, r)
   if (g && halo.gesture(g, now)) note(`halo: ${g}`)
+}
+
+/** Halo setup's nod step: measure one nod from the raw pose and tune the detector to it. */
+function measureNod(now: number) {
+  if (settings.mode !== 'halo' || !halo.wantsNod || !rawPose) { nodMeasure.reset(); return }
+  const e = eulerFromRotation(rawPose.R)
+  const m = nodMeasure.push(now, -e.pitch, e.yaw)
+  if (!m) return
+  settings.nodTune = tuneFromNod(m)
+  gestures.setNod(nodConfig(settings.nodTune))
+  saveSettings()
+  const t = settings.nodTune
+  note(`halo setup: nod ${m.depth.toFixed(1)}° in ${Math.round(m.ms)} ms (peak ${Math.round(m.vel)}°/s); a nod now needs ${t.minDeg.toFixed(1)}°, ${Math.round(t.minVel)}°/s, back within ${Math.round(t.maxMs)} ms`)
+  halo.nodMeasured('got your nod', now)
 }
 
 /** Ask the glasses for IMU samples while halo has no head tracking; stop a while after tracking is back. */

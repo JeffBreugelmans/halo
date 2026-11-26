@@ -17,7 +17,14 @@
     <button id="server-save">connect</button>
   </div>
 
+  <div id="pair-box" class="pair" hidden>
+    <div class="k">Link your laptop</div>
+    <div id="pair-code" class="pair-code">-</div>
+    <div class="hint">Open <b id="pair-where">-</b> on your laptop and enter this code. It works once and changes every 10 minutes.</div>
+  </div>
+
   <div class="grid two">
+    <span class="k">paired</span><span class="v"><span id="pair-state">-</span> <button id="btn-unpair" hidden>unpair</button></span>
     <span class="k">relay</span><span class="v" id="relay">-</span>
     <span class="k">bridge</span><span class="v" id="bridge">-</span>
     <span class="k">frames</span><span class="v" id="frames">-</span>

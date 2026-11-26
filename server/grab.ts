@@ -28,7 +28,8 @@ import { existsSync, readdirSync, statSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, relative, resolve, sep } from 'node:path'
 import Anthropic from '@anthropic-ai/sdk'
-import { isLoopback } from './halo.ts'
+import { originOk } from './access.ts'
+import { reqKind } from './pairing.ts'
 
 export const GRAB_PICK_PATH = '/halo/grab/pick'
 export const GRAB_PLAN_PATH = '/halo/grab/plan'
@@ -411,18 +412,14 @@ export async function fetchImage(src: string, http: typeof fetch = fetch): Promi
   return { bytes, mime }
 }
 
-/** No Origin (curl, tests), the tracker's own origin, or a browser extension. */
-export function grabOriginOk(origin: string | undefined, host: string | undefined): boolean {
-  if (!origin) return true
-  if (/^chrome-extension:\/\/[a-p]{32}$/.test(origin)) return true
-  try { return new URL(origin).host === host } catch { return false }
-}
+/** No Origin (curl, tests), the tracker's own origin, the hosted Halo page, or a browser extension. */
+export const grabOriginOk = (origin: string | undefined, host: string | undefined) => originOk(origin, host)
 
 export function grabHandlers(g: Grabber, http: typeof fetch = fetch) {
   const guard = (fn: (body: Record<string, unknown>, res: ServerResponse) => Promise<void> | void, max = 20_000) =>
     async (req: IncomingMessage, res: ServerResponse) => {
       if (req.method !== 'POST') return reply(res, 405, { error: 'POST' })
-      if (!isLoopback(req.socket?.remoteAddress)) return reply(res, 403, { error: 'laptop only' })
+      if (reqKind(req) !== 'laptop') return reply(res, 403, { error: 'laptop only' })
       // A web page open on the laptop is also loopback. JSON only (so a page
       // can't send a "simple" cross-site POST) and only from the tracker's own
       // origin or the extension: no page can confirm a grab for Jeff.

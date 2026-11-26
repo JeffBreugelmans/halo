@@ -34,7 +34,7 @@
 import { readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ExtItem, HaloItems, HaloPush, LinkState, Outcome } from '../src/shared/protocol.ts'
-import { isLoopback } from './halo.ts'
+import { fromLaptop } from './access.ts'
 
 export type OnOutcome = (o: Outcome) => void
 
@@ -149,7 +149,7 @@ export function askHandler(hub: HaloHub, slots: string[]) {
 export function outcomeHandler(hub: HaloHub) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     if (req.method !== 'POST') return reply(res, 405, { error: 'POST' })
-    if (!isLoopback(req.socket?.remoteAddress)) return reply(res, 403, { error: 'laptop only' })
+    if (!fromLaptop(req)) return reply(res, 403, { error: 'laptop only' })
     const b = (await readJson(req)) as { id?: unknown; outcome?: Outcome } | null
     const o = b?.outcome
     const valid = o && (o.do === 'approve' || o.do === 'skip' || (o.do === 'send' && typeof o.text === 'string'))
@@ -160,7 +160,7 @@ export function outcomeHandler(hub: HaloHub) {
 
 export function itemsHandler(hub: HaloHub) {
   return (req: IncomingMessage, res: ServerResponse) => {
-    if (!isLoopback(req.socket?.remoteAddress)) return reply(res, 403, { error: 'laptop only' })
+    if (!fromLaptop(req)) return reply(res, 403, { error: 'laptop only' })
     reply(res, 200, hub.list())
   }
 }

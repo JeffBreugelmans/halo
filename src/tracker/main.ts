@@ -18,8 +18,8 @@ import {
   eulerFromRotation, normalize, poseFromMediaPipe, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec3,
 } from '../shared/math'
 import { LINE_H, ROWS, SCREEN_H, SCREEN_W, byteLength, composeFrame, layoutFrame, type HudItem } from '../shared/hud'
-import { RelayLink } from '../shared/link'
-import { HALO_ASSIST_PATH, HALO_ITEMS_PATH, HALO_LINK_PATH, HALO_OUTCOME_PATH, HALO_STT_PATH, LINK_SOURCES, type ExtItem, type Gaze, type LinkSource, type LinkState, type GlassesInput, type HaloItems, type HaloPush, type InputSource, type Notify, type ToGlasses, type ToTracker } from '../shared/protocol'
+import { RelayLink, sessionStore } from '../shared/link'
+import { HALO_ASSIST_PATH, HALO_ITEMS_PATH, HALO_LINK_PATH, HALO_OUTCOME_PATH, HALO_STT_PATH, LINK_SOURCES, type ExtItem, type Gaze, type LinkSource, type LinkState, type GlassesInput, type HaloItems, type HaloPush, type InputSource, type Notify, type ToGlasses, type ToTracker, type FromPairing, type PairRequest } from '../shared/protocol'
 import {
   aimAt,
   hudRay, displayForward, eyePosition, focalPx, hitScreenPlane, hudFootprint, projectToHud, screenPixel, screenPoint,
@@ -43,6 +43,40 @@ import planMd from '../../docs/PLAN.md?raw'
 import readmeMd from '../../README.md?raw'
 import { drawHudStill, stillName } from '../capture/compose'
 import './tracker.css'
+
+// ── Which relay, pairing and preview ────────────────────────────────────────
+// The tracker usually runs on the dev server that hosts the relay, so every
+// path is relative. Hosted elsewhere (jeffxr.com/halo, npm run build:web) it
+// talks to the relay named by ?relay=, the address saved in the pairing card,
+// or the build's default (VITE_HALO_RELAY). ?preview runs it with no relay
+// and no keys at all: sample cards, the HUD on screen, nothing leaves the page.
+
+const PREVIEW = new URLSearchParams(location.search).has('preview')
+const RELAY_KEY = 'spatialg2.relay'
+
+/** "localhost:4173" / "https://x.ts.net/" → "http(s)://host[:port]", or '' if unusable. */
+function cleanRelay(s: string): string {
+  const t = s.trim()
+  if (!t) return ''
+  try {
+    const u = new URL(/^https?:\/\//.test(t) ? t : `http://${t}`)
+    return `${u.protocol}//${u.host}`
+  } catch { return '' }
+}
+function pickRelay(): string {
+  const q = new URLSearchParams(location.search).get('relay')
+  let saved = ''
+  try { saved = localStorage.getItem(RELAY_KEY) ?? '' } catch { /* private mode */ }
+  return cleanRelay(q ?? '') || cleanRelay(saved) || cleanRelay(import.meta.env.VITE_HALO_RELAY ?? '')
+}
+const RELAY = pickRelay()
+const pairToken = sessionStore(RELAY)
+
+/** fetch() against the relay's server; in preview, an offline answer without touching the network. */
+function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  if (PREVIEW) return Promise.resolve(new Response(JSON.stringify({ offline: true, error: 'preview' }), { status: 503, headers: { 'Content-Type': 'application/json' } }))
+  return fetch(`${RELAY}${path}`, init)
+}
 
 // ── Settings (persisted per browser; all of it is re-enterable) ──────────────
 
@@ -140,6 +174,7 @@ function loadSettings(): Settings {
   }
 }
 function saveSettings() {
+  if (PREVIEW) return // a look around shouldn't change the real setup
   try { localStorage.setItem(STORE_KEY, JSON.stringify(settings)) } catch { /* private window */ }
 }
 
@@ -193,7 +228,7 @@ let gazeCity: City | null = null
 
 // Halo. Claude is reached through the dev server, which holds the key.
 const assistFn: AssistFn = async r => {
-  const res = await fetch(HALO_ASSIST_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r) })
+  const res = await apiFetch(HALO_ASSIST_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r) })
   return res.json()
 }
 const halo = new Halo(assistFn, new MockFeed())
@@ -218,7 +253,7 @@ function addLive(x: ExtItem) {
 /** Live items still waiting on the server, and which slots have a live source. */
 async function fetchHaloItems() {
   try {
-    const r = await fetch(HALO_ITEMS_PATH)
+    const r = await apiFetch(HALO_ITEMS_PATH)
     if (!r.ok) return
     const j = (await r.json()) as HaloItems
     haloSources = j.sources
@@ -272,7 +307,7 @@ function showLink(l: LinkState) {
 async function linkSlot(slot: string, source: LinkSource) {
   el('halo-link-state').textContent = 'linking...'
   try {
-    const r = await fetch(HALO_LINK_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slot, source }) })
+    const r = await apiFetch(HALO_LINK_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slot, source }) })
     const j = await r.json()
     if (!r.ok) { el('halo-link-state').textContent = j.error ?? `error ${r.status}`; return }
     showLink(j as LinkState)
@@ -313,7 +348,7 @@ halo.onSetupDone = skipped => {
 
 halo.onResolve = (item, outcome) => {
   if (!item.live) return
-  void fetch(HALO_OUTCOME_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: item.id, outcome }) })
+  void apiFetch(HALO_OUTCOME_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: item.id, outcome }) })
     .then(r => r.json() as Promise<{ delivered?: boolean }>)
     .then(j => note(j.delivered ? `halo: answer sent to ${item.live}` : `halo: ${item.live} item had already gone`))
     .catch(e => note(`halo: could not reach the server for ${item.live}: ${e}`))
@@ -362,11 +397,114 @@ function loadNotes(): string {
 
 // ── Relay ───────────────────────────────────────────────────────────────────
 
-const link = new RelayLink<ToTracker | Notify | HaloPush, ToGlasses | Gaze>('tracker', onGlassesMessage, s => { if (s === 'open') void fetchHaloItems() })
+const link = new RelayLink<ToTracker | Notify | HaloPush | FromPairing, ToGlasses | Gaze | PairRequest>('tracker', onGlassesMessage, s => {
+  if (s === 'open') { relayEverOpen = true; void fetchHaloItems() }
+  renderPairing()
+}, PREVIEW ? null : RELAY, pairToken.get)
+
+// ── Pairing ─────────────────────────────────────────────────────────────────
+// On the laptop the relay puts this page in `home` with no code. Hosted
+// elsewhere, or with HALO_PAIRING=on, it waits for the code the glasses show.
+
+let relayEverOpen = false
+let pairState: 'home' | 'paired' | 'unpaired' | null = null
+let pairMsg = ''
+let pairDismissed = false
+const PAIR_GRACE_MS = 4000
+const loadedAt = performance.now()
+
+function onPairing(m: FromPairing) {
+  switch (m.t) {
+    case 'pairState':
+      pairState = m.state
+      if (m.state !== 'unpaired') pairMsg = ''
+      break
+    case 'paired':
+      pairToken.set(m.token)
+      pairMsg = 'paired'
+      note('pairing: paired with the glasses')
+      link.reconnect()
+      break
+    case 'unpaired':
+      pairToken.set(null)
+      note('pairing: unpaired')
+      break
+    case 'pairError':
+      pairMsg = m.error
+      note(`pairing: ${m.error}`)
+      break
+  }
+  renderPairing()
+}
+
+function sendPairCode() {
+  const input = el<HTMLInputElement>('pair-input')
+  const code = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  if (code.length !== 6) { pairMsg = 'the code on the glasses has 6 letters and digits'; renderPairing(); return }
+  pairMsg = link.send({ t: 'pair', code }) ? 'checking…' : 'not connected to the relay yet'
+  input.value = ''
+  renderPairing()
+}
+
+function saveRelay(v: string) {
+  const r = cleanRelay(v)
+  try { r ? localStorage.setItem(RELAY_KEY, r) : localStorage.removeItem(RELAY_KEY) } catch { /* ignore */ }
+  const u = new URL(location.href)
+  u.searchParams.delete('relay')
+  location.href = u.toString()
+}
+
+function enterPreview() { location.href = `${location.pathname}?preview` }
+
+/** The panel's pairing line and, when this page can't work yet, the pairing card over everything. */
+function renderPairing() {
+  const where = RELAY || location.host
+  el('pair-status').textContent = PREVIEW ? 'preview (no relay)'
+    : link.state !== 'open' ? `no relay at ${where}`
+      : pairState === 'home' ? 'this laptop, no code needed' : pairState === 'paired' ? 'paired with glasses' : pairState === 'unpaired' ? 'not paired' : '…'
+  el('btn-unpair').hidden = pairState !== 'paired' || link.state !== 'open'
+  const noRelay = !relayEverOpen && link.state !== 'open' && performance.now() - loadedAt > PAIR_GRACE_MS
+  const show = !PREVIEW && !pairDismissed && (noRelay || (link.state === 'open' && pairState === 'unpaired'))
+  el('pair-overlay').hidden = !show
+  if (!show) return
+  el('pair-title').textContent = noRelay ? 'No Halo relay found' : 'Link your glasses'
+  el('pair-why').textContent = noRelay
+    ? `Nothing answers at ${where}. Start Halo on the laptop (npm run dev), set the address below, or try the preview.`
+    : 'Open Halo on your glasses. The glasses and your phone show a 6-character code: type it here.'
+  el('pair-form').hidden = noRelay
+  el('pair-msg').textContent = pairMsg
+  el<HTMLInputElement>('relay-input').placeholder = RELAY || location.origin
+}
+setInterval(renderPairing, 1000)
+
+function bindPairing() {
+  el('btn-pair').addEventListener('click', sendPairCode)
+  el<HTMLInputElement>('pair-input').addEventListener('keydown', e => { if (e.key === 'Enter') sendPairCode(); e.stopPropagation() })
+  el<HTMLInputElement>('relay-input').addEventListener('keydown', e => { if (e.key === 'Enter') saveRelay((e.target as HTMLInputElement).value); e.stopPropagation() })
+  el('btn-relay').addEventListener('click', () => saveRelay(el<HTMLInputElement>('relay-input').value))
+  el('btn-preview').addEventListener('click', enterPreview)
+  el('btn-preview2').addEventListener('click', enterPreview)
+  el('btn-pair-close').addEventListener('click', () => { pairDismissed = true; renderPairing() })
+  el('btn-pair-open').addEventListener('click', () => { pairDismissed = false; if (pairState !== 'unpaired') pairMsg = 'pairing needs glasses that show a code'; renderPairing(); el('pair-overlay').hidden = false })
+  el('btn-unpair').addEventListener('click', () => { link.send({ t: 'unpair' }); pairToken.set(null) })
+  if (PREVIEW) startPreview()
+}
+
+/** No relay, no keys: halo with the tour script, the HUD drawn big on the page, the mouse as the head if the camera says no. */
+function startPreview() {
+  document.body.classList.add('preview')
+  el('preview-banner').hidden = false
+  document.body.appendChild(el('hud'))
+  settings.haloOnboarded = true
+  settings.haloScript = 'tour'
+  if (settings.mode !== 'halo') setMode('halo')
+  note('preview: no relay, no keys; sample cards only')
+}
 
 const ema = (prev: number, v: number, k = 0.2) => (prev === 0 ? v : prev + k * (v - prev))
 
-function onGlassesMessage(m: ToTracker | Notify | HaloPush) {
+function onGlassesMessage(m: ToTracker | Notify | HaloPush | FromPairing) {
+  if (m.t === 'pairState' || m.t === 'paired' || m.t === 'unpaired' || m.t === 'pairError' || m.t === 'pairCode') { onPairing(m as FromPairing); return }
   const now = performance.now()
   switch (m.t) {
     case 'pong':
@@ -609,7 +747,7 @@ async function haloSpeech(text: string | null, error?: string) {
 let voice: { pcm16: boolean; webm: boolean } | null = null
 async function checkVoice() {
   try {
-    const res = await fetch(HALO_STT_PATH)
+    const res = await apiFetch(HALO_STT_PATH)
     if (res.ok) voice = (await res.json()) as typeof voice
   } catch { /* keep the last answer */ }
 }
@@ -622,7 +760,7 @@ setInterval(() => void checkVoice(), 30_000)
 // and posts it on release; the transcript says where it goes (server/grab.ts).
 
 const postJson = async (path: string, body: unknown) => {
-  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const res = await apiFetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   return res.json()
 }
 let gazeSeq = 0
@@ -750,7 +888,7 @@ const laptopMic = {
 
 async function uploadSpeech(blob: Blob) {
   try {
-    const res = await fetch(`${HALO_STT_PATH}?format=webm`, { method: 'POST', body: blob })
+    const res = await apiFetch(`${HALO_STT_PATH}?format=webm`, { method: 'POST', body: blob })
     const j = (await res.json()) as { text?: string; error?: string; offline?: boolean }
     const err = j.offline ? 'no OPENAI_API_KEY' : j.error
     note(j.text ? `heard: ${j.text}` : `speech failed: ${err}`)
@@ -898,6 +1036,7 @@ async function startCamera() {
     note(`camera ${s.width}x${s.height} @ ${s.frameRate ?? '?'}fps`)
   } catch (e) {
     note(`camera failed: ${e} — open via http://localhost:4173 (a LAN IP is not a secure context)`)
+    if (PREVIEW && !settings.sim) { setBool('sim', true); note('preview: no camera, the mouse is your head') }
   }
 }
 
@@ -1007,7 +1146,7 @@ const docBody = el('docbody')
 let land: ReturnType<typeof loadLand> | null = null
 
 /** Right edge of the visible stage: the side panel covers the rest. */
-const stageRight = () => (document.body.classList.contains('panel-hidden') ? innerWidth : el('panel').getBoundingClientRect().left)
+const stageRight = () => (document.body.classList.contains('panel-hidden') || PREVIEW ? innerWidth : el('panel').getBoundingClientRect().left)
 const mapStage = () => ({ cx: stageRight() / 2, cy: innerHeight / 2 })
 
 function showStage() {
@@ -1503,8 +1642,8 @@ function bindSettings() {
   notifyText.addEventListener('keydown', e => { if (e.key === 'Enter') send() })
   el('btn-demo').addEventListener('click', () => inbox.pushDemo(Date.now()))
   el('btn-pins').addEventListener('click', clearPins)
-  el('notify-url').textContent = `curl -d "build passed" "http://${location.host}/notify?from=CI"`
-  el('halo-url').textContent = `curl -d "tests pass, open a PR?" "http://${location.host}/notify?from=Claude%20Code&slot=repo"`
+  el('notify-url').textContent = `curl -d "build passed" "${RELAY || `http://${location.host}`}/notify?from=CI"`
+  el('halo-url').textContent = `curl -d "tests pass, open a PR?" "${RELAY || `http://${location.host}`}/notify?from=Claude%20Code&slot=repo"`
   el('btn-halo-restart').addEventListener('click', restartHalo)
   const pick = el<HTMLSelectElement>('set-halo-script')
   for (const s of SCRIPTS) pick.add(new Option(s.label, s.id))
@@ -1680,6 +1819,7 @@ function frame() {
 }
 
 bindSettings()
+bindPairing()
 bindMap()
 renderDoc()
 showStage()

@@ -17,7 +17,7 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { LINK_SOURCES, type HaloPush, type LinkSource, type LinkState } from '../src/shared/protocol.ts'
-import { isLoopback } from './halo.ts'
+import { fromLaptop } from './access.ts'
 import type { HaloHub } from './hub.ts'
 
 /** What a running bot source tells the link panel. */
@@ -127,7 +127,7 @@ export function lanHost(host: string | undefined, lanIp: string | undefined): st
 export function linkHandler(links: Links, slots: string[], lanIp?: () => string | undefined) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     if (req.method !== 'POST') return reply(res, 405, { error: 'POST' })
-    if (!isLoopback(req.socket?.remoteAddress)) return reply(res, 403, { error: 'laptop only' })
+    if (!fromLaptop(req)) return reply(res, 403, { error: 'laptop only' })
     const b = (await readJson(req)) as { slot?: unknown; source?: unknown } | null
     const slot = typeof b?.slot === 'string' ? b.slot : ''
     const source = LINK_SOURCES.find(s => s === b?.source)

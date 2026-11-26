@@ -10,11 +10,23 @@ import { RELAY_PATH, type FromRelay, type Role } from './protocol'
 
 export type LinkState = 'connecting' | 'open' | 'closed'
 
-/** ws(s)://<server or this page's host>/relay?role=… */
-export function relayUrl(server: string, role: Role, here: { protocol: string; host: string } = location): string {
+/** ws(s)://<server or this page's host>/relay?role=…[&session=<pairing token>] */
+export function relayUrl(server: string, role: Role, here: { protocol: string; host: string } = location, session?: string | null): string {
   const u = server ? new URL(server) : null
   const secure = (u ? u.protocol : here.protocol) === 'https:'
-  return `${secure ? 'wss' : 'ws'}://${u ? u.host : here.host}${RELAY_PATH}?role=${role}`
+  return `${secure ? 'wss' : 'ws'}://${u ? u.host : here.host}${RELAY_PATH}?role=${role}${session ? `&session=${encodeURIComponent(session)}` : ''}`
+}
+
+/**
+ * The pairing token for one relay, kept in localStorage per relay address, so
+ * a page paired with Jeff's laptop stays paired across reloads until Unpair.
+ */
+export const sessionStore = (server: string) => {
+  const key = `spatialg2.session:${server || location.host}`
+  return {
+    get: (): string | null => { try { return localStorage.getItem(key) } catch { return null } },
+    set: (t: string | null) => { try { t ? localStorage.setItem(key, t) : localStorage.removeItem(key) } catch { /* private mode */ } },
+  }
 }
 
 export class RelayLink<In, Out> {
@@ -26,19 +38,24 @@ export class RelayLink<In, Out> {
     private role: Role,
     private onMessage: (msg: In) => void,
     private onState: (state: LinkState) => void = () => {},
-    private server = '',
+    /** '' = this page's host; null = never connect (the tracker's preview mode). */
+    private server: string | null = '',
+    /** The pairing token to connect with, read on every (re)connect. */
+    private session: () => string | null = () => null,
   ) {
     this.connect()
   }
 
   private connect() {
-    const ws = new WebSocket(relayUrl(this.server, this.role))
+    if (this.server === null) { this.set('closed'); return }
+    const ws = new WebSocket(relayUrl(this.server, this.role, location, this.session()))
     this.ws = ws
     this.set('connecting')
     ws.onopen = () => this.set('open')
     ws.onclose = () => {
+      if (this.ws !== ws) return
       this.set('closed')
-      setTimeout(() => this.connect(), 1000)
+      setTimeout(() => { if (this.ws === ws) this.connect() }, 1000)
     }
     ws.onmessage = ev => {
       let msg: unknown
@@ -55,6 +72,14 @@ export class RelayLink<In, Out> {
   private set(s: LinkState) {
     this.state = s
     this.onState(s)
+  }
+
+  /** Connect again now, e.g. with a new pairing token. */
+  reconnect() {
+    const old = this.ws
+    this.ws = null
+    old?.close()
+    this.connect()
   }
 
   send(msg: Out): boolean {

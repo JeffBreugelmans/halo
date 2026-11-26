@@ -11,4 +11,9 @@ describe('relay address', () => {
     expect(relayUrl('http://100.64.0.10:4173', 'glasses', { protocol: 'file:', host: '' })).toBe('ws://100.64.0.10:4173/relay?role=glasses')
     expect(relayUrl('https://laptop.ts.net', 'glasses', here)).toBe('wss://laptop.ts.net/relay?role=glasses')
   })
+  it('carries the pairing token, and nothing when there is none', () => {
+    const tok = 'a'.repeat(43)
+    expect(relayUrl('', 'tracker', here, tok)).toBe(`ws://192.168.1.20:4173/relay?role=tracker&session=${tok}`)
+    expect(relayUrl('', 'tracker', here, null)).toBe('ws://192.168.1.20:4173/relay?role=tracker')
+  })
 })

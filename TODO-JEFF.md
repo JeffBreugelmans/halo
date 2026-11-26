@@ -39,6 +39,22 @@ finish the checks below, then the demo materials (section 7).
       With no card open: hold, look at a logo on a page, say "send this to
       halobot", release, nod. Check the dot sits where you look (window on the
       primary screen, page zoom 100%).
+- [ ] **Pairing (branch `claude/halo-pairing`, local until you say push):**
+      nothing changes by default (`HALO_PAIRING=auto`): the laptop and the
+      phone over LAN or Tailscale join without a code, so first check the
+      usual loop still works. Then set `HALO_PAIRING=on`, restart
+      `npm run dev` and reload the phone page: the HUD and the phone page
+      should show **Link your laptop** and a code; type it into the card on
+      the tracker page. Check: the HUD looks right (the code row is readable),
+      a reload of either side stays paired (does the Even App keep
+      localStorage?), **Unpair** on the phone page shows a new code, and the
+      extension's dot still appears while paired. Then try
+      `tracker.html?preview` once with the dev server stopped.
+- [ ] **Hosted page (optional):** `npm run build:web`, put `dist-web/` at
+      jeffxr.com/halo (resume repo), open it on the laptop with `npm run dev`
+      running: Chrome may ask to allow local network access; say yes. Does it
+      connect, and do cards get Claude's drafts? With the dev server off it
+      should offer Preview.
 - [ ] Still-open device checks: Telegram reply from the glasses arrives in
       Telegram (step 3); the mic **B/s** number after a hold (side panel, about
       32000 = right); a real Claude Code session from the Spark (step 5).

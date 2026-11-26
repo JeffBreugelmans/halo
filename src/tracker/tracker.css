@@ -113,3 +113,23 @@ textarea {
 #docbody .gazed { box-shadow: -10px 0 0 -6px #38bdf8; }
 #halo-log { white-space: pre-wrap; color: #94a3b8; max-height: 9em; overflow: auto; }
 #halo-say { flex: 1; min-width: 0; }
+
+/* Pairing card: over everything until the glasses are linked (or it is closed). */
+#pair-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(5, 8, 12, 0.82); }
+#pair-overlay[hidden] { display: none; }
+.pair-card { position: relative; width: min(440px, calc(100vw - 32px)); padding: 22px 24px; background: #0e141b; border: 1px solid #4ade80; border-radius: 10px; color: #d8e1ea; }
+.pair-card h2 { margin: 0 0 8px; font-size: 18px; color: #4ade80; }
+.pair-card p { margin: 6px 0; line-height: 1.4; }
+.pair-card .row input { flex: 1; min-width: 0; padding: 8px 10px; font: inherit; background: transparent; color: inherit; border: 1px solid #3b4a5a; border-radius: 6px; }
+#pair-input { font-size: 22px !important; letter-spacing: 4px; text-transform: uppercase; }
+#pair-form[hidden] { display: none; }
+.pair-card .close { position: absolute; top: 8px; right: 8px; }
+.pair-card details { margin-top: 12px; }
+
+/* Preview: the HUD big on the page, the panel out of the way. */
+#preview-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 40; padding: 8px 16px; background: #0e141b; color: #d8e1ea; font-size: 13px; border-bottom: 1px solid #4ade80; }
+#preview-banner[hidden] { display: none; }
+#preview-banner a { color: #4ade80; }
+body.preview { --panel-w: 0px; }
+body.preview #panel { display: none; }
+body.preview > #hud { position: fixed; z-index: 30; top: 52px; left: 50%; transform: translateX(-50%); width: min(calc(100vw - 32px), 1152px); height: auto; background: #000; border: 1px solid #1f2a36; border-radius: 8px; }

@@ -45,3 +45,11 @@ h1 { font-size: 14px; margin: 0; letter-spacing: .08em; color: #7dd3fc; display:
 #server-box[hidden] { display: none; }
 #server-box input { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 4px; }
 #server-box button { font: inherit; padding: 6px 12px; border-radius: 4px; border: 1px solid currentColor; background: transparent; color: inherit; }
+
+/* Pairing code on the phone (glasses.html), the same code the HUD shows. */
+.pair { margin: 12px 0; padding: 14px; border: 1px solid #4ade80; border-radius: 8px; text-align: center; }
+.pair[hidden] { display: none; }
+.pair-code { font-size: 40px; letter-spacing: 6px; color: #4ade80; margin: 6px 0 10px; font-variant-numeric: tabular-nums; }
+.pair .hint { color: #6b7a8c; }
+#btn-unpair { font: inherit; padding: 2px 8px; border-radius: 4px; border: 1px solid currentColor; background: transparent; color: inherit; }
+#btn-unpair[hidden] { display: none; }

@@ -117,6 +117,8 @@ then at each icon; hold **T** skips it. **N** brings in the next scripted
 item, **R** restarts the demo. Face an icon to open its card, ↑ / ↓ to pick a
 draft, **Space** to send, **Y** / **X** for nod / shake, or type in the Halo
 box to "speak". The side panel shows the exact frame the glasses would get.
+`http://localhost:4173/tracker.html?preview` does the same with the HUD drawn
+large and no side panel.
 
 With no keys every card uses its scripted summary and drafts, "shorter" or
 "warmer" rewrites a draft locally, and a hold to talk says "voice off · nod,
@@ -219,8 +221,37 @@ laptop dev server: /halo/assist → Claude      (API keys stay here, never on th
   replies go out with mentions switched off.
 - **A trusted network.** The phone and the Spark reach the dev server over the
   LAN or Tailscale. `/halo/ask`, `/halo/stt` and `/notify` accept LAN
-  requests; `/halo/assist`, `/halo/outcome` and `/halo/items` answer only the
-  laptop. It is a demo server, not something to expose to the internet.
+  requests; `/halo/assist`, `/halo/outcome`, `/halo/items`, `/halo/link` and
+  look and grab answer only the laptop, and only a page this server served,
+  the hosted Halo page (`HALO_WEB_ORIGINS`) or the extension, so another
+  website open on the laptop can't post an answer to Claude Code. Through a
+  tunnel every `/halo`, `/notify` and `/imu` request is refused (403): over
+  the internet only the relay answers, and only to glasses that paired.
+- **Paired glasses see nothing of yours.** Telegram, Discord and Claude Code
+  items go only to the laptop's own page, never to a session paired from
+  elsewhere, and a paired visitor can't spend the keys (the cards fall back to
+  their scripted text).
+
+## How it would ship (a plan, not built)
+
+This build runs on Jeff's laptop with his keys. A version anyone can install
+would split it like this:
+
+- **One website, one code.** The laptop half is a fixed web page (or the
+  Chrome extension). The glasses app shows a 6-character code, you type it on
+  the page, and a hosted relay joins the two, TV-style, so the phone and the
+  laptop don't need to share a network. This part is built: see
+  [Pairing](#pairing).
+- **Your keys stay on your phone.** You enter your own Claude and speech keys
+  in the glasses app; the phone calls Claude itself. The relay only forwards
+  head angles, frames and taps between the two halves of one session and
+  stores nothing.
+- **The webcam stays on the laptop.** Face tracking runs in the page; only
+  yaw, pitch and roll leave it.
+- **Always-on sources need a choice.** A Telegram or Discord bot has to hold a
+  token somewhere to keep listening. Version 1: they work while Halo is open
+  on the phone, or you self-host the small server as here. The Claude Code
+  hook is self-hosted by nature: it runs where Claude Code runs.
 
 ## What is verified
 
@@ -520,6 +551,48 @@ finds out on the glasses:
    **Save to laptop** writes `recordings/imu-<time>.json` and `.csv`
    (git-ignored) on the dev server.
 5. Paste the suggested line into `IMU_GESTURE` in src/tracker/imuGesture.ts.
+
+### Pairing
+
+Which laptop page drives which glasses. Two modes, `HALO_PAIRING` in
+`.env.local`:
+
+- **`auto` (default):** as before. The laptop itself, and glasses or tools on
+  the LAN or Tailscale, are in one session with no code. Only someone coming
+  through a tunnel has to pair.
+- **`on`:** everyone pairs, the laptop included. Use it to film the pairing,
+  or for a relay other people can reach.
+
+To pair: open Halo on the glasses (`npm run glasses`). The HUD and the phone
+page show **Link your laptop** and a code like `K7Q 4PM`. The tracker page
+shows a **Link your glasses** card; type the code there. Codes use letters and
+digits that don't read alike (no 0/O, 1/I), last 10 minutes, work once, and
+renew on their own. Five wrong codes from one address lock it out for 10
+minutes; 50 wrong codes from anyone pause all pairing.
+
+After that the laptop page and the glasses share a session: frames, taps,
+cards and nods go only between them, and the Chrome extension and the capture
+page on that laptop join it. Both keep a random session token (localStorage),
+so a reload or reconnect stays paired until **Unpair** (Setup on the tracker,
+or the phone page). Unpair ends the session for both; the glasses show a new
+code.
+
+**The laptop page from somewhere else.** `npm run build:web` builds the
+tracker page alone into `dist-web/` (relative paths, face model included), to
+host at e.g. jeffxr.com/halo. It talks to `http://localhost:4173` by default;
+`?relay=https://laptop.example.ts.net` or the **relay address** field on the
+page picks another (saved), and `HALO_RELAY=` sets the default at build time.
+An https page can reach `ws://localhost` and `http://localhost` (Chrome treats
+localhost as secure; recent Chrome may ask once to allow access to devices on
+the local network). Any other address needs https and wss, for example
+`tailscale serve` or a tunnel. Add the page's origin to `HALO_WEB_ORIGINS`
+(default jeffxr.com, www.jeffxr.com and jeffxr.pages.dev) so the server
+accepts its calls.
+
+**Preview.** If no relay answers, the page offers **Preview**
+(`tracker.html?preview`): Halo with the scripted tour, the HUD drawn large on
+the page, the webcam (or the mouse, if there is no camera) as your head. It
+calls no paid service, needs no keys and changes no saved settings.
 
 ### Without glasses
 

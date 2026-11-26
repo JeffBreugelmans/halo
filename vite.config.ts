@@ -10,7 +10,7 @@ const page = (name: string) => fileURLToPath(new URL(`./${name}.html`, import.me
 const HALO_ENV = [
   'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY', 'HALO_MODEL', 'HALO_STT_MODEL', 'HALO_STT_LANG', 'HALO_STT_URL', 'HALO_STT_TOKEN',
   'HALO_LIVE_SLOTS', 'DISCORD_BOT_TOKEN', 'DISCORD_EVENTS_CHANNEL_ID', 'DISCORD_FROM_USER_IDS', 'DISCORD_SLOT', 'DISCORD_KEEP_EMOJI', 'DISCORD_SKIP_EMOJI', 'DISCORD_POLL_SEC', 'DISCORD_LOOKBACK_HOURS',
-  'TELEGRAM_BOT_TOKEN', 'TELEGRAM_ALLOWED_CHAT_IDS', 'TELEGRAM_SLOT', 'TELEGRAM_LOOKBACK_MIN', 'TELEGRAM_OWNER_CHAT_ID', 'HALO_CONFERENCES_REPO',
+  'TELEGRAM_BOT_TOKEN', 'TELEGRAM_ALLOWED_CHAT_IDS', 'TELEGRAM_SLOT', 'TELEGRAM_LOOKBACK_MIN', 'TELEGRAM_OWNER_CHAT_ID', 'HALO_CONFERENCES_REPO', 'HALO_PAIRING', 'HALO_WEB_ORIGINS',
 ]
 
 export default defineConfig(({ mode }): UserConfig => {
@@ -25,6 +25,17 @@ export default defineConfig(({ mode }): UserConfig => {
       publicDir: false,
       define: { 'import.meta.env.VITE_HALO_SERVER': JSON.stringify(process.env.HALO_SERVER ?? env.HALO_SERVER ?? '') },
       build: { outDir: 'dist-ehpk', emptyOutDir: true, rollupOptions: { input: { glasses: page('glasses') } } },
+    }
+  }
+  // `npm run build:web`: the laptop page on its own, for hosting (e.g. at
+  // jeffxr.com/halo). Relative paths; it talks to the relay named by ?relay=,
+  // the address saved on the page, or HALO_RELAY at build time (default the
+  // laptop's own dev server). Offers ?preview when no relay answers.
+  if (mode === 'web') {
+    return {
+      base: './',
+      define: { 'import.meta.env.VITE_HALO_RELAY': JSON.stringify(process.env.HALO_RELAY ?? env.HALO_RELAY ?? 'http://localhost:4173') },
+      build: { outDir: 'dist-web', emptyOutDir: true, rollupOptions: { input: { tracker: page('tracker') } } },
     }
   }
   return {

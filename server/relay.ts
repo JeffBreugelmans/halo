@@ -2,19 +2,22 @@
  * WebSocket relay between the tracker (laptop browser) and the glasses page
  * (Even App WebView on the phone), mounted on the Vite dev server at /relay.
  *
- * Deliberately dumb: every message from a tracker goes to every glasses
- * client and vice versa, and the relay announces peer counts. Vite's own HMR
- * socket shares the HTTP server; it only claims upgrades carrying its
- * `vite-hmr` subprotocol, so the two coexist.
+ * Still simple: a message from a tracker goes to the glasses in the same
+ * session and vice versa, and the relay announces peer counts per session.
+ * Sessions come from pairing (server/pairing.ts): the laptop, the LAN and
+ * Tailscale share `home` with no code, as before; anything else pairs with a
+ * code the glasses show. Vite's own HMR socket shares the HTTP server; it only
+ * claims upgrades carrying its `vite-hmr` subprotocol, so the two coexist.
  *
- * Also hosts POST/GET /notify, which hands a notification to every tracker
- * (shown in the glasses' inbox panel). Anything that can reach the dev server
- * can post: fine for a demo on a home LAN, not something to expose further.
+ * Also hosts POST/GET /notify, which hands a notification to the laptop's
+ * trackers (shown in the glasses' inbox panel). Everything under /halo,
+ * /notify and /imu answers the laptop, the LAN and Tailscale only: through a
+ * tunnel or from the internet only the relay itself (and pairing) works.
  */
 import type { IncomingMessage, Server as HttpServer, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { WebSocketServer, WebSocket } from 'ws'
-import { HALO_ASK_PATH, HALO_ASSIST_PATH, HALO_ITEMS_PATH, HALO_OUTCOME_PATH, HALO_STT_PATH, NOTIFY_PATH, RELAY_PATH, type Notify, type Role } from '../src/shared/protocol.ts'
+import { HALO_ASK_PATH, HALO_ASSIST_PATH, HALO_ITEMS_PATH, HALO_OUTCOME_PATH, HALO_STT_PATH, NOTIFY_PATH, RELAY_PATH, type Notify, type PairCode, type PairRequest, type PairState, type Role } from '../src/shared/protocol.ts'
 import { assistHandler, sttHandler } from './halo.ts'
 import { HaloHub, askHandler, hookFileHandler, itemsHandler, outcomeHandler, takeHandler } from './hub.ts'
 import { HALO_ACTIVITY_PATH, HALO_HOOK_PATH, HALO_LINK_PATH, HALO_TAKE_PATH, IMU_RECORDING_PATH } from '../src/shared/protocol.ts'
@@ -25,17 +28,27 @@ import { discordRunning, startDiscord } from './discord.ts'
 import { Links, activityHandler, linkHandler } from './link.ts'
 import { startTelegram, telegramRunning } from './telegram.ts'
 import { GRAB_DO_PATH, GRAB_PICK_PATH, GRAB_PLAN_PATH, Grabber, grabEnv, grabHandlers } from './grab.ts'
+import { accessMiddleware } from './access.ts'
 import { SLOTS } from '../src/tracker/haloSources.ts'
+import { HOME, Pairing, addrKind, autoHome, clientAddr, isToken, pairingMode, type AddrKind, type PairingMode } from './pairing.ts'
 
 export interface Relay {
   wss: WebSocketServer
-  /** Send a message to every client with this role; returns how many got it. */
+  /**
+   * Send a server message (a live item, a link, a take) to every client with
+   * this role that may have it: a tracker on the laptop itself, or one in the
+   * home session. Paired visitors never get them. Returns how many got it.
+   */
   sendTo(role: Role, msg: unknown): number
-  /** How many clients with this role are connected. */
+  /** How many clients with this role would get sendTo. */
   count(role: Role): number
+  pairing: Pairing
+  mode: PairingMode
 }
 
 const ROLES: readonly Role[] = ['tracker', 'glasses', 'viewer', 'source', 'pointer']
+/** Roles that tag along with the laptop's own tracker instead of pairing themselves. */
+const FOLLOWERS: readonly Role[] = ['viewer', 'source', 'pointer']
 
 /**
  * Who hears a message from `from`. Tracker and glasses talk to each other as
@@ -51,24 +64,102 @@ export function hears(from: Role, to: Role): boolean {
   return to !== 'source' && to !== from
 }
 
-export function attachRelay(http: HttpServer, log: (msg: string) => void = () => {}): Relay {
+interface Client {
+  ws: WebSocket
+  role: Role
+  kind: AddrKind
+  addr: string
+  /** HOME, a pairing token, or null (lobby: hears nothing). */
+  session: string | null
+  /** A viewer, source or pointer on the laptop without a token: in whatever session the laptop's tracker is. */
+  follow: boolean
+  codeTimer?: ReturnType<typeof setTimeout>
+}
+
+export function attachRelay(http: HttpServer, log: (msg: string) => void = () => {}, opts: { mode?: PairingMode; pairing?: Pairing } = {}): Relay {
+  const mode = opts.mode ?? pairingMode(process.env.HALO_PAIRING)
+  const pairing = opts.pairing ?? new Pairing()
   const wss = new WebSocketServer({ noServer: true })
-  const roles = new Map<WebSocket, Role>()
-  // The last frame a tracker or source sent, so a viewer that joins late (or
-  // reloads) shows the HUD at once instead of waiting for the next change.
-  let lastFrame: string | null = null
+  const clients = new Map<WebSocket, Client>()
+  // The last frame each session's tracker or source sent, so a viewer that
+  // joins late (or reloads) shows the HUD at once.
+  const lastFrame = new Map<string, string>()
+  /** The session of the tracker on this laptop that connected or paired last; followers join it. */
+  let laptopSession: string | null = mode === 'auto' ? HOME : null
+
+  const sessionOf = (c: Client) => (c.follow ? laptopSession : c.session)
+  /** May get what the server pushes: Telegram, Discord, Claude Code items. */
+  const trusted = (c: Client) => c.kind === 'laptop' || c.session === HOME
+  const send = (c: Client, msg: unknown) => { if (c.ws.readyState === WebSocket.OPEN) c.ws.send(typeof msg === 'string' ? msg : JSON.stringify(msg)) }
 
   const sendTo = (role: Role, msg: unknown) => {
     const text = JSON.stringify(msg)
     let n = 0
-    for (const [ws, r] of roles) if (r === role && ws.readyState === WebSocket.OPEN) { ws.send(text); n++ }
+    for (const c of clients.values()) if (c.role === role && trusted(c) && sessionOf(c) !== null && c.ws.readyState === WebSocket.OPEN) { c.ws.send(text); n++ }
     return n
   }
+  const count = (role: Role) => [...clients.values()].filter(c => c.role === role && trusted(c) && sessionOf(c) !== null).length
 
   const announce = () => {
-    const n = (role: Role) => [...roles.values()].filter(r => r === role).length
-    const msg = JSON.stringify({ t: 'peers', tracker: n('tracker'), glasses: n('glasses'), viewer: n('viewer'), pointer: n('pointer') })
-    for (const ws of roles.keys()) if (ws.readyState === WebSocket.OPEN) ws.send(msg)
+    for (const c of clients.values()) {
+      const s = sessionOf(c)
+      const n = (role: Role) => (s === null ? (c.role === role ? 1 : 0) : [...clients.values()].filter(d => d.role === role && sessionOf(d) === s).length)
+      send(c, { t: 'peers', tracker: n('tracker'), glasses: n('glasses'), viewer: n('viewer'), pointer: n('pointer') })
+    }
+  }
+
+  const state = (c: Client): PairState => ({ t: 'pairState', state: c.session === null && !c.follow ? 'unpaired' : c.session === HOME || (c.follow && laptopSession === HOME) ? 'home' : 'paired', mode })
+
+  /** Unpaired glasses show a code; a new one replaces it when it runs out. */
+  const offerCode = (c: Client) => {
+    clearTimeout(c.codeTimer)
+    if (c.role !== 'glasses' || c.session !== null) return
+    const { code, expiresAt } = pairing.issue(c)
+    send(c, { t: 'pairCode', code, expiresAt } satisfies PairCode)
+    c.codeTimer = setTimeout(() => offerCode(c), Math.max(1000, expiresAt - Date.now()))
+  }
+
+  const join = (c: Client, session: string | null) => {
+    c.session = session
+    if (c.role === 'tracker' && c.kind === 'laptop' && session !== null) laptopSession = session
+    send(c, state(c))
+    offerCode(c)
+  }
+
+  const unpair = (token: string) => {
+    pairing.revoke(token)
+    if (laptopSession === token) laptopSession = mode === 'auto' ? HOME : null
+    for (const c of clients.values()) {
+      if (c.session !== token) continue
+      send(c, { t: 'unpaired' })
+      join(c, autoHome(mode, c.kind) ? HOME : null)
+    }
+    lastFrame.delete(token)
+    log('pairing: unpaired')
+    announce()
+  }
+
+  /** Pairing messages are the relay's own: answered here, never forwarded. */
+  const control = (c: Client, text: string): boolean => {
+    if (!text.startsWith('{"t":"pair') && !text.startsWith('{"t":"unpair')) return false
+    let m: PairRequest
+    try { m = JSON.parse(text) } catch { return false }
+    if (m.t === 'unpair') {
+      if (c.session && c.session !== HOME) unpair(c.session)
+      else send(c, state(c))
+      return true
+    }
+    if (m.t !== 'pair') return true // the relay's own messages (pairCode, paired…) never come from a client
+    if (c.role !== 'tracker') { send(c, { t: 'pairError', error: 'enter the code on the laptop page' }); return true }
+    const r = pairing.claim(m.code, c.addr)
+    if (!r.ok) { log(`pairing: refused a code from ${c.addr} (${r.error})`); send(c, { t: 'pairError', error: r.error }); return true }
+    const glasses = [...clients.values()].find(g => g === r.holder)
+    if (!glasses) { send(c, { t: 'pairError', error: 'those glasses went offline, try again' }); return true }
+    if (c.session && c.session !== HOME) unpair(c.session)
+    for (const x of [glasses, c]) { send(x, { t: 'paired', token: r.token }); clearTimeout(x.codeTimer); join(x, r.token) }
+    log(`pairing: paired a tracker (${c.addr}) with glasses (${glasses.addr})`)
+    announce()
+    return true
   }
 
   http.on('upgrade', (req, socket, head) => {
@@ -80,31 +171,47 @@ export function attachRelay(http: HttpServer, log: (msg: string) => void = () =>
       return
     }
     const from = role as Role
+    const kind = addrKind(req.socket.remoteAddress, req.headers)
+    const token = url.searchParams.get('session')
     wss.handleUpgrade(req, socket, head, ws => {
-      roles.set(ws, from)
-      log(`${from} connected from ${req.socket.remoteAddress}`)
+      const c: Client = { ws, role: from, kind, addr: clientAddr(req.socket.remoteAddress, req.headers), session: null, follow: false }
+      clients.set(ws, c)
+      log(`${from} connected from ${c.addr}${kind === 'public' ? ' (through a proxy or the internet)' : ''}`)
+      if (isToken(token) && !pairing.revoked(token)) join(c, token)
+      else {
+        if (isToken(token)) send(c, { t: 'unpaired' })
+        c.follow = FOLLOWERS.includes(from) && kind === 'laptop'
+        join(c, c.follow ? null : autoHome(mode, kind) ? HOME : null)
+      }
       announce()
-      if (from === 'viewer' && lastFrame) ws.send(lastFrame)
+      const s = sessionOf(c)
+      const cached = s !== null ? lastFrame.get(s) : undefined
+      if (from === 'viewer' && cached) ws.send(cached)
       ws.on('message', data => {
         const text = data.toString()
+        if (control(c, text)) return
+        const session = sessionOf(c)
+        if (session === null) return
         if ((from === 'tracker' || from === 'source') && text.includes('"frame"')) {
-          try { if ((JSON.parse(text) as { t?: unknown }).t === 'frame') lastFrame = text } catch { /* not JSON: still relayed */ }
+          try { if ((JSON.parse(text) as { t?: unknown }).t === 'frame') lastFrame.set(session, text) } catch { /* not JSON: still relayed */ }
         }
         // The gaze stream goes to the extension only, not over Wi-Fi to the phone.
         const gaze = from === 'tracker' && text.startsWith('{"t":"gaze"')
-        for (const [peer, r] of roles) {
-          if ((gaze ? r === 'pointer' : r !== 'pointer' && hears(from, r)) && peer.readyState === WebSocket.OPEN) peer.send(text)
+        for (const d of clients.values()) {
+          if (d === c || sessionOf(d) !== session) continue
+          if ((gaze ? d.role === 'pointer' : d.role !== 'pointer' && hears(from, d.role)) && d.ws.readyState === WebSocket.OPEN) d.ws.send(text)
         }
       })
       ws.on('close', () => {
-        roles.delete(ws)
+        clearTimeout(c.codeTimer)
+        pairing.release(c)
+        clients.delete(ws)
         log(`${role} disconnected`)
         announce()
       })
     })
   })
-  const count = (role: Role) => [...roles.values()].filter(r => r === role).length
-  return { wss, sendTo, count }
+  return { wss, sendTo, count, pairing, mode }
 }
 
 const MAX_TEXT = 300
@@ -169,7 +276,10 @@ function lanIp(): string | undefined {
 }
 
 /** Everything the dev (and preview) server hosts next to the relay. */
-function mount(m: { use(path: string, fn: (req: IncomingMessage, res: ServerResponse) => void): void }, relay: Relay, log: (msg: string) => void) {
+type Mw = (req: IncomingMessage, res: ServerResponse, next: () => void) => void
+function mount(m: { use(fn: Mw): void; use(path: string, fn: (req: IncomingMessage, res: ServerResponse) => void): void }, relay: Relay, log: (msg: string) => void) {
+  m.use(accessMiddleware())
+  log(`pairing: ${relay.mode === 'on' ? 'every client pairs with a code (HALO_PAIRING=on)' : 'the laptop, LAN and Tailscale need no code; anything else pairs'}`)
   const hub = new HaloHub(msg => relay.sendTo('tracker', msg), () => relay.count('tracker'), log)
   m.use(NOTIFY_PATH, notifyHandler(relay))
   m.use(HALO_ASSIST_PATH, assistHandler())

@@ -26,8 +26,9 @@
 import { AudioInputSource, ImuReportPace, waitForEvenAppBridge, type EvenAppBridge } from '@evenrealities/even_hub_sdk'
 import { Display } from '../g2/display'
 import { inputSource, normalize } from '../g2/input'
-import { RelayLink } from '../shared/link'
-import { HALO_STT_PATH, type GlassesInput, type InputSource, type ToGlasses, type ToTracker } from '../shared/protocol'
+import { composeFrame, rowY, SCREEN_W } from '../shared/hud'
+import { RelayLink, sessionStore } from '../shared/link'
+import { HALO_STT_PATH, type FromPairing, type GlassesInput, type InputSource, type PairRequest, type ToGlasses, type ToTracker } from '../shared/protocol'
 import '../ui.css'
 
 let bridge: EvenAppBridge | null = null
@@ -105,11 +106,73 @@ function serverForm() {
   }
 }
 
-const link = new RelayLink<ToGlasses, ToTracker>('glasses', onMessage, state => {
-  if (state === 'open') link.send({ t: 'status', bridge: bridge ? 'ready' : 'waiting' })
-}, server)
+// ── Pairing ─────────────────────────────────────────────────────────────────
+// On the laptop's own network the relay needs no code. Elsewhere (or with
+// HALO_PAIRING=on) it gives these glasses a code; the HUD and the phone screen
+// show it, the laptop page enters it, and the token that comes back is kept
+// so the pair survives a reload.
 
-function onMessage(m: ToGlasses) {
+const PAIR_WHERE = 'jeffxr.com/halo'
+const session = sessionStore(server)
+let pairCode: string | null = null
+
+/** What the HUD shows while unpaired. */
+function pairFrame(code: string): string {
+  const mid = SCREEN_W / 2
+  return composeFrame([
+    { x: mid, y: rowY(1), text: 'Halo' },
+    { x: mid, y: rowY(3), text: 'Link your laptop' },
+    { x: mid, y: rowY(5), text: `${code.slice(0, 3)}  ${code.slice(3)}` },
+    { x: mid, y: rowY(7), text: `Enter this code at ${PAIR_WHERE}` },
+  ])
+}
+
+function showPairing(code: string | null) {
+  pairCode = code
+  const box = document.getElementById('pair-box')
+  if (box) box.hidden = !code
+  if (code) {
+    el('pair-code').textContent = `${code.slice(0, 3)} ${code.slice(3)}`
+    el('pair-where').textContent = PAIR_WHERE
+    lastText = pairFrame(code)
+    pending = { seq: 0, text: lastText }
+    void pump()
+  }
+}
+
+function onPairing(m: FromPairing) {
+  switch (m.t) {
+    case 'pairCode':
+      note(`pairing code ${m.code}`)
+      showPairing(m.code)
+      break
+    case 'paired':
+      note('paired with a laptop')
+      session.set(m.token)
+      showPairing(null)
+      lastText = 'Halo - paired, waiting for the laptop page'
+      pending = { seq: 0, text: lastText }
+      void pump()
+      link.reconnect()
+      break
+    case 'unpaired':
+      note('unpaired')
+      session.set(null)
+      break
+    case 'pairState':
+      el('pair-state').textContent = m.state === 'home' ? 'this laptop (no code needed)' : m.state
+      el('btn-unpair').hidden = m.state !== 'paired'
+      if (m.state !== 'unpaired') showPairing(null)
+      break
+  }
+}
+
+const link = new RelayLink<ToGlasses | FromPairing, ToTracker | PairRequest>('glasses', onMessage, state => {
+  if (state === 'open') link.send({ t: 'status', bridge: bridge ? 'ready' : 'waiting' })
+}, server, session.get)
+
+function onMessage(m: ToGlasses | FromPairing) {
+  if (m.t === 'pairCode' || m.t === 'paired' || m.t === 'unpaired' || m.t === 'pairState' || m.t === 'pairError') { onPairing(m as FromPairing); return }
   switch (m.t) {
     case 'ping':
       link.send({ t: 'pong', id: m.id, sentAt: m.sentAt })
@@ -223,6 +286,7 @@ function forward(kind: GlassesInput, source: InputSource = 'unknown') {
 
 async function boot() {
   serverForm()
+  el('btn-unpair').onclick = () => { link.send({ t: 'unpair' }); session.set(null) }
   if (server) note(`laptop: ${server}`)
   note('waiting for bridge…')
   bridge = await waitForEvenAppBridge()
@@ -287,7 +351,7 @@ setInterval(() => {
 }, 1000)
 
 setInterval(() => {
-  el('relay').textContent = `${link.state} · tracker ${link.peers.tracker ? 'connected' : 'missing'}`
+  el('relay').textContent = `${link.state} · ${pairCode ? 'waiting for the code' : `tracker ${link.peers.tracker ? 'connected' : 'missing'}`}`
   el('relay').style.color = link.state === 'open' && link.peers.tracker ? '#4ade80' : '#f87171'
   el('bridge').textContent = bridge ? `ready · create ${display?.createStatus ?? '-'}` : 'waiting'
   el('bridge').style.color = bridge ? '#4ade80' : '#fbbf24'

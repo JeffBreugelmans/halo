@@ -10,6 +10,7 @@ dist/
 public/mediapipe/
 # npm run ehpk
 dist-ehpk/
+dist-web/
 *.ehpk
 # npm run stills
 stills/

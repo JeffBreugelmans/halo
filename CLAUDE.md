@@ -125,6 +125,16 @@ match what the app renders on device (simulator export: 576×288 RGBA PNG).
 **K** in the tracker, **S** in capture.html and `npm run stills` (ffmpeg, from a
 recording) make them; TODO-JEFF.md lists the film beats to grab.
 
+- **Pairing (2026-11-26, branch `claude/halo-pairing`, local):** the glasses
+  show "Link your laptop · K7Q 4PM" (HUD and phone page) when they aren't in a
+  session; the tracker's "Link your glasses" card takes the code. `auto`
+  (default) keeps the old no-code setup for the laptop, LAN and Tailscale;
+  `HALO_PAIRING=on` makes everyone pair. Tokens per relay in localStorage
+  (`spatialg2.session:<relay>`). Followers (viewer, source, pointer) on the
+  laptop join the laptop tracker's session. Tracker `?relay=` / saved relay /
+  `VITE_HALO_RELAY` (build:web defaults to http://localhost:4173); `?preview`
+  needs no relay or keys and saves no settings. Not tried in a browser here
+  (no Chrome in the cloud box) or on the glasses.
 - **Keys** go in `.env.local` (git-ignored by `*.local`): `ANTHROPIC_API_KEY`,
   `OPENAI_API_KEY`; optional `HALO_MODEL` (default `claude-opus-5-5`),
   `HALO_STT_MODEL` (default `whisper-1`), `HALO_STT_LANG`. Without them the
@@ -395,7 +405,9 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `src/glasses/main.ts` | Thin client; forwards taps with their source (ring / left / right) |
 | `src/g2/display.ts`, `src/g2/input.ts` | Copied from headgames (rules inside). Local changes: `push()` returns `'ok' \| 'same' \| 'busy' \| 'fail'`; `inputSource()` |
 | `src/capture/` | `capture.html`: films the HUD over a camera (relay role `viewer`, waits for the glasses' `shown`, MediaRecorder). `tap.ts` lets other G2 apps feed it (role `source`). See docs/CAPTURE.md |
-| `server/relay.ts` | Relay (roles tracker, glasses, viewer, source; caches the last frame for late viewers), plus `GET/POST /notify` → inbox panel, e.g. `curl -d "build passed" "localhost:4173/notify?from=CI"`. No auth: LAN demo only |
+| `server/relay.ts` | Relay (roles tracker, glasses, viewer, source, pointer; caches the last frame per session for late viewers), plus `GET/POST /notify` → inbox panel, e.g. `curl -d "build passed" "localhost:4173/notify?from=CI"`. Sessions: `home` (laptop + LAN in `auto`), a paired token, or the lobby; server pushes go to trusted trackers only |
+| `server/pairing.ts` | `Pairing`: 6-char codes (no 0/O/1/I), 10 min, once, per-address and global lockout; `addrKind` (laptop / private / public; proxy headers = public); `HALO_PAIRING` auto / on |
+| `server/access.ts` | `fromLaptop` (loopback + allowed Origin: this server, `HALO_WEB_ORIGINS`, an extension) for the laptop-only endpoints; middleware: /halo, /notify, /imu refused through a tunnel, CORS + local-network preflight for the hosted page |
 | `scripts/setup-mediapipe.mjs` | postinstall: copies the WASM files and downloads the model into `public/mediapipe/` (git-ignored) so it works offline |
 | `scripts/test.mjs` | `npm test` wrapper (see Findings) |
 | `scripts/smoke.mjs` | `npm run smoke`: own dev server, relay checks, then headless-Chrome checks with the sim head (screenshots to `%TEMP%/spatialg2-smoke`). Set `CHROME_PATH` if Chrome/Edge isn't found |

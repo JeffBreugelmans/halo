@@ -15,6 +15,36 @@
 
   <canvas id="overlay"></canvas>
 
+  <!-- Preview (?preview): no relay, no glasses, no keys. -->
+  <div id="preview-banner" hidden>
+    <b>Halo preview</b> · sample cards, no glasses, nothing leaves this page ·
+    turn your head (or move the mouse) toward an icon · Space tap · Y nod · X shake · N next item ·
+    <a href="?">leave preview</a>
+  </div>
+
+  <!-- Pairing: shown when the relay wants a code, or when no relay answers. -->
+  <div id="pair-overlay" hidden>
+    <div class="pair-card">
+      <button id="btn-pair-close" class="small close" title="close">×</button>
+      <h2 id="pair-title">Link your glasses</h2>
+      <p id="pair-why"></p>
+      <div id="pair-form" class="row">
+        <input id="pair-input" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7Q 4PM" />
+        <button id="btn-pair">Pair</button>
+      </div>
+      <p id="pair-msg" class="hint"></p>
+      <div class="row"><button id="btn-preview">Preview without glasses</button></div>
+      <details>
+        <summary class="hint">Halo relay address</summary>
+        <div class="row">
+          <input id="relay-input" autocomplete="off" spellcheck="false" />
+          <button id="btn-relay" class="small">connect</button>
+        </div>
+        <p class="hint">Where <code>npm run dev</code> runs, e.g. http://localhost:4173. Empty = this page's own server.</p>
+      </details>
+    </div>
+  </div>
+
   <aside id="panel">
     <header>
       <h1>spatialG2 tracker</h1>
@@ -47,6 +77,7 @@
       <h2>Glasses</h2>
       <div class="kv">
         <span class="k">relay</span><span><span id="relay">-</span> · <span id="peers">-</span></span>
+        <span class="k">paired</span><span><span id="pair-status">-</span> <button id="btn-pair-open" class="small">pair</button> <button id="btn-unpair" class="small" hidden>unpair</button> <button id="btn-preview2" class="small">preview</button></span>
         <span class="k">bridge</span><span id="bridge">-</span>
         <span class="k">rtt laptop↔phone</span><span id="rtt">-</span>
         <span class="k">push to G2</span><span><span id="push">-</span> · <span id="gfps">-</span> fps</span>

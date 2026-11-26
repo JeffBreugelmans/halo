@@ -7,7 +7,8 @@
  */
 import { FaceLandmarker, FilesetResolver, type NormalizedLandmark } from '@mediapipe/tasks-vision'
 
-const LOCAL_MODEL = '/mediapipe/face_landmarker.task'
+// BASE_URL keeps these working when the tracker is hosted under a path (npm run build:web).
+const LOCAL_MODEL = `${import.meta.env.BASE_URL}mediapipe/face_landmarker.task`
 const REMOTE_MODEL =
   'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'
 
@@ -22,7 +23,7 @@ export class FaceTracker {
   private constructor(private lm: FaceLandmarker, readonly delegate: 'GPU' | 'CPU') {}
 
   static async create(): Promise<FaceTracker> {
-    const fileset = await FilesetResolver.forVisionTasks('/mediapipe/wasm')
+    const fileset = await FilesetResolver.forVisionTasks(`${import.meta.env.BASE_URL}mediapipe/wasm`)
     const local = await fetch(LOCAL_MODEL, { method: 'HEAD' }).then(r => r.ok).catch(() => false)
     const modelAssetPath = local ? LOCAL_MODEL : REMOTE_MODEL
     const make = (delegate: 'GPU' | 'CPU') =>

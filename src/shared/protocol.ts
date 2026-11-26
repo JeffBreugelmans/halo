@@ -68,6 +68,22 @@ export type ToTracker =
 export type FromRelay = { t: 'peers'; tracker: number; glasses: number; viewer?: number; pointer?: number }
 
 /**
+ * Pairing (server/pairing.ts). The relay answers these itself; they are never
+ * forwarded. Unpaired glasses get a code to show; the laptop page sends it
+ * back as { t: 'pair', code }; both then get the same token and reconnect
+ * with ?session=<token>. Either side can { t: 'unpair' }.
+ */
+export interface PairCode { t: 'pairCode'; code: string; expiresAt: number }
+export interface PairState { t: 'pairState'; state: 'home' | 'paired' | 'unpaired'; mode: 'auto' | 'on' }
+export type PairRequest = { t: 'pair'; code: string } | { t: 'unpair' }
+export type FromPairing =
+  | PairCode
+  | PairState
+  | { t: 'paired'; token: string }
+  | { t: 'unpaired' }
+  | { t: 'pairError'; error: string }
+
+/**
  * Sent by the relay to trackers when something POSTs to /notify (see
  * server/relay.ts), e.g. `curl -d "build passed" localhost:4173/notify?from=CI`.
  */

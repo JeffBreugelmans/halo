@@ -21,6 +21,7 @@
  * environment, or from a .env.local next to package.json (git-ignored via *.local).
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { fromLaptop } from './access.ts'
 import Anthropic from '@anthropic-ai/sdk'
 import type { AssistRequest, AssistResult } from '../src/shared/protocol.ts'
 
@@ -234,7 +235,7 @@ export const isLoopback = (ip: string | undefined) =>
 export function assistHandler(run: typeof assist = assist) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     if (req.method !== 'POST') return reply(res, 405, { error: 'POST' })
-    if (!isLoopback(req.socket?.remoteAddress)) return reply(res, 403, { error: 'laptop only' })
+    if (!fromLaptop(req)) return reply(res, 403, { error: 'laptop only' })
     const body = await readBody(req, 50_000)
     let r: AssistRequest
     try {

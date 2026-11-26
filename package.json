@@ -8,6 +8,7 @@
     "postinstall": "node scripts/setup-mediapipe.mjs",
     "dev": "vite",
     "build": "vite build",
+    "build:web": "vite build --mode web",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/test.mjs",
     "smoke": "node scripts/smoke.mjs",

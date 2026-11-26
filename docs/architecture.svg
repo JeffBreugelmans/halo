@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="640" viewBox="0 0 1000 640" role="img" aria-labelledby="t d">
   <title id="t">Halo: how it fits together</title>
-  <desc id="d">The laptop runs the tracker page and a small server that holds every key. The phone relays frames to the G2 glasses over Bluetooth. Claude, speech to text, Telegram and Discord are reached from the laptop only. Claude Code on a DGX Spark asks the glasses through /halo/ask.</desc>
+  <desc id="d">The laptop runs the tracker page and a small server that holds every key. The phone relays frames to the G2 glasses over Bluetooth. Claude, speech to text (Whisper on the DGX Spark, OpenAI as fallback), Telegram and Discord are reached from the laptop only. Claude Code on the DGX Spark asks the glasses through /halo/ask.</desc>
   <style>
     svg { --bg:#ffffff; --panel:#f6f8fa; --line:#8c959f; --text:#1f2328; --muted:#59636e;
           --laptop:#0969da; --net:#8250df; --wear:#1a7f37; --key:#9a6700; --keybg:#fff8c5; }
@@ -41,7 +41,7 @@
   <text class="h" x="56" y="122">tracker.html (browser tab)</text>
   <text x="56" y="146">webcam → MediaPipe head pose → which icon you face</text>
   <text x="56" y="168">Halo: five slots, cards, nod / shake, focus mode, away list</text>
-  <text class="m" x="56" y="190">composes each 576×288 HUD frame as text</text>
+  <text class="m" x="56" y="190">composes each 576×288 HUD frame as text, also with the tab hidden</text>
 
   <path class="arr" d="M270,210 L270,252" marker-start="url(#a)" marker-end="url(#a)"/>
   <text class="lab" x="280" y="236">WebSocket</text>
@@ -66,7 +66,7 @@
 
   <rect class="keybox" x="40" y="520" width="460" height="80" rx="8"/>
   <text class="h ck" x="56" y="545">Keys live here only: .env.local (git-ignored)</text>
-  <text class="code" x="56" y="568">ANTHROPIC_API_KEY · OPENAI_API_KEY</text>
+  <text class="code" x="56" y="568">ANTHROPIC_API_KEY · HALO_STT_URL · OPENAI_API_KEY (opt.)</text>
   <text class="code" x="56" y="588">TELEGRAM_BOT_TOKEN · DISCORD_BOT_TOKEN</text>
 
   <!-- Phone and glasses -->
@@ -86,7 +86,7 @@
   <text class="lab" x="740" y="208">BLE via the Even Hub SDK</text>
 
   <path class="arr" d="M502,300 L555,300 L555,133 L598,133" marker-start="url(#a)" marker-end="url(#a)"/>
-  <text class="lab" x="565" y="214">Wi-Fi: frames ▶</text>
+  <text class="lab" x="565" y="214">Wi-Fi / Tailscale: frames ▶</text>
   <text class="lab" x="565" y="232">◀ taps, voice, IMU</text>
 
   <!-- Internet -->
@@ -100,8 +100,8 @@
 
   <rect class="box net" x="796" y="294" width="168" height="80" rx="8"/>
   <text class="h" x="810" y="318">Speech to text</text>
-  <text x="810" y="340">OpenAI, for</text>
-  <text x="810" y="360">hold to talk</text>
+  <text x="810" y="340">Whisper on the Spark</text>
+  <text class="m" x="810" y="360">OpenAI as fallback</text>
 
   <rect class="box net" x="616" y="388" width="168" height="80" rx="8"/>
   <text class="h" x="630" y="412">Telegram</text>
@@ -110,8 +110,8 @@
 
   <rect class="box net" x="796" y="388" width="168" height="80" rx="8"/>
   <text class="h" x="810" y="412">Discord</text>
-  <text x="810" y="434">Confetti Bot's</text>
-  <text x="810" y="456">channel: events</text>
+  <text x="810" y="434">Halo Bot reacts in</text>
+  <text x="810" y="456">Confetti's channel</text>
 
   <path class="arr" d="M502,343 L598,343" marker-start="url(#a)" marker-end="url(#a)"/>
   <text class="lab" x="530" y="336">HTTPS</text>

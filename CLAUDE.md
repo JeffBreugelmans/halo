@@ -41,6 +41,21 @@ Demo timelines: `SCRIPTS` in haloSources.ts, `tour` (default, with
 follow-ups) and `film` (the demo video's staged timeline, no follow-ups, no
 repo items). Picked in the side panel; **G** or `POST /halo/take` starts a
 filming take (halo mode, film script, T0).
+Launch shows the Halo icon in glyphs (`SPLASH_MS`) with a slot-status line;
+first run (setting `haloOnboarded`) asks for an aim tap then a look at each
+icon, hold skips, the film script skips it. The side panel links a slot to a
+backend (`POST /halo/link`, server/link.ts: telegram, claude-code, discord,
+webhook, demo; no keys, it says what's missing or gives the command); the
+icon shows × unlinked, ★ when it connects (claude-code connects once the hook
+is fetched or asks). Focus mode (`haloFocus`, default on) holds non-urgent
+items while busy: `POST /halo/activity` pings (`npm run activity`,
+scripts/halo-activity.mjs, OS idle time, unverified on Windows/macOS), the B
+key, or a script's `focus` windows (film: 88–108 s); `urgent` items and asks
+break through. Revise by voice: a style word ("shorter", "warmer", "more
+formal"…) on hold rewrites the selected draft (assist kind `revise`,
+`localRevise` offline); nothing sends without a nod or tap. Ring-only
+(`haloRingOnly`, or no pose): the away list lists all slots, swipe and tap
+open a pinned card with "back". The film timeline is in docs/DEMO-SCRIPT.md.
 Listing screenshots: Even Hub's docs give no size or count, only that they
 match what the app renders on device (simulator export: 576×288 RGBA PNG).
 **K** in the tracker, **S** in capture.html and `npm run stills` (ffmpeg, from a
@@ -60,8 +75,9 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   ehpk` → dist-ehpk, app.json, `evenhub pack`). The glasses page takes the
   laptop address from `?server=`, localStorage or `HALO_SERVER` at build time.
   Untested on a phone; `/halo/stt` allows non-web origins for it.
-- **Verified here:** `npm test` (159 tests incl. halo, gestures, routing,
-  server, hub, Discord with a fake API, the hook mapping), typecheck, build,
+- **Verified here:** `npm test` (180 tests incl. halo launch/setup/focus/
+  revise/ring-only, links, gestures, routing, server, hub, Discord with a
+  fake API, the hook mapping), typecheck, build,
   and on a real dev server: assist and stt 503 offline, `/notify?slot=repo`
   delivered, and the hook end to end (hook → `/halo/ask` → a stand-in tracker
   on the relay → `/halo/outcome` → `{"behavior":"allow"}` on stdout).
@@ -236,6 +252,9 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `src/tracker/haloSources.ts` | `SLOTS`, the scripted demo `SCRIPT`, `followUp`, `MockFeed` |
 | `src/tracker/gesture.ts` | `HeadGestures`: nod / shake from yaw + pitch (out and back within 1 s) |
 | `server/halo.ts` | `/halo/assist` (Claude, loopback only) and `/halo/stt` (OpenAI speech to text; PCM wrapped as WAV) |
+| `server/link.ts` | `Links`: `POST /halo/link` (loopback) points a slot at a backend and pushes `haloLink`; `POST /halo/activity` (LAN) pushes focus pings |
+| `scripts/halo-activity.mjs` | `npm run activity [-- --app blender]`: OS idle time → `/halo/activity` |
+| `docs/DEMO-SCRIPT.md` | Demo video beats and the staged timeline (`FILM_SCRIPT`, `FILM_FOCUS`) |
 | `server/hub.ts` | `HaloHub` for live items; `/halo/ask` (blocking, LAN), `/halo/outcome` and `/halo/items` (loopback) |
 | `server/discord.ts` | Discord REST polling source for the events slot (Confetti Bot's format); keep/skip → reactions, spoken reply → reply |
 | `server/telegram.ts` | Telegram long-polling source for the chat slot; the reply he picks or speaks → sendMessage to that chat |
@@ -282,6 +301,7 @@ Space on the laptop acts like a tap.
 | **sim head** (the mouse is the gaze, no camera; screen edges look past the bezel) | M | — |
 | pin / clear pins | P / C | — |
 | demo notification | N | — |
+| halo: focus mode / busy ping / setup again | W / B / U | hold skips setup |
 | HUD still, 576×288 PNG (listing screenshots) | K | — |
 | hide side panel (filming) / fullscreen | H / F | — |
 | exit | — | double-tap |

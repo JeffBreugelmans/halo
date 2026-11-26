@@ -19,7 +19,7 @@ import {
 } from '../shared/math'
 import { LINE_H, ROWS, SCREEN_H, SCREEN_W, byteLength, composeFrame, layoutFrame, type HudItem } from '../shared/hud'
 import { RelayLink } from '../shared/link'
-import { HALO_ASSIST_PATH, HALO_ITEMS_PATH, HALO_OUTCOME_PATH, HALO_STT_PATH, type ExtItem, type GlassesInput, type HaloItems, type HaloPush, type InputSource, type Notify, type ToGlasses, type ToTracker } from '../shared/protocol'
+import { HALO_ASSIST_PATH, HALO_ITEMS_PATH, HALO_LINK_PATH, HALO_OUTCOME_PATH, HALO_STT_PATH, LINK_SOURCES, type ExtItem, type LinkSource, type LinkState, type GlassesInput, type HaloItems, type HaloPush, type InputSource, type Notify, type ToGlasses, type ToTracker } from '../shared/protocol'
 import {
   aimAt, displayForward, eyePosition, focalPx, hitScreenPlane, hudFootprint, projectToHud, screenPixel, screenPoint,
   type HudModel, type ScreenSetup,
@@ -59,6 +59,12 @@ interface Settings {
   gestures: boolean
   /** Halo demo timeline (haloSources.ts SCRIPTS). */
   haloScript: string
+  /** Halo first-run setup done (or skipped). */
+  haloOnboarded: boolean
+  /** Halo focus mode: hold non-urgent items while he is busy on the laptop. */
+  haloFocus: boolean
+  /** Halo without head tracking: the ring scrolls the away list. */
+  haloRingOnly: boolean
   mode: Mode
   aim: HudModel['aim']
   pins: Vec3[]
@@ -81,6 +87,9 @@ const DEFAULTS: Settings = {
   sim: false,
   gestures: true,
   haloScript: 'tour',
+  haloOnboarded: false,
+  haloFocus: true,
+  haloRingOnly: false,
   mode: 'test',
   aim: { yaw: 0, pitch: 0, roll: 0 },
   pins: [],
@@ -182,9 +191,78 @@ async function fetchHaloItems() {
     if (!r.ok) return
     const j = (await r.json()) as HaloItems
     haloSources = j.sources
+    for (const l of j.links ?? []) serverLinks[l.slot] = l
     for (const slot of Object.keys(j.sources)) halo.goLive(slot)
     for (const x of j.items) addLive(x)
+    refreshLinks()
+    halo.relabelSplash()
   } catch { /* preview without the dev server: mocks only */ }
+}
+
+/** Links made from the panel (POST /halo/link), as the server last reported them. */
+const serverLinks: Record<string, LinkState> = {}
+
+/**
+ * What fills each slot, for the icons and the launch line: a link made in the
+ * panel, else a live source, else the demo script if it has items there.
+ */
+function refreshLinks() {
+  const script = halo.feed?.script.items ?? []
+  halo.setLinks(Object.fromEntries(halo.slots.map(d => {
+    const l = serverLinks[d.id]
+    if (l) return [d.id, { source: l.source, state: l.state }]
+    if (haloSources[d.id]) return [d.id, { source: haloSources[d.id], state: 'connected' as const }]
+    return [d.id, script.some(s => s.slot === d.id) ? { source: 'demo', state: 'connected' as const } : null]
+  })))
+}
+
+/** A slot was linked (by this panel or another tracker's): update the slot and light its icon. */
+function onLink(l: LinkState) {
+  serverLinks[l.slot] = l
+  if (l.source === 'demo' || l.state === 'missing') {
+    const { [l.slot]: _gone, ...rest } = haloSources
+    haloSources = rest
+    halo.feed?.live.delete(l.slot)
+  } else {
+    haloSources = { ...haloSources, [l.slot]: l.source }
+    halo.goLive(l.slot)
+  }
+  halo.link(l.slot, { source: l.source, state: l.state }, performance.now())
+  showLink(l)
+  note(`halo: ${l.slot} → ${l.source} (${l.state}): ${l.detail}`)
+}
+
+function showLink(l: LinkState) {
+  if (el<HTMLSelectElement>('halo-link-slot').value !== l.slot) return
+  el('halo-link-state').textContent = `${l.state} · ${l.detail}`
+  el('halo-link-how').textContent = l.how ?? ''
+}
+
+async function linkSlot(slot: string, source: LinkSource) {
+  el('halo-link-state').textContent = 'linking...'
+  try {
+    const r = await fetch(HALO_LINK_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slot, source }) })
+    const j = await r.json()
+    if (!r.ok) { el('halo-link-state').textContent = j.error ?? `error ${r.status}`; return }
+    showLink(j as LinkState)
+  } catch (e) {
+    el('halo-link-state').textContent = `no dev server: ${e}`
+  }
+}
+
+/** Setup's aim step: the screen centre is where he is looking now (like aim mode, without leaving halo). */
+halo.onAim = () => {
+  const p = history.around(performance.now())
+  if (!p) { note('halo setup: no face, look at the screen and tap again'); return false }
+  settings.aim = aimAt(p, hudModel(), centreTarget())
+  saveSettings()
+  note(`halo setup: aim set (yaw ${settings.aim.yaw.toFixed(1)}°, pitch ${settings.aim.pitch.toFixed(1)}°)`)
+  return true
+}
+halo.onSetupDone = skipped => {
+  settings.haloOnboarded = true
+  saveSettings()
+  note(`halo setup ${skipped ? 'skipped' : 'done'}`)
 }
 
 halo.onResolve = (item, outcome) => {
@@ -269,6 +347,13 @@ function onGlassesMessage(m: ToTracker | Notify | HaloPush) {
     case 'haloTake':
       startTake(m.script)
       note('halo: take started remotely')
+      break
+    case 'haloLink':
+      onLink(m.link)
+      break
+    case 'haloActivity':
+      if (m.focus === undefined) halo.activity(now)
+      else { setBool('haloFocus', m.focus); note(`halo: focus mode ${m.focus ? 'on' : 'off'} (remote)`) }
       break
     case 'mic':
       micState = m.on ? (m.ok ? 'listening (glasses)' : 'failed to open') : `closed · ${m.bytes ?? 0} B${m.bytesPerSec ? ` · ${Math.round(m.bytesPerSec)} B/s` : ''}`
@@ -394,7 +479,12 @@ function panelScroll(id: string, dir: 1 | -1) {
 function restartHalo() {
   haloStarted = true
   halo.feed?.use(settings.haloScript)
-  halo.reset(performance.now())
+  const now = performance.now()
+  halo.reset(now)
+  refreshLinks()
+  halo.splash(now)
+  // The demo video starts set up; anything else runs first-run setup once.
+  if (!settings.haloOnboarded && settings.haloScript !== 'film') halo.startSetup()
   void fetchHaloItems()
   note(`halo: ${halo.feed?.script.label ?? 'demo'} started`)
 }
@@ -520,7 +610,7 @@ function onInput(kind: GlassesInput, source: InputSource = 'unknown') {
     mode: settings.mode,
     focused: settings.mode === 'panels' ? focus.focused : null,
     calibSamples: calibSamples.length,
-    halo: { open: halo.open !== null, canTalk: halo.canTalk, talking: halo.isTalking },
+    halo: { open: halo.open !== null, canTalk: halo.canTalk, talking: halo.isTalking, setup: halo.inSetup, away: halo.away },
   })
   switch (a.do) {
     case 'none': return
@@ -539,6 +629,7 @@ function onInput(kind: GlassesInput, source: InputSource = 'unknown') {
     case 'haloTap': { halo.tap(performance.now()); return }
     case 'haloMove': { halo.move(a.dir); return }
     case 'haloTalk': return haloTalk(a.on, source === 'unknown' && kindFromKeyboard)
+    case 'haloSkipSetup': { halo.skipSetup(performance.now()); return }
   }
 }
 
@@ -832,7 +923,8 @@ function updateLayer() {
   if (settings.mode === 'halo') {
     // Halo also draws without a face: the away list.
     halo.layout(s, settings.panelGapCm)
-    layer = halo.frame(pose, hud, performance.now())
+    halo.focusMode = settings.haloFocus
+    layer = halo.frame(settings.haloRingOnly ? null : pose, hud, performance.now())
     return
   }
   if (!pose) return
@@ -1128,7 +1220,7 @@ function renderPanel(now: number) {
 // ── Settings form ───────────────────────────────────────────────────────────
 
 const NUMERIC: (keyof Settings)[] = ['widthCm', 'cameraAboveTopCm', 'depthScale', 'hfovDeg', 'outsetCm', 'panelGapCm', 'leadMs']
-const BOOLEAN: (keyof Settings)[] = ['outline', 'status', 'smooth', 'footprint', 'sim', 'gestures']
+const BOOLEAN: (keyof Settings)[] = ['outline', 'status', 'smooth', 'footprint', 'sim', 'gestures', 'haloFocus', 'haloRingOnly']
 
 function setBool(k: (typeof BOOLEAN)[number], v: boolean) {
   (settings[k] as boolean) = v
@@ -1189,6 +1281,19 @@ function bindSettings() {
   for (const s of SCRIPTS) pick.add(new Option(s.label, s.id))
   pick.value = settings.haloScript
   pick.addEventListener('change', () => { settings.haloScript = pick.value; saveSettings(); restartHalo() })
+  const linkSlotPick = el<HTMLSelectElement>('halo-link-slot'), linkSrcPick = el<HTMLSelectElement>('halo-link-source')
+  for (const d of halo.slots) linkSlotPick.add(new Option(d.label, d.id))
+  const SOURCE_LABEL: Record<LinkSource, string> = { telegram: 'Telegram bot', 'claude-code': 'Claude Code (Spark)', discord: 'Discord channel', webhook: 'webhook (any app)', demo: 'demo script' }
+  for (const s of LINK_SOURCES) linkSrcPick.add(new Option(SOURCE_LABEL[s], s))
+  linkSlotPick.value = 'repo'
+  linkSrcPick.value = 'claude-code'
+  linkSlotPick.addEventListener('change', () => {
+    const l = serverLinks[linkSlotPick.value]
+    el('halo-link-state').textContent = l ? `${l.state} · ${l.detail}` : halo.linkOf(linkSlotPick.value) ? `${halo.linkOf(linkSlotPick.value)!.source}` : 'not linked'
+    el('halo-link-how').textContent = l?.how ?? ''
+  })
+  el('btn-halo-link').addEventListener('click', () => void linkSlot(linkSlotPick.value, linkSrcPick.value as LinkSource))
+  el('btn-halo-setup').addEventListener('click', () => { settings.haloOnboarded = false; saveSettings(); if (settings.mode !== 'halo') setMode('halo'); restartHalo() })
   const say = el<HTMLInputElement>('halo-say')
   say.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || !say.value.trim()) return
@@ -1226,6 +1331,9 @@ document.addEventListener('keydown', e => {
   else if (mode === 'halo' && e.key === 'r') restartHalo()
   else if (e.key === 'g') startTake()
   else if (e.key === 'k') saveHudStill()
+  else if (mode === 'halo' && e.key === 'w') { setBool('haloFocus', !settings.haloFocus); note(`halo: focus mode ${settings.haloFocus ? 'on' : 'off'}`) }
+  else if (mode === 'halo' && e.key === 'b') { halo.activity(performance.now()); note('halo: busy (B)') }
+  else if (mode === 'halo' && e.key === 'u') { settings.haloOnboarded = false; restartHalo() }
   else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault()
     const dir = e.key === 'ArrowUp' ? -1 : 1

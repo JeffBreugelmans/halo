@@ -38,6 +38,7 @@ export type Action =
   | { do: 'haloTap' }
   | { do: 'haloMove'; dir: 1 | -1 }
   | { do: 'haloTalk'; on: boolean }
+  | { do: 'haloSkipSetup' }
 
 export interface RouteState {
   mode: Mode
@@ -46,7 +47,7 @@ export interface RouteState {
   /** Calibration taps collected so far. */
   calibSamples: number
   /** Halo mode: is a card open, can it take speech, is the mic open. */
-  halo?: { open: boolean; canTalk: boolean; talking: boolean }
+  halo?: { open: boolean; canTalk: boolean; talking: boolean; setup?: boolean; away?: boolean }
 }
 
 export function route(kind: GlassesInput, source: InputSource, s: RouteState): Action {
@@ -56,7 +57,8 @@ export function route(kind: GlassesInput, source: InputSource, s: RouteState): A
     case 'holdRelease':
       return s.mode === 'halo' && s.halo?.talking ? { do: 'haloTalk', on: false } : { do: 'none' }
     case 'hold':
-      // Halo: hold is push-to-talk on a chat card (release ends it).
+      // Halo: hold skips first-run setup, and is push-to-talk on a chat card (release ends it).
+      if (s.mode === 'halo' && s.halo?.setup) return { do: 'haloSkipSetup' }
       if (s.mode === 'halo' && s.halo?.canTalk) return { do: 'haloTalk', on: !s.halo.talking }
       return { do: 'toggleStatus' }
     case 'click':
@@ -70,8 +72,10 @@ export function route(kind: GlassesInput, source: InputSource, s: RouteState): A
     case 'scrollDown': {
       const dir = kind === 'scrollUp' ? -1 : 1
       if (s.mode === 'panels' && s.focused) return { do: 'panelScroll', id: s.focused, dir }
-      // Halo: any swipe (ring or temple) moves through the open card's options.
-      if (s.mode === 'halo' && s.halo?.open) return { do: 'haloMove', dir }
+      // Halo: any swipe (ring or temple) moves through the open card's options,
+      // or through the away list when there is no face (ring-only). During
+      // setup it does nothing, so a slip can't leave halo mode half set up.
+      if (s.mode === 'halo' && (s.halo?.open || s.halo?.setup || s.halo?.away)) return { do: 'haloMove', dir }
       // In calibration a swipe up undoes the last tap. Leaving with a swipe
       // down keeps the taps, so a slip of the finger costs nothing.
       if (s.mode === 'calib' && dir === -1 && s.calibSamples > 0) return { do: 'undoCalib' }

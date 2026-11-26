@@ -33,7 +33,7 @@
  */
 import { readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { ExtItem, HaloItems, HaloPush, Outcome } from '../src/shared/protocol.ts'
+import type { ExtItem, HaloItems, HaloPush, LinkState, Outcome } from '../src/shared/protocol.ts'
 import { isLoopback } from './halo.ts'
 
 export type OnOutcome = (o: Outcome) => void
@@ -45,6 +45,8 @@ export class HaloHub {
   private items = new Map<string, { item: ExtItem; onOutcome: OnOutcome; onGone?: (why: string) => void }>()
   /** Slot id → source name, for slots whose mocks a live source replaces. */
   readonly sources: Record<string, string> = {}
+  /** Slots linked from the laptop panel (server/link.ts), so a reloaded tracker still knows. */
+  readonly links: Record<string, LinkState> = {}
   private n = 0
 
   /** `push` sends to every tracker; `trackerCount` says how many are open. */
@@ -90,7 +92,7 @@ export class HaloHub {
   }
 
   list(): HaloItems {
-    return { items: [...this.items.values()].map(e => e.item), sources: { ...this.sources } }
+    return { items: [...this.items.values()].map(e => e.item), sources: { ...this.sources }, links: Object.values(this.links) }
   }
 }
 

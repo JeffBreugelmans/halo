@@ -133,6 +133,14 @@ export class FocusTracker {
     return this.focused
   }
 
+  /** Focus (or unfocus) right away, without the dwell or release delay. */
+  force(id: string | null, now: number) {
+    if (id !== this.focused) this.set(id, now)
+    this.cand = id
+    this.candSince = now
+    this.lostSince = null
+  }
+
   /** How long the current focus has lasted, ms (0 when nothing is focused). */
   heldFor(now: number): number {
     return this.focused === null ? 0 : now - this.since

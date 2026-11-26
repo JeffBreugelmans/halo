@@ -21,11 +21,15 @@ import { basename, extname, join } from 'node:path'
 
 /** Film script beats, in seconds from T0: arrival + time to turn and read the card. */
 export const FILM_BEATS = [
-  { t: 5, what: 'launch: Halo splash and slot status' },
+  { t: 1, what: 'launch: Halo icon and slot status' },
   { t: 13, what: 'chat card: Maya, summary and drafted replies' },
   { t: 45, what: 'events card: Confetti picks, keep / skip' },
   { t: 80, what: 'site card: visitor question and draft' },
-  { t: 115, what: 'spark card: fine-tune result, start run 4?' },
+  { t: 95, what: 'focus mode: Sam held while he works ("focus · 1 held")' },
+  { t: 101, what: 'urgent Spark alert breaks through focus mode' },
+  { t: 114, what: 'Sam card after "warmer": the rewritten reply' },
+  { t: 129, what: 'spark card: fine-tune result, start run 4?' },
+  { t: 141, what: 'repo icon lights up: linked to Claude Code' },
   { t: 155, what: 'repo card: Claude Code asks to run a command' },
   { t: 220, what: 'chat follow-up: Maya, second pair of glasses' },
 ]

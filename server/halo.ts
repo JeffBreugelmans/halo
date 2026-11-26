@@ -45,6 +45,8 @@ Return JSON with:
 - say: if he just said something, your answer to him in at most 90 characters; otherwise "".
 - drafts: two or three replies he could send back to the source, best first, each at most 60 characters, written as Jeff in the first person. When he gave an instruction, the first draft carries it out faithfully.
 
+When he asks for a draft to be rewritten (shorter, warmer, more formal), the first draft is that rewrite: same meaning and facts, only the tone or length changed as asked. The second draft is the original.
+
 Never use emoji, dashes or quotation marks. Do not invent facts that are not in the item.`
 
 export function assistPrompt(r: AssistRequest): string {
@@ -56,7 +58,9 @@ export function assistPrompt(r: AssistRequest): string {
   if (r.history.length) lines.push('So far:', ...r.history.map(h => `${h.who === 'you' ? 'Jeff' : 'You'}: ${h.text}`))
   const choices = Array.isArray(r.choices) ? r.choices.filter(c => typeof c === 'string').slice(0, 3) : []
   if (choices.length) lines.push(`The asker accepts these answers: ${choices.map(c => `"${c}"`).join(', ')}. If what Jeff says picks one of them, make your first draft exactly that answer; otherwise make it his instruction in his own words.`)
-  if (r.kind === 'talk' && r.utterance) lines.push(`Jeff just said: ${r.utterance}`)
+  if (r.kind === 'revise' && typeof r.draft === 'string') {
+    lines.push(`Draft he picked: ${r.draft.slice(0, 200)}`, `Jeff wants it rewritten: ${r.utterance ?? ''}`)
+  } else if (r.kind === 'talk' && r.utterance) lines.push(`Jeff just said: ${r.utterance}`)
   else lines.push('He just opened this item.')
   return lines.join('\n')
 }
@@ -181,7 +185,7 @@ export function assistHandler(run: typeof assist = assist) {
     } catch {
       return reply(res, 400, { error: 'bad JSON' })
     }
-    if (!r || (r.kind !== 'brief' && r.kind !== 'talk') || typeof r.text !== 'string') return reply(res, 400, { error: 'kind and text are required' })
+    if (!r || (r.kind !== 'brief' && r.kind !== 'talk' && r.kind !== 'revise') || typeof r.text !== 'string') return reply(res, 400, { error: 'kind and text are required' })
     r.history = Array.isArray(r.history) ? r.history.slice(-8) : []
     const out = await run(r)
     reply(res, status(out), out)

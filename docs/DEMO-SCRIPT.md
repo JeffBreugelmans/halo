@@ -1,0 +1,104 @@
+# Halo demo video script
+
+A video of 2:58 at most. Jeff models a desk lamp in Blender while Halo lets
+him make twelve decisions from five sources with glances, nods, one ring
+swipe and three spoken lines, one of them to a live Claude Code agent on his
+DGX Spark. Along the way it shows the launch screen, linking an icon to a
+backend, focus mode and a reply rewritten by voice.
+
+This is the repo copy of the script. The longer page (shot list for every
+beat, camera setup, the Spark prompt, filming-day checklist) is the
+[demo video script](https://claude.ai/artifact/J8EnkLtFvJPZ53MyqDTnza); where
+the two differ on beats or timing, this file is current. Nothing here has been
+filmed or run on the glasses yet.
+
+## Beats
+
+| # | Time | Beat | What it proves |
+| --- | --- | --- | --- |
+| 1 | 0:00-0:10 | Cold open: glance at chat, nod, back to work | The whole loop in two seconds |
+| 2 | 0:10-0:24 | Title, Halo launching on the glasses, the room with five icons | What the user sees first; five sources, not a dashboard |
+| 3 | 0:24-0:38 | Event picks: keep, keep, skip | Nod and shake, one item at a time |
+| 4 | 0:38-0:50 | Site visitor: ring swipe to a better reply, tap | Ring input, Claude's drafts |
+| 5 | 0:50-1:12 | **Focus mode:** busy in Blender, Sam's message waits, the Spark's disk alert breaks through; then Sam's reply made **warmer by voice** | Halo stays quiet while he works; voice edits a draft, nothing sends without a nod |
+| 6 | 1:12-1:26 | Training run: hold and speak | Voice becomes a reply |
+| 7 | 1:26-1:38 | **Link the repo icon to Claude Code on the Spark** | Setting up a slot: pick a backend, one command, the icon lights up |
+| 8 | 1:38-2:04 | Live Claude Code agent on the Spark | A real remote agent waits for a nod, then takes spoken orders |
+| 9 | 2:04-2:20 | Step away, come back, clear two | Away list, nothing lost |
+| 10 | 2:20-2:30 | The render finishes; tally | Focus kept |
+| 11 | 2:30-2:48 | How it works | Webcam head pose, relay, Claude, hooks |
+| 12 | 2:48-2:58 | Honest line, safety line, end card | What is live and what is scripted |
+
+Beats 1, 3, 4, 6 and 8 to 12 are as on the long page, trimmed to fit.
+
+## New beats, shot by shot
+
+POV is the head camera with the HUD drawn over it (capture.html). A is over
+the shoulder, C the hands, SCR a laptop screen recording, SPARK the Spark's
+terminal. HUD text is what the build draws from the scripted fallbacks; with
+a Claude key the summaries and rewrites are Claude's words and vary per take.
+
+| Time | Camera | HUD | Jeff does | VO or on screen |
+| --- | --- | --- | --- | --- |
+| 0:14-0:17 | POV, facing the laptop | The Halo icon drawn in HUD glyphs (a ring of dots around a small laptop of lines), "Halo", and "4 slots ready · repo not linked" | Puts the glasses on, opens Halo | VO: "When Halo starts, it shows what's connected." |
+| 0:17-0:24 | A wide, GFX labels | None | Modelling | VO: "Five other things want a minute of me. Halo parks each one in the air around my laptop." |
+| 0:50-0:56 | A, then POV | "focus · 1 held" small at the bottom | Modelling fast, eyes on Blender | VO: "While I'm modelling, Halo holds anything that can wait." |
+| 0:56-1:00 | POV | "^ spark" arrow, then the card: spark · DGX Spark / Spark disk 96% full. Delete old checkpoints? / ◆ Delete runs 1 and 2 | Glances up, nods, back to work | VO: "Unless it can't wait." GFX: "urgent breaks through" |
+| 1:00-1:03 | POV | "focus paused · 1 waiting", "< chat" | Stops, sits back | None |
+| 1:03-1:07 | POV | chat · Sam / Sam sent the booth renders, no rush. / ◆ Thanks, looking now | Turns left, holds the temple, says "warmer" | His live voice. GFX: "say how to change it" |
+| 1:07-1:12 | POV | "warmer: rewritten, nod to send" / ◆ Thanks so much, looking now! | Nods | GFX: "nothing sends without a nod" |
+| 1:26-1:30 | POV | "× repo" (dim) above the laptop | Glances at it | VO: "The repo icon isn't linked yet. Setting one up takes ten seconds." |
+| 1:30-1:34 | SCR: the tracker's side panel, Halo section | None | Picks link: repo, Claude Code (Spark), clicks link; the panel shows "waiting · run this on the Spark" and the command | None |
+| 1:34-1:36 | SPARK | None | Pastes the command, Enter | None |
+| 1:36-1:38 | POV | "★ repo linked", toast "★ repo linked to claude-code" | Looks up at it | VO: "No keys on the glasses. The laptop holds them." |
+
+The tally in beat 10 becomes "12 answered · 3 spoken · 0 windows switched".
+The honest line adds "focus mode's busy stretch" to the scripted list (it is
+a timed window in the film, not real input detection).
+
+## Staged timeline (raw take)
+
+T0 is **G** on the laptop or `POST /halo/take`. A raw take runs about 4
+minutes; the edit trims the Blender gaps. This is `FILM_SCRIPT` and
+`FILM_FOCUS` in src/tracker/haloSources.ts.
+
+| At | Slot | From | Text | Jeff's answer |
+| --- | --- | --- | --- | --- |
+| 0 s | none | Halo | Launch screen for 2.6 s: icon, "4 slots ready · repo not linked" | None |
+| 8 s | chat | Maya | Are we still on for the demo dry run Thursday? I can do 3 or 5 pm. | Nod: Yes, 3 pm works |
+| 40.0 s | events | Conference Confetti | Factory Innovation Week Tokyo 2027, Wearable Expo | Nod: keep |
+| 40.6 s | events | Conference Confetti | AI EXPO KOREA 2027 | Nod: keep |
+| 41.2 s | events | Conference Confetti | FOSDEM 2027 | Shake: skip |
+| 75 s | site | jeffxr.com bot | A visitor asks whether you take AR consulting for retail... | Ring swipe, tap |
+| 88-108 s | none | none | **Busy stretch:** focus mode treats him as working in Blender | Keeps modelling |
+| 92 s | chat | Sam | Sent you the renders for the booth, no rush, look when you have a minute. | Held until 108 s |
+| 98 s | spark | DGX Spark | **Urgent:** Disk 96% full. Run 3 stops writing checkpoints in about 10 minutes. Delete the checkpoints from runs 1 and 2? | Nod: Delete runs 1 and 2 |
+| 108 s | chat | Sam | Released: "focus paused · 1 waiting" | Hold, "warmer", nod |
+| 124 s | spark | DGX Spark | Fine-tune run 3 finished. Eval 71.2%, up 4.1 points. Start run 4...? | Hold and speak, tap |
+| about 135 s | repo | Halo | Jeff links repo to Claude Code in the side panel; the icon lights | None |
+| about 150 s | repo (live) | Claude Code · spatialG2 | Allow Bash: npm test? | Nod: Allow |
+| about 175 s | repo (live) | Claude Code · spatialG2 | The agent's own last message | Hold and speak |
+| about 200 s | repo (live) | Claude Code · spatialG2 | Allow Bash: git add and git commit? | Waits while he is away, then nod |
+| 215 s | chat | Maya | Great, see you Thursday at 3. Should I bring the second pair of glasses? | Waits, then nod: Yes please |
+
+Setup for this timeline (TODO-JEFF.md, "Film"):
+- Leave `repo` **out** of `HALO_LIVE_SLOTS`, so the repo icon starts as
+  "not linked" and the link beat lights it. The Spark's asks still land in
+  the repo slot.
+- For the "waiting" state to show on camera, restart `npm run dev` before the
+  take, so the server has not seen the hook yet. If it has (a rehearsal), the
+  link turns connected the moment he clicks it, which also reads fine.
+- Don't run `npm run activity` during a take: real input would hold items
+  every time he touches Blender and break the cues. The film uses the timed
+  stretch instead.
+
+## Voiceover changes
+
+Add, in order, to the long page's full read:
+- After the title: "When Halo starts, it shows what's connected."
+- Beat 5: "While I'm modelling, Halo holds anything that can wait. Unless it
+  can't wait." (Then his live "warmer".)
+- Beat 7: "The repo icon isn't linked yet. Setting one up takes ten seconds.
+  No keys on the glasses. The laptop holds them."
+- Beat 10: "Twelve decisions, three of them spoken, and I never switched a
+  window."

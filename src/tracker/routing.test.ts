@@ -83,4 +83,13 @@ describe('halo routing', () => {
     expect(route('hold', 'unknown', halo(true, false))).toEqual({ do: 'toggleStatus' })
     expect(route('holdRelease', 'unknown', halo(true, true, false))).toEqual({ do: 'none' })
   })
+
+  it('setup: hold skips it and swipes stay in halo; no face: swipes move the away list', () => {
+    const st = (h: object) => ({ mode: 'halo' as const, focused: null, calibSamples: 0, halo: { open: false, canTalk: false, talking: false, ...h } })
+    expect(route('hold', 'unknown', st({ setup: true }))).toEqual({ do: 'haloSkipSetup' })
+    expect(route('scrollUp', 'left', st({ setup: true }))).toEqual({ do: 'haloMove', dir: -1 })
+    expect(route('click', 'unknown', st({ setup: true }))).toEqual({ do: 'haloTap' })
+    expect(route('scrollDown', 'ring', st({ away: true }))).toEqual({ do: 'haloMove', dir: 1 })
+    expect(route('click', 'ring', st({ away: true }))).toEqual({ do: 'haloTap' })
+  })
 })

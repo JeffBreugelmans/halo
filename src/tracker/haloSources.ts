@@ -41,6 +41,8 @@ export interface HaloItem {
   choices?: string[]
   /** Set for items from a live source on the server: outcomes go back there. */
   live?: string
+  /** Breaks through focus mode. Asks (Claude Code permission requests) always do. */
+  urgent?: boolean
 }
 
 
@@ -96,11 +98,14 @@ export const SCRIPT: Script[] = [
 ]
 
 /**
- * The demo video's staged timeline (docs: "Halo demo video script"). From R or
- * G: one chat item, a burst of three event picks, then one harder item at a
- * time, and Maya's second message while he is away. The repo slot has nothing
- * scripted: the live Claude Code session on the Spark fills it (asks at about
- * 150, 175 and 200 s, set by the prompt sent at T0).
+ * The demo video's staged timeline (docs/DEMO-SCRIPT.md). From R or G: the
+ * launch splash, one chat item, a burst of three event picks, the site card
+ * (revised by voice), a busy stretch in Blender (focus mode holds Sam's
+ * message, the urgent Spark alert breaks through), the fine-tune result, and
+ * Maya's second message while he is away. The repo slot has nothing scripted:
+ * it is linked to Claude Code on the Spark on camera at about 135 s, and the
+ * live session fills it (asks at about 150, 175 and 200 s, set by the prompt
+ * sent at T0).
  */
 export const FILM_SCRIPT: Script[] = [
   {
@@ -126,7 +131,17 @@ export const FILM_SCRIPT: Script[] = [
     fallback: { summary: 'Visitor asks about AR retail consulting. Bot has a draft.', drafts: ['Send the bot draft', 'Yes, and share my calendar link', 'Ask what their timeline is'] },
   },
   {
-    afterMs: 110000, slot: 'spark', from: 'DGX Spark',
+    afterMs: 92000, slot: 'chat', from: 'Sam',
+    text: 'Sent you the renders for the booth, no rush, look when you have a minute.',
+    fallback: { summary: 'Sam sent the booth renders, no rush.', drafts: ['Thanks, looking now', 'Will look tonight'] },
+  },
+  {
+    afterMs: 98000, slot: 'spark', from: 'DGX Spark', urgent: true,
+    text: 'Disk 96% full. Run 3 stops writing checkpoints in about 10 minutes. Delete the checkpoints from runs 1 and 2?',
+    fallback: { summary: 'Spark disk 96% full. Delete old checkpoints?', drafts: ['Delete runs 1 and 2', 'Keep them, pause run 3'] },
+  },
+  {
+    afterMs: 124000, slot: 'spark', from: 'DGX Spark',
     text: 'Fine-tune run 3 finished. Eval 71.2%, up 4.1 points. Start run 4 with learning rate 2e-5, about 3 hours?',
     fallback: { summary: 'Run 3 done, eval up 4.1 points. Start run 4?', drafts: ['Start run 4', 'Wait, send me the eval report', 'Stop here for today'] },
   },
@@ -137,18 +152,27 @@ export const FILM_SCRIPT: Script[] = [
   },
 ]
 
+/** The film's busy stretch: modelling in Blender from 88 s to 108 s. */
+export const FILM_FOCUS = [{ fromMs: 88_000, toMs: 108_000 }]
+
 export interface DemoScript {
   id: string
   label: string
   items: Script[]
   /** Mock replies after an answer (followUp). Off when the script stages them itself. */
   followUps: boolean
+  /**
+   * Stretches (ms from T0) where the script plays "Jeff is busy on the
+   * laptop" for focus mode, as if he were modelling in Blender. Real activity
+   * comes from POST /halo/activity (npm run activity) or the tracker's B key.
+   */
+  focus?: { fromMs: number; toMs: number }[]
 }
 
 /** Selectable timelines; the first is the default. */
 export const SCRIPTS: DemoScript[] = [
   { id: 'tour', label: 'quick tour (35 s)', items: SCRIPT, followUps: true },
-  { id: 'film', label: 'demo video (4 min)', items: FILM_SCRIPT, followUps: false },
+  { id: 'film', label: 'demo video (4 min)', items: FILM_SCRIPT, followUps: false, focus: FILM_FOCUS },
 ]
 
 export const scriptById = (id: string | undefined): DemoScript => SCRIPTS.find(s => s.id === id) ?? SCRIPTS[0]
@@ -182,7 +206,15 @@ export class MockFeed {
   private later: (HaloItem & { due: number })[] = []
   private n = 0
 
-  restart(now: number) { this.start = now; this.next = 0; this.later = [] }
+  private started = false
+
+  restart(now: number) { this.start = now; this.next = 0; this.later = []; this.started = true }
+
+  /** Inside one of the script's busy stretches. */
+  working(now: number): boolean {
+    const t = now - this.start
+    return this.started && !!this.script.focus?.some(w => t >= w.fromMs && t < w.toMs)
+  }
 
   /** Switch timelines; takes effect from the next restart. */
   use(id: string) { this.script = scriptById(id) }

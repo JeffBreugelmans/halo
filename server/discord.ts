@@ -148,6 +148,7 @@ const newer = (a: string, b: string) => BigInt(a) > BigInt(b)
 export class DiscordSource {
   private after: string | null = null
   private botId: string | null = null
+  private botName = ''
   private timer: ReturnType<typeof setTimeout> | null = null
   /** Messages already on the glasses, so a poll never adds one twice. */
   private shown = new Set<string>()
@@ -161,6 +162,13 @@ export class DiscordSource {
     private http: typeof fetch = fetch,
     private now: () => number = Date.now,
   ) {}
+
+  /** For the link panel: the bot's name once signed in, the last error, its slot. */
+  get name() { return this.botName }
+  get error() { return this.lastError }
+  get slot() { return this.cfg.slot }
+  /** Fill another slot from now on (linked from the laptop panel). */
+  retarget(slot: string) { this.cfg.slot = slot }
 
   start() {
     if (this.cfg.claim) this.hub.sources[this.cfg.slot] = 'discord'
@@ -211,6 +219,7 @@ export class DiscordSource {
     if (!this.botId) {
       const me = (await this.api('/users/@me')) as { id: string; username?: string }
       this.botId = me.id
+      this.botName = me.username ?? me.id
       this.log(`discord: signed in as ${me.username ?? me.id} (user id ${me.id}), watching channel ${this.cfg.channelId} for the ${this.cfg.slot} slot`)
       this.log(`discord: keep/skip react as user id ${me.id}; the bot that posts the picks has to accept reactions from it`)
     }
@@ -261,6 +270,9 @@ export class DiscordSource {
 }
 
 let running: DiscordSource | null = null
+
+/** The running source, if its env vars are set. */
+export const discordRunning = () => running
 
 /** Start the Discord source if it is configured; a restart of the dev server replaces the old one. */
 export function startDiscord(hub: HaloHub, env: Record<string, string | undefined>, log: (msg: string) => void): DiscordSource | null {

@@ -20,6 +20,20 @@
  *  queue  one suggestion at a time with a fact line, then "keep" and "skip".
  *         Swipe moves, tap chooses, nod keeps, shake skips.
  *
+ * Around the cards:
+ *  launch   the Halo icon in glyphs and one status line, for SPLASH_MS.
+ *  setup    first run: aim at the laptop screen (tap), then find each icon.
+ *           Hold skips it. The demo build starts with it done.
+ *  links    each slot shows whether a backend fills it: "× repo" until it is
+ *           linked, a ★ flash when it is.
+ *  focus    while Jeff works on the laptop, non-urgent items wait quietly
+ *           ("focus · 2 held") and come out when he pauses for PAUSE_MS.
+ *           Asks and urgent items still get their arrow.
+ *  revise   on a chat card, "shorter", "warmer", "more formal" rewrites the
+ *           selected draft; it still only goes out on a tap or nod.
+ *  ring     with no face (no camera, tracking lost) the away list lists every
+ *           slot: swipe moves the ◆, tap pins that card open, "back" closes it.
+ *
  * Pure apart from its own state: time, pose and Claude are passed in, so the
  * tests drive it with a fake clock and a fake assistant.
  */
@@ -44,6 +58,22 @@ export const SEEN_MS = 600
 export const GESTURE_AFTER_MS = 600
 const TOAST_MS = 2500
 const TALK_MAX_MS = 15000
+export const SPLASH_MS = 2600
+/** Focus mode: no laptop activity for this long counts as a pause. */
+export const PAUSE_MS = 4000
+const LINK_FLASH_MS = 2500
+const SETUP_DONE_MS = 2500
+
+/** Where each icon is, from the laptop, for the setup prompts. */
+const WAY: Record<SlotDef['pos'], string> = { left: 'left', right: 'right', topLeft: 'up and left', top: 'up', topRight: 'up and right' }
+
+type Setup =
+  | { step: 'aim' }
+  | { step: 'look'; i: number; since: number | null }
+  | { step: 'done'; until: number; skipped: boolean }
+
+/** A slot's backend, for the icons and the launch line. null: nothing fills it. */
+export interface SlotLink { source: string; state: 'connected' | 'waiting' | 'missing' }
 
 /** Card text width and rows. Row ROWS-1 is the status row. */
 const CARD_W = 540
@@ -101,6 +131,24 @@ export class Halo {
 
   /** Called when Jeff resolves an item, so a live source hears back. */
   onResolve: ((item: HaloItem, o: Outcome) => void) | null = null
+  /** Setup's aim step: capture the pose as "looking at the screen centre". False if there is no pose. */
+  onAim: (() => boolean) | null = null
+  /** Setup finished or was skipped. */
+  onSetupDone: ((skipped: boolean) => void) | null = null
+
+  private splashUntil = 0
+  private splashLine = ''
+  private setup: Setup | null = null
+  private links = new Map<string, SlotLink | null>()
+  private flash = new Map<string, number>()
+  /** Focus mode is switched on (it only holds items while he is active). */
+  focusMode = false
+  private activeUntil = 0
+  private wasWorking = false
+  /** Ring-only: the ◆ in the away list, and the card pinned open from it. */
+  private awaySel = 0
+  private pinned: string | null = null
+  private lastPose = false
 
   constructor(private assist: AssistFn, public feed: MockFeed | null = null, readonly slots: SlotDef[] = SLOTS) {
     for (const s of slots) this.queue.set(s.id, [])
@@ -112,6 +160,10 @@ export class Halo {
     this.seen.clear()
     this.log.length = 0
     this.talking = this.transcribing = this.toast = this.lastOpen = null
+    this.pinned = null
+    this.awaySel = 0
+    this.flash.clear()
+    this.wasWorking = false
     this.focus.update(null, now)
     this.feed?.restart(now)
   }
@@ -134,6 +186,87 @@ export class Halo {
   }
 
   anchor(id: string): Vec3 { return this.anchors.get(id) ?? [0, 0, 0] }
+
+  // ── Launch, setup, links ──────────────────────────────────────────────────
+
+  /** Show the launch screen: the Halo icon and `line` under it. */
+  splash(now: number, line = this.statusLine()) {
+    this.splashUntil = now + SPLASH_MS
+    this.splashLine = line
+  }
+
+  get splashing() { return this.splashUntil > 0 }
+
+  /** Links changed while the splash is up (the server answered late): redo its line. */
+  relabelSplash() { if (this.splashing) this.splashLine = this.statusLine() }
+
+  /** Which backend fills each slot. Slots left out count as not linked. */
+  setLinks(links: Record<string, SlotLink | null>) {
+    for (const d of this.slots) this.links.set(d.id, links[d.id] ?? null)
+  }
+
+  /** One slot was (re)linked: light its icon up, or dim it when unlinked. */
+  link(slot: string, link: SlotLink | null, now: number) {
+    if (!this.queue.has(slot)) return
+    const was = this.links.get(slot)
+    this.links.set(slot, link)
+    const label = this.slots.find(s => s.id === slot)!.label
+    if (link?.state === 'connected' && was?.state !== 'connected') {
+      this.flash.set(slot, now + LINK_FLASH_MS)
+      this.toast = { text: `${GLYPH.star} ${label} linked to ${link.source}`, until: now + TOAST_MS }
+      this.note(now, slot, `linked to ${link.source}`)
+    } else if (!link) this.note(now, slot, 'unlinked')
+  }
+
+  linkOf(slot: string): SlotLink | null { return this.links.get(slot) ?? null }
+
+  /** "5 slots ready" or what is missing, for the launch screen. */
+  statusLine(): string {
+    const ready = this.slots.filter(d => this.links.get(d.id)?.state === 'connected')
+    const live = ready.filter(d => this.links.get(d.id)!.source !== 'demo').map(d => d.label)
+    const not = this.slots.filter(d => !ready.includes(d)).map(d => d.label)
+    const head = `${ready.length} slot${ready.length === 1 ? '' : 's'} ready`
+    const tail = not.length ? `${not.join(', ')} not linked` : live.length ? `${live.join(', ')} live` : 'demo sources'
+    return `${head} ${GLYPH.mid} ${tail}`
+  }
+
+  /** First-run setup: aim at the screen, then find each icon. */
+  startSetup() { this.setup = { step: 'aim' }; this.pinned = null }
+
+  get inSetup() { return this.setup !== null && this.setup.step !== 'done' }
+
+  skipSetup(now: number) {
+    if (!this.setup || this.setup.step === 'done') return
+    this.setup = { step: 'done', until: now + SETUP_DONE_MS, skipped: true }
+    this.onSetupDone?.(true)
+  }
+
+  private setupNext(now: number) {
+    const s = this.setup
+    if (!s) return
+    const i = s.step === 'aim' ? 0 : s.step === 'look' ? s.i + 1 : this.slots.length
+    if (i < this.slots.length) this.setup = { step: 'look', i, since: null }
+    else { this.setup = { step: 'done', until: now + SETUP_DONE_MS, skipped: false }; this.onSetupDone?.(false) }
+  }
+
+  // ── Focus mode ────────────────────────────────────────────────────────────
+
+  /** Jeff did something on the laptop (a key, the mouse, a ping from another app). */
+  activity(now: number) { this.activeUntil = Math.max(this.activeUntil, now + PAUSE_MS) }
+
+  /** Focus mode is on and he is busy, so non-urgent items wait. */
+  working(now: number): boolean {
+    return this.focusMode && (now < this.activeUntil || !!this.feed?.working(now))
+  }
+
+  private isUrgent(st: ItemState) { return !!st.item.urgent || st.item.live === 'ask' }
+
+  /** Unseen non-urgent items, which focus mode keeps quiet. */
+  held(): number {
+    let n = 0
+    for (const q of this.queue.values()) for (const st of q) if (!this.seen.has(st.item.id) && !this.isUrgent(st)) n++
+    return n
+  }
 
   // ── Items ─────────────────────────────────────────────────────────────────
 
@@ -188,6 +321,15 @@ export class Halo {
     // No transcript within a while of the hold starting: stop waiting for one.
     if (this.transcribing && now - this.transcribingSince > TALK_MAX_MS + 15000) this.transcribing = null
     if (this.toast && now > this.toast.until) this.toast = null
+    if (this.splashUntil && now >= this.splashUntil) this.splashUntil = 0
+    if (this.setup?.step === 'done' && now >= this.setup.until) this.setup = null
+    for (const [slot, until] of this.flash) if (now >= until) this.flash.delete(slot)
+    const w = this.working(now)
+    if (this.wasWorking && !w) {
+      const n = this.held()
+      if (n) this.toast = { text: `focus paused ${GLYPH.mid} ${n} waiting`, until: now + TOAST_MS }
+    }
+    this.wasWorking = w
   }
 
   views(): SlotView[] {
@@ -206,6 +348,12 @@ export class Halo {
   get open(): SlotDef | null {
     return this.slots.find(s => s.id === this.focus.focused) ?? null
   }
+
+  /** A card pinned open from the away list (ring-only). */
+  get pinnedCard() { return this.pinned }
+
+  /** The away list is up: no face, no card. Swipes move its ◆. */
+  get away() { return !this.lastPose && !this.open && !this.pinned }
 
   get isTalking() { return this.talking !== null }
 
@@ -233,26 +381,53 @@ export class Halo {
     return [...drafts.map(send), dismiss]
   }
 
-  selected(): number {
-    const st = this.current()
-    if (!st || this.selFor !== st.item.id) { this.sel = 0; this.selFor = st?.item.id ?? null }
-    return Math.min(this.sel, Math.max(0, this.options().length - 1))
+  /** The open card's options, plus "back" on a card pinned from the away list. */
+  private choicesWithBack(): { label: string; outcome: Outcome | null }[] {
+    const o: { label: string; outcome: Outcome | null }[] = this.options()
+    return this.pinned && this.focus.focused === this.pinned ? [...o, { label: 'back', outcome: null }] : o
   }
 
-  /** Swipe: move the ◆. Returns false when no card is open. */
+  selected(): number {
+    const st = this.current()
+    const id = st?.item.id ?? (this.pinned ? `pin:${this.pinned}` : null)
+    if (this.selFor !== id) { this.sel = 0; this.selFor = id }
+    return Math.min(this.sel, Math.max(0, this.choicesWithBack().length - 1))
+  }
+
+  /** Swipe: move the ◆ on the card, or in the away list. False when there is nothing to move. */
   move(dir: 1 | -1): boolean {
-    const n = this.options().length
+    if (this.inSetup) return true
+    if (this.away) {
+      this.awaySel = (this.awaySel + dir + this.slots.length) % this.slots.length
+      return true
+    }
+    const n = this.choicesWithBack().length
     if (!n) return false
     this.sel = (this.selected() + dir + n) % n
     return true
   }
 
-  /** Tap: do the selected option. */
+  /** Tap: do the selected option; in setup, the step; in the away list, pin that card open. */
   tap(now: number): boolean {
-    const o = this.options()[this.selected()]
+    const s = this.setup
+    if (s && s.step === 'aim') { if (this.onAim?.() ?? true) this.setupNext(now); return true }
+    if (s && s.step === 'look') { this.setupNext(now); return true }
+    if (this.away) {
+      this.pinned = this.slots[this.awaySel].id
+      return true
+    }
+    const o = this.choicesWithBack()[this.selected()]
     if (!o) return false
+    if (!o.outcome) { this.unpin(now); return true }
     this.resolve(o.outcome, now)
     return true
+  }
+
+  private unpin(now: number) {
+    const id = this.pinned
+    this.pinned = null
+    this.focus.force(null, now)
+    if (id) this.awaySel = Math.max(0, this.slots.findIndex(s => s.id === id))
   }
 
   /**
@@ -315,7 +490,37 @@ export class Halo {
     }
     st.lastYou = said
     st.history.push({ who: 'you', text: said })
+    const style = reviseStyle(said)
+    // The draft to rewrite: the selected one if its card is open, else the first.
+    const pick = this.focus.focused === st.item.slot ? this.options()[this.selected()] : undefined
+    const drafts = st.brief.drafts.length ? st.brief.drafts : st.item.fallback?.drafts ?? []
+    const draft = pick?.outcome.do === 'send' ? pick.outcome.text : drafts[0]
+    if (style && draft && !st.item.choices?.length && this.kind(st.item.slot) === 'chat') return this.revise(st, draft, style, said)
     await this.ask(st, 'talk', said)
+  }
+
+  /** "shorter", "warmer"...: rewrite one draft. It goes out only on a tap or nod, like any draft. */
+  private async revise(st: ItemState, draft: string, style: string, said: string) {
+    const def = this.slots.find(s => s.id === st.item.slot)
+    st.brief.busy = true
+    const r = await this.assist({
+      kind: 'revise', slot: def?.label ?? st.item.slot, role: def?.role ?? '', from: st.item.from,
+      text: st.item.text, history: st.history.slice(0, -1), utterance: said, draft,
+    }).catch(e => ({ error: String(e) }))
+    const online = 'summary' in r && r.drafts.length > 0
+    const rewritten = online ? r.drafts[0] : localRevise(draft, style)
+    const others = st.brief.drafts.length ? st.brief.drafts : st.item.fallback?.drafts ?? []
+    st.brief = {
+      summary: st.brief.summary || st.item.fallback?.summary || st.item.text,
+      say: `${style}: ${online ? 'rewritten' : 'rewritten offline'}, nod to send`,
+      drafts: [rewritten, ...others.filter(d => d !== rewritten)].slice(0, 3),
+      busy: false,
+      by: online ? 'claude' : 'offline',
+      error: 'error' in r ? r.error : undefined,
+    }
+    st.history.push({ who: 'claude', text: `rewrote it ${style}: ${rewritten}` })
+    this.sel = 0
+    this.selFor = st.item.id
   }
 
   private find(id: string): ItemState | null {
@@ -370,6 +575,17 @@ export class Halo {
    */
   frame(pose: Pose | null, hud: HudModel, now: number): HudItem[] {
     this.tick(now)
+    this.lastPose = !!pose
+    if (this.splashUntil) return this.splashFrame()
+    if (this.setup) return this.setupFrame(pose, hud, now)
+    if (this.pinned) {
+      // Ring-only: the pinned card stays open whatever the head does.
+      this.focus.force(this.pinned, now)
+      const st = this.current()
+      if (st) this.lastOpen = { id: st.item.id, at: now }
+      if (st && this.focus.heldFor(now) >= SEEN_MS) this.seen.add(st.item.id)
+      return this.card()
+    }
     if (!pose) { this.focus.update(null, now); return this.awayList() }
 
     const icons = this.slots.map(def => ({ def, at: projectToHud(pose, hud, this.anchor(def.id)) }))
@@ -391,18 +607,93 @@ export class Halo {
     if (st && this.focus.heldFor(now) >= SEEN_MS) this.seen.add(st.item.id)
     if (focused) return this.card()
 
+    const items = this.iconItems(icons)
+    const working = this.working(now)
+    for (const v of this.views()) {
+      if (!v.unseen) continue
+      // Focus mode: only urgent items get an arrow while he works.
+      if (working && !(this.queue.get(v.def.id) ?? []).some(st => !this.seen.has(st.item.id) && this.isUrgent(st))) continue
+      const it = indicator(pose, hud, v.anchor, v.def.label)
+      if (it) items.push(it)
+    }
+    const held = working ? this.held() : 0
+    if (this.toast) items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(this.toast.text, CARD_W) })
+    else if (held) items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: `focus ${GLYPH.mid} ${held} held` })
+    return items
+  }
+
+  /** World-locked icons: "● repo 2" waiting, "· repo" idle, "× repo" not linked, "★ repo" just linked. */
+  private iconItems(icons: { def: SlotDef; at: { x: number; y: number } | null }[]): HudItem[] {
     const items: HudItem[] = []
     for (const { def, at } of icons) {
       if (!at) continue
       const n = this.queue.get(def.id)?.length ?? 0
-      items.push({ x: at.x, y: at.y, text: n ? `${GLYPH.dot} ${def.label} ${n}` : `${GLYPH.mid} ${def.label}`, clip: true })
+      const linked = this.links.size === 0 || this.links.get(def.id)?.state === 'connected'
+      const text = this.flash.has(def.id) ? `${GLYPH.star} ${def.label} linked`
+        : n ? `${GLYPH.dot} ${def.label} ${n}`
+          : linked ? `${GLYPH.mid} ${def.label}` : `${GLYPH.cross} ${def.label}`
+      items.push({ x: at.x, y: at.y, text, clip: true })
     }
-    for (const v of this.views()) {
-      if (!v.unseen) continue
-      const it = indicator(pose, hud, v.anchor, v.def.label)
-      if (it) items.push(it)
+    return items
+  }
+
+  /** The Halo icon drawn with confirmed glyphs (assets/halo-icon.png, 12 x 12 blocks), and a status line. */
+  splashFrame(): HudItem[] {
+    const c = GAZE.x, u = 20
+    const at = (b: number) => c + (b - 5.5) * u
+    const items: HudItem[] = [
+      ...[0.5, 5.5, 10.5].map(b => ({ x: at(b), y: rowY(1), text: GLYPH.dot })),
+      { x: c, y: rowY(2), text: GLYPH.dash.repeat(6) },
+      ...[0.5, 3, 8, 10.5].map(b => ({ x: at(b), y: rowY(3), text: GLYPH.dot })),
+      { x: c, y: rowY(4), text: GLYPH.dash.repeat(6) },
+      { x: c, y: rowY(5), text: GLYPH.dash.repeat(8) },
+      { x: c, y: rowY(7), text: 'Halo' },
+    ]
+    if (this.splashLine) items.push({ x: c, y: rowY(HINT_ROW), text: truncate(this.splashLine, CARD_W) })
+    return items
+  }
+
+  /** First-run setup, one instruction at a time. */
+  private setupFrame(pose: Pose | null, hud: HudModel, now: number): HudItem[] {
+    const s = this.setup!
+    this.focus.update(null, now)
+    const items: HudItem[] = []
+    const mid = (r: number, text: string) => items.push({ x: GAZE.x, y: rowY(r), text: truncate(text, CARD_W) })
+    if (s.step === 'done') {
+      mid(3, s.skipped ? 'Setup skipped.' : 'All set.')
+      mid(5, `nod yes ${GLYPH.mid} shake no ${GLYPH.mid} hold to talk`)
+      return items
     }
-    if (this.toast) items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(this.toast.text, CARD_W) })
+    if (!pose) {
+      mid(0, 'Halo setup')
+      mid(3, 'Sit facing the laptop camera.')
+      mid(HINT_ROW, 'hold to skip setup')
+      return items
+    }
+    if (s.step === 'aim') {
+      mid(0, 'Halo setup 1/2')
+      mid(3, 'Look at the middle of your laptop screen,')
+      mid(4, 'then tap.')
+      mid(HINT_ROW, 'hold to skip setup')
+      return items
+    }
+    const def = this.slots[s.i]
+    const icons = this.slots.map(d => ({ def: d, at: projectToHud(pose, hud, this.anchor(d.id)) }))
+    items.push(...this.iconItems(icons))
+    const mine = icons[s.i].at
+    const onIt = !!mine && Math.abs(mine.x - GAZE.x) <= HIT_X && Math.abs(mine.y - GAZE.y) <= HIT_Y
+    if (onIt) s.since ??= now
+    else s.since = null
+    if (s.since !== null && now - s.since >= DWELL_MS * 2) {
+      this.toast = { text: `${GLYPH.star} ${def.label}`, until: now + 900 }
+      this.setupNext(now)
+      return this.setupFrame(pose, hud, now)
+    }
+    const arrow = indicator(pose, hud, this.anchor(def.id), def.label)
+    if (arrow) items.push(arrow)
+    mid(0, `Halo setup 2/2 ${GLYPH.mid} find each icon`)
+    const hint = this.toast ? this.toast.text : `look ${WAY[def.pos]}: ${def.label} (${s.i + 1}/${this.slots.length}) ${GLYPH.mid} tap skips`
+    mid(HINT_ROW, hint)
     return items
   }
 
@@ -422,11 +713,12 @@ export class Halo {
       line(2, 'Nothing waiting.')
       const last = this.log.find(l => l.slot === def.id)
       if (last) line(3, `last: ${hudSafe(last.text)}`)
-      items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: this.toast ? truncate(this.toast.text, CARD_W) : 'look away to close' })
+      if (this.pinned) line(5, `${GLYPH.diamond} back`)
+      items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: this.toast ? truncate(this.toast.text, CARD_W) : this.pinned ? 'tap to go back' : 'look away to close' })
       return items
     }
 
-    const opts = this.options()
+    const opts = this.choicesWithBack()
     const sel = this.selected()
     let r = 1
     if (def.kind === 'queue') {
@@ -455,20 +747,30 @@ export class Halo {
     })
 
     const hint = this.toast ? this.toast.text
-      : def.kind === 'queue' ? 'tap choose · swipe move · nod keep · shake skip'
-        : 'tap send · swipe next · hold to talk · nod yes'
+      : this.pinned ? (def.kind === 'queue' ? 'tap choose · swipe move' : 'tap send · swipe next · hold to talk')
+        : def.kind === 'queue' ? 'tap choose · swipe move · nod keep · shake skip'
+          : 'tap send · swipe next · hold to talk · nod yes'
     items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(hint, CARD_W) })
     return items
   }
 
   /** No face: what waits, one line per slot, so a glance from across the room still works. */
+  /**
+   * No face (no camera, tracking lost, or ring-only): every slot on one line
+   * with what waits there, so a glance from across the room still works, and
+   * the ring can swipe to one and tap it open.
+   */
   awayList(): HudItem[] {
-    const views = this.views().filter(v => v.pending)
-    const items: HudItem[] = [{ x: GAZE.x, y: rowY(0), text: views.length ? `away ${GLYPH.mid} ${views.reduce((n, v) => n + v.pending, 0)} waiting` : 'away · nothing waiting' }]
-    views.slice(0, HINT_ROW - 1).forEach((v, i) => {
-      const it = this.queue.get(v.def.id)![0].item
-      items.push({ x: LEFT, y: rowY(i + 2), text: truncate(`${GLYPH.dot} ${v.def.label}  ${hudSafe(`${it.from}: ${it.text}`)}`, CARD_W), align: 'left' })
+    const views = this.views()
+    const n = views.reduce((k, v) => k + v.pending, 0)
+    const items: HudItem[] = [{ x: GAZE.x, y: rowY(0), text: n ? `away ${GLYPH.mid} ${n} waiting` : `away ${GLYPH.mid} nothing waiting` }]
+    views.slice(0, HINT_ROW - 2).forEach((v, i) => {
+      const it = this.queue.get(v.def.id)![0]?.item
+      const mark = i === this.awaySel ? GLYPH.diamond : v.pending ? GLYPH.dot : GLYPH.mid
+      const what = it ? `${v.pending}  ${hudSafe(`${it.from}: ${it.text}`)}` : 'nothing waiting'
+      items.push({ x: LEFT, y: rowY(i + 2), text: truncate(`${mark} ${v.def.label}  ${what}`, CARD_W), align: 'left' })
     })
+    items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: this.toast ? truncate(this.toast.text, CARD_W) : 'swipe to pick · tap to open' })
     return items
   }
 
@@ -502,4 +804,45 @@ export function matchChoice(words: string, choices: string[]): string | null {
 function firstWords(text: string, n = 4): string {
   const w = hudSafe(text).split(' ')
   return w.slice(0, n).join(' ') + (w.length > n ? '...' : '')
+}
+
+/**
+ * A spoken style change for the selected draft ("shorter", "make it warmer",
+ * "a bit more formal"), or null. Only short phrases count, so a reply that
+ * merely contains one of the words is not taken as an edit.
+ */
+export function reviseStyle(said: string): string | null {
+  const w = said.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!w || w.split(' ').length > 5) return null
+  const styles: [string, RegExp][] = [
+    ['shorter', /\b(shorter|shorten|briefer|trim it|less words)\b/],
+    ['longer', /\b(longer|more detail|expand it)\b/],
+    ['warmer', /\b(warmer|friendlier|nicer|kinder|softer)\b/],
+    ['more formal', /\b(formal|formally|professional|politer|more polite)\b/],
+    ['more casual', /\b(casual|relaxed|less formal)\b/],
+    ['firmer', /\b(firmer|more direct|blunter)\b/],
+  ]
+  // "less formal" is casual, not formal.
+  if (/\bless formal\b/.test(w)) return 'more casual'
+  return styles.find(([, re]) => re.test(w))?.[0] ?? null
+}
+
+/** Without Claude: a plain rewrite so the demo still shows the edit. */
+export function localRevise(draft: string, style: string): string {
+  const d = draft.trim().replace(/[.!]+$/, '')
+  switch (style) {
+    case 'shorter': {
+      // The shortest clause that still says something, else the first part of it.
+      const parts = d.split(/[,;:]|\band\b|\bbut\b/).map(x => x.trim()).filter(x => x.split(' ').length >= 2)
+      const best = parts.filter(x => x.length < d.length).sort((a, b) => a.length - b.length)[0]
+      const out = best ?? d.split(' ').slice(0, Math.max(2, Math.ceil(d.split(' ').length * 0.6))).join(' ')
+      return out.charAt(0).toUpperCase() + out.slice(1)
+    }
+    case 'warmer': return /^thanks\b/i.test(d) ? `${d.replace(/^thanks\b/i, 'Thanks so much')}!` : `${d}, thanks so much!`
+    case 'more formal': return `${d.replace(/\bcan't\b/gi, 'cannot').replace(/\bI'm\b/g, 'I am').replace(/\bit's\b/gi, 'it is').replace(/\bdon't\b/gi, 'do not')}. Thank you.`
+    case 'more casual': return `Sure, ${d.charAt(0).toLowerCase()}${d.slice(1)}`
+    case 'firmer': return `${d.replace(/\b(maybe|perhaps|I think|just)\s+/gi, '')}.`
+    case 'longer': return `${d}. Let me know if that works for you.`
+    default: return d
+  }
 }

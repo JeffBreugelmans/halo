@@ -65,6 +65,26 @@ export const HALO_OUTCOME_PATH = '/halo/outcome'
 export const HALO_ITEMS_PATH = '/halo/items'
 export const HALO_HOOK_PATH = '/halo/hook.mjs'
 export const HALO_TAKE_PATH = '/halo/take'
+/** Link a slot to a backend from the laptop panel (server/link.ts). */
+export const HALO_LINK_PATH = '/halo/link'
+/** "Jeff is busy on the laptop" pings and the focus switch (server/link.ts). */
+export const HALO_ACTIVITY_PATH = '/halo/activity'
+
+/** Backends a slot can be linked to. 'demo' is the scripted mock. */
+export const LINK_SOURCES = ['telegram', 'claude-code', 'discord', 'webhook', 'demo'] as const
+export type LinkSource = (typeof LINK_SOURCES)[number]
+
+/** A slot's link, as the server sees it. */
+export interface LinkState {
+  slot: string
+  source: LinkSource
+  /** connected: items can arrive now. waiting: set up, the backend has not shown up yet. missing: needs a key or setup first. */
+  state: 'connected' | 'waiting' | 'missing'
+  /** One line for the panel and the HUD: a bot name, what is missing, or what to run. */
+  detail: string
+  /** A command to copy (webhook curl, the hook installer), when there is one. */
+  how?: string
+}
 
 /** What Jeff did with an item. 'send' carries a reply (or the choice he picked). */
 export type Outcome =
@@ -90,14 +110,22 @@ export type HaloPush =
   | { t: 'haloItem'; item: ExtItem }
   | { t: 'haloGone'; id: string; why: string }
   | { t: 'haloTake'; script?: string }
+  | { t: 'haloLink'; link: LinkState }
+  /** Activity on the laptop (focus mode). `focus` switches focus mode on or off. */
+  | { t: 'haloActivity'; focus?: boolean }
 
 /** GET /halo/items: items still waiting, and which slots have a live source. */
-export interface HaloItems { items: ExtItem[]; sources: Record<string, string> }
+export interface HaloItems { items: ExtItem[]; sources: Record<string, string>; links?: LinkState[] }
 
 /** What the tracker asks Claude about one halo item (POST /halo/assist). */
 export interface AssistRequest {
-  /** 'brief' when an item arrives or its card opens; 'talk' when Jeff said something about it. */
-  kind: 'brief' | 'talk'
+  /**
+   * 'brief' when an item arrives or its card opens; 'talk' when Jeff said
+   * something about it; 'revise' when he asked for the selected draft to be
+   * rewritten ("shorter", "warmer"): `draft` is that draft, `utterance` how.
+   */
+  kind: 'brief' | 'talk' | 'revise'
+  draft?: string
   /** Slot label and what it stands for, e.g. "repo" / "a cloud coding agent". */
   slot: string
   role: string

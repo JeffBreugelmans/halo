@@ -18,7 +18,7 @@
   <aside id="panel">
     <header>
       <h1>spatialG2 tracker</h1>
-      <span class="keys">F fullscreen · H hide panel · Space tap · 1-9 mode · M simulate head (mouse) · V footprint · O outline · S status · P pin · C clear pins · N demo message · ↑↓ scroll · halo: T hold to talk, Y nod, X shake, N next item, R restart</span>
+      <span class="keys">F fullscreen · H hide panel · Space tap · 1-9 mode · M simulate head (mouse) · V footprint · O outline · S status · P pin · C clear pins · N demo message · ↑↓ scroll · halo: T hold to talk, Y nod, X shake, N next item, R restart, W focus mode, B busy, U setup · K HUD still</span>
       <div class="row">
         <button id="btn-full">fullscreen</button>
         <button id="btn-hide">hide panel (H)</button>
@@ -90,6 +90,19 @@
         <label class="hint" for="set-halo-script">demo script</label>
         <select id="set-halo-script"></select>
         <span class="hint">G starts a filming take</span>
+      </div>
+      <div class="row">
+        <label class="hint" for="halo-link-slot">link</label>
+        <select id="halo-link-slot"></select>
+        <select id="halo-link-source"></select>
+        <button id="btn-halo-link" class="small">link</button>
+      </div>
+      <div class="hint" id="halo-link-state">pick an icon and a backend</div>
+      <code id="halo-link-how" class="hint"></code>
+      <div class="row">
+        <label class="check"><input id="set-haloFocus" type="checkbox" /> focus mode (W; B = busy)</label>
+        <label class="check"><input id="set-haloRingOnly" type="checkbox" /> ring only (no tracking)</label>
+        <button id="btn-halo-setup" class="small">run setup (U)</button>
       </div>
       <code id="halo-url" class="hint"></code>
       <pre id="halo-log" class="hint"></pre>

@@ -91,6 +91,13 @@ export class TelegramSource {
     private now: () => number = Date.now,
   ) {}
 
+  /** For the link panel: the bot's @name once signed in, the last error, its slot. */
+  get name() { return this.botName ? `@${this.botName}` : '' }
+  get error() { return this.lastError }
+  get slot() { return this.cfg.slot }
+  /** Fill another slot from now on (linked from the laptop panel). */
+  retarget(slot: string) { this.cfg.slot = slot }
+
   start() {
     if (this.cfg.claim) this.hub.sources[this.cfg.slot] = 'telegram'
     void this.loop()
@@ -190,6 +197,9 @@ export class TelegramSource {
 }
 
 let running: TelegramSource | null = null
+
+/** The running source, if a token is set. */
+export const telegramRunning = () => running
 
 /** Start the Telegram source if it is configured; a dev-server restart replaces the old one. */
 export function startTelegram(hub: HaloHub, env: Record<string, string | undefined>, log: (msg: string) => void): TelegramSource | null {

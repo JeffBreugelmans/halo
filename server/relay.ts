@@ -17,9 +17,11 @@ import { WebSocketServer, WebSocket } from 'ws'
 import { HALO_ASK_PATH, HALO_ASSIST_PATH, HALO_ITEMS_PATH, HALO_OUTCOME_PATH, HALO_STT_PATH, NOTIFY_PATH, RELAY_PATH, type Notify, type Role } from '../src/shared/protocol.ts'
 import { assistHandler, sttHandler } from './halo.ts'
 import { HaloHub, askHandler, hookFileHandler, itemsHandler, outcomeHandler, takeHandler } from './hub.ts'
-import { HALO_HOOK_PATH, HALO_TAKE_PATH } from '../src/shared/protocol.ts'
-import { startDiscord } from './discord.ts'
-import { startTelegram } from './telegram.ts'
+import { HALO_ACTIVITY_PATH, HALO_HOOK_PATH, HALO_LINK_PATH, HALO_TAKE_PATH } from '../src/shared/protocol.ts'
+import { networkInterfaces } from 'node:os'
+import { discordRunning, startDiscord } from './discord.ts'
+import { Links, activityHandler, linkHandler } from './link.ts'
+import { startTelegram, telegramRunning } from './telegram.ts'
 import { SLOTS } from '../src/tracker/haloSources.ts'
 
 export interface Relay {
@@ -150,16 +152,31 @@ export function notifyHandler(relay: Relay) {
   }
 }
 
+/** This laptop's first LAN address, for commands the Spark has to run (the panel itself is on localhost). */
+function lanIp(): string | undefined {
+  for (const list of Object.values(networkInterfaces())) {
+    for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal && !a.address.startsWith('169.254.')) return a.address
+  }
+  return undefined
+}
+
 /** Everything the dev (and preview) server hosts next to the relay. */
 function mount(m: { use(path: string, fn: (req: IncomingMessage, res: ServerResponse) => void): void }, relay: Relay, log: (msg: string) => void) {
   const hub = new HaloHub(msg => relay.sendTo('tracker', msg), () => relay.count('tracker'), log)
   m.use(NOTIFY_PATH, notifyHandler(relay))
   m.use(HALO_ASSIST_PATH, assistHandler())
   m.use(HALO_STT_PATH, sttHandler())
-  m.use(HALO_ASK_PATH, askHandler(hub, SLOTS.map(s => s.id)))
+  const links = new Links({ hub, push: msg => relay.sendTo('tracker', msg), telegram: telegramRunning, discord: discordRunning })
+  const seen = (fn: (req: IncomingMessage, res: ServerResponse) => void) => (req: IncomingMessage, res: ServerResponse) => {
+    links.sawHook(req.socket?.remoteAddress?.replace(/^::ffff:/, '') ?? 'the network')
+    fn(req, res)
+  }
+  m.use(HALO_ASK_PATH, seen(askHandler(hub, SLOTS.map(s => s.id))))
   m.use(HALO_OUTCOME_PATH, outcomeHandler(hub))
   m.use(HALO_ITEMS_PATH, itemsHandler(hub))
-  m.use(HALO_HOOK_PATH, hookFileHandler())
+  m.use(HALO_HOOK_PATH, seen(hookFileHandler()))
+  m.use(HALO_LINK_PATH, linkHandler(links, SLOTS.map(s => s.id), lanIp))
+  m.use(HALO_ACTIVITY_PATH, activityHandler(msg => relay.sendTo('tracker', msg)))
   m.use(HALO_TAKE_PATH, takeHandler(msg => relay.sendTo('tracker', msg)))
   hub.markLive(process.env.HALO_LIVE_SLOTS, SLOTS.map(s => s.id))
   startDiscord(hub, process.env, log)

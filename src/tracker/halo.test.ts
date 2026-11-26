@@ -3,8 +3,8 @@ import { normalize, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec
 import { GLYPH, composeFrame } from '../shared/hud'
 import type { AssistRequest } from '../shared/protocol'
 import { screenPoint, type HudModel, type ScreenSetup } from './geometry'
-import { DWELL_MS, GESTURE_AFTER_MS, Halo, RELEASE_MS, SEEN_MS, matchChoice, type AssistFn } from './halo'
-import { FILM_SCRIPT, MockFeed, SCRIPT, SCRIPTS, SLOTS, followUp, type HaloItem } from './haloSources'
+import { DWELL_MS, GESTURE_AFTER_MS, Halo, PAUSE_MS, RELEASE_MS, SEEN_MS, SPLASH_MS, localRevise, matchChoice, reviseStyle, type AssistFn } from './halo'
+import { FILM_FOCUS, FILM_SCRIPT, MockFeed, SCRIPT, SCRIPTS, SLOTS, followUp, scriptById, type HaloItem } from './haloSources'
 import { HeadGestures } from './gesture'
 
 const hud: HudModel = { hfovDeg: 25, aim: { yaw: 0, pitch: 0, roll: 0 }, eyeOffset: [0, 0, 0] }
@@ -256,8 +256,9 @@ describe('halo away list', () => {
     h.add({ id: 'r', slot: 'repo', from: 'spatialG2 agent', text: 'Open a PR?', at: 0 })
     const text = composeFrame(h.frame(null, hud, 0))
     expect(text).toContain('away · 2 waiting')
-    expect(text).toContain('chat  Maya:')
-    expect(text).toContain('repo  spatialG2 agent: Open a PR?')
+    expect(text).toContain(`${GLYPH.diamond} chat  1  Maya:`)
+    expect(text).toContain(`${GLYPH.dot} repo  1  spatialG2 agent: Open a PR?`)
+    expect(text).toContain(`${GLYPH.mid} spark  nothing waiting`)
   })
 })
 
@@ -302,7 +303,8 @@ describe('mock feed', () => {
     expect(f.due(41_200).map(i => i.slot)).toEqual(['events', 'events', 'events'])
     f.report({ id: 'm1', slot: 'chat', from: 'Maya', text: 'x', at: 0 }, { do: 'send', text: 'Yes, 3 pm works' }, 9000)
     const rest = f.due(300_000)
-    expect(rest.map(i => i.slot)).toEqual(['web', 'spark', 'chat'])
+    expect(rest.map(i => i.slot)).toEqual(['web', 'chat', 'spark', 'spark', 'chat'])
+    expect(rest.find(i => i.urgent)?.text).toMatch(/^Disk 96% full/)
     expect(rest.at(-1)!.text).toContain('second pair of glasses')
     expect(FILM_SCRIPT.some(s => s.slot === 'repo')).toBe(false)
     f.use('nope')
@@ -315,7 +317,7 @@ describe('mock feed', () => {
     f.live.add('repo')
     f.live.add('chat')
     f.restart(0)
-    expect(f.due(300_000).map(i => i.slot)).toEqual(['events', 'events', 'events', 'web', 'spark'])
+    expect(f.due(300_000).map(i => i.slot)).toEqual(['events', 'events', 'events', 'web', 'spark', 'spark'])
     expect(FILM_SCRIPT.filter(s => s.slot === 'events').map(s => s.text.split('.')[0]))
       .toEqual(['Factory Innovation Week Tokyo 2027, Wearable Expo', 'AI EXPO KOREA 2027', 'FOSDEM 2027'])
   })
@@ -446,3 +448,200 @@ describe('halo live items', () => {
     expect(feed.live.has('repo')).toBe(true)
   })
 })
+
+describe('halo launch and links', () => {
+  const all = Object.fromEntries(SLOTS.map(d => [d.id, { source: 'demo', state: 'connected' as const }]))
+
+  it('shows the icon and a status line, then the room', () => {
+    const h = setup()
+    h.setLinks(all)
+    h.splash(0)
+    const text = composeFrame(h.frame(laptop(), hud, 0))
+    expect(text).toContain('Halo')
+    expect(text).toContain('5 slots ready · demo sources')
+    expect(text).toContain(GLYPH.dash.repeat(8))
+    const after = run(h, laptop(), 100, SPLASH_MS + 100)
+    expect(after).not.toContain('slots ready')
+  })
+
+  it('says which slots are not linked, dims them, and lights one up when linked', () => {
+    const h = setup()
+    h.setLinks({ ...all, repo: null, chat: { source: 'telegram', state: 'connected' } })
+    expect(h.statusLine()).toBe('4 slots ready · repo not linked')
+    const near = lookAt(h.anchor('repo'))
+    // Near the repo icon, not on it long enough to open: dimmed.
+    expect(composeFrame(h.frame(near, hud, 0))).toContain(`${GLYPH.cross} repo`)
+    h.link('repo', { source: 'claude-code', state: 'connected' }, 100)
+    expect(composeFrame(h.frame(near, hud, 150))).toContain(`${GLYPH.star} repo linked`)
+    expect(h.statusLine()).toBe('5 slots ready · chat, repo live')
+    expect(run(h, laptop(), 200, 3500)).not.toContain('repo linked')
+  })
+})
+
+describe('halo first-run setup', () => {
+  it('aims at the screen, then walks through each icon, and opens no card on the way', () => {
+    const h = setup()
+    h.add(item('chat'))
+    const onAim = vi.fn(() => true)
+    const done = vi.fn()
+    h.onAim = onAim
+    h.onSetupDone = done
+    h.startSetup()
+    expect(run(h, laptop(), 0, 100)).toContain('Look at the middle of your laptop screen')
+    h.tap(150)
+    expect(onAim).toHaveBeenCalledOnce()
+    expect(run(h, laptop(), 200, 300)).toContain('look left: chat (1/5)')
+    // Find the chat icon: it moves on to the site, and the chat card stays shut.
+    const t = run(h, lookAt(h.anchor('chat')), 400, 400 + DWELL_MS * 2 + 100)
+    expect(h.open).toBeNull()
+    expect(t).not.toContain('Maya asks')
+    expect(run(h, laptop(), 2000, 2100)).toContain('look right: site (2/5)')
+    for (let i = 0; i < 4; i++) h.tap(2200 + i) // tap skips an icon
+    expect(done).toHaveBeenCalledWith(false)
+    expect(run(h, laptop(), 2300, 2400)).toContain('All set.')
+    expect(h.inSetup).toBe(false)
+  })
+
+  it('hold skips it', () => {
+    const h = setup()
+    const done = vi.fn()
+    h.onSetupDone = done
+    h.startSetup()
+    h.skipSetup(0)
+    expect(done).toHaveBeenCalledWith(true)
+    expect(composeFrame(h.frame(laptop(), hud, 10))).toContain('Setup skipped.')
+  })
+})
+
+describe('halo focus mode', () => {
+  it('holds non-urgent items while he works, lets asks through, and lets go when he pauses', () => {
+    const h = setup()
+    h.focusMode = true
+    h.activity(0)
+    h.add(item('chat'))
+    let text = run(h, laptop(), 0, 500)
+    expect(text).not.toContain('< chat')
+    expect(text).toContain('focus · 1 held')
+    h.add({ id: 'r', slot: 'repo', from: 'Claude Code', text: 'Run npm test?', choices: ['Allow', 'Deny'], live: 'ask', at: 600 })
+    text = run(h, laptop(), 600, 800)
+    expect(text).toMatch(/repo/)
+    expect(text).toContain('focus · 1 held')
+    // Busy on the laptop: still held.
+    h.activity(800)
+    expect(run(h, laptop(), 850, 800 + PAUSE_MS - 100)).not.toContain('< chat')
+    // Quiet for PAUSE_MS: out they come.
+    text = run(h, laptop(), 800 + PAUSE_MS - 50, 800 + PAUSE_MS + 200)
+    expect(text).toContain('< chat')
+    expect(text).toContain('focus paused · 1 waiting')
+  })
+
+  it('does nothing with focus mode off', () => {
+    const h = setup()
+    h.activity(0)
+    h.add(item('chat'))
+    expect(run(h, laptop(), 0, 300)).toContain('< chat')
+  })
+
+  it('plays the script\'s busy stretches', () => {
+    const f = new MockFeed()
+    f.script = { id: 't', label: 't', items: [], followUps: false, focus: [{ fromMs: 1000, toMs: 2000 }] }
+    expect(f.working(1500)).toBe(false) // not started
+    f.restart(0)
+    expect([f.working(500), f.working(1500), f.working(2500)]).toEqual([false, true, false])
+  })
+
+  it('in the film, Sam arrives while he is busy and the Spark alert is the urgent one', () => {
+    const w = FILM_FOCUS[0]
+    const inside = (ms: number) => ms >= w.fromMs && ms < w.toMs
+    const sam = FILM_SCRIPT.find(s => s.from === 'Sam')!
+    const alert = FILM_SCRIPT.find(s => s.urgent)!
+    expect([inside(sam.afterMs), inside(alert.afterMs), alert.slot]).toEqual([true, true, 'spark'])
+    expect(FILM_SCRIPT.filter(s => s.urgent)).toHaveLength(1)
+    expect(scriptById('film').focus).toBe(FILM_FOCUS)
+  })
+})
+
+describe('halo revise by voice', () => {
+  it('rewrites the selected draft with Claude and sends nothing until a tap', async () => {
+    const reqs: AssistRequest[] = []
+    const assist: AssistFn = async r => {
+      reqs.push(r)
+      if (r.kind === 'revise') return { summary: '', say: '', drafts: ['5 pm?', '5 pm is better'] }
+      return { summary: 'Maya asks about Thursday.', say: '', drafts: ['Yes, 3 pm works', '5 pm is better'] }
+    }
+    const h = setup(assist)
+    const sent = vi.fn()
+    h.onResolve = sent
+    h.add(item('chat'))
+    await flush()
+    const t = open(h, 'chat')
+    h.move(1) // ◆ on "5 pm is better"
+    await h.speech('shorter', t)
+    const r = reqs.find(q => q.kind === 'revise')!
+    expect(r.draft).toBe('5 pm is better')
+    expect(r.utterance).toBe('shorter')
+    const text = run(h, lookAt(h.anchor('chat')), t, t + 100)
+    expect(text).toContain(`${GLYPH.diamond} 5 pm?`)
+    expect(text).toContain('shorter: rewritten, nod to send')
+    expect(sent).not.toHaveBeenCalled()
+    h.tap(t + 200)
+    expect(sent).toHaveBeenCalledWith(expect.anything(), { do: 'send', text: '5 pm?' })
+  })
+
+  it('rewrites offline too, and leaves fixed answers alone', async () => {
+    const h = setup()
+    h.add(item('chat'))
+    await flush()
+    const t = open(h, 'chat')
+    await h.speech('make it warmer', t)
+    expect(run(h, lookAt(h.anchor('chat')), t, t + 100)).toContain(`${GLYPH.diamond} Yes, 3 pm works, thanks so much!`)
+
+    const reqs: AssistRequest[] = []
+    const g = setup(async r => { reqs.push(r); return { offline: true } })
+    g.add({ id: 'a', slot: 'repo', from: 'Claude Code', text: 'Run rm -rf build?', choices: ['Allow', 'Deny'], live: 'ask', at: 0 })
+    const u = open(g, 'repo')
+    await g.speech('shorter', u)
+    expect(reqs.map(q => q.kind)).not.toContain('revise')
+  })
+
+  it('knows a style change from a reply', () => {
+    expect(reviseStyle('shorter')).toBe('shorter')
+    expect(reviseStyle('Make it a bit warmer.')).toBe('warmer')
+    expect(reviseStyle('more formal please')).toBe('more formal')
+    expect(reviseStyle('less formal')).toBe('more casual')
+    expect(reviseStyle('tell her the meeting is shorter this week')).toBeNull()
+    expect(reviseStyle('yes 3 pm')).toBeNull()
+    expect(localRevise('Yes, and share my calendar link', 'shorter')).toBe('Share my calendar link')
+    expect(localRevise('Can we move it to Friday?', 'shorter')).toBe('Can we move it')
+    expect(localRevise("I can't do 5 pm", 'more formal')).toBe('I cannot do 5 pm. Thank you.')
+    expect(localRevise('Thanks, looking now', 'warmer')).toBe('Thanks so much, looking now!')
+    expect(localRevise('Yes please', 'warmer')).toBe('Yes please, thanks so much!')
+  })
+})
+
+describe('halo ring-only', () => {
+  it('swipes through every slot with no face, taps one open, acts, and goes back', () => {
+    const h = setup()
+    const sent = vi.fn()
+    h.onResolve = sent
+    h.add({ id: 'w', slot: 'web', from: 'jeffxr.com bot', text: 'Visitor asks about retail AR.', at: 0, fallback: { summary: 'Retail AR question.', drafts: ['Send the bot draft'] } })
+    expect(composeFrame(h.frame(null, hud, 0))).toContain(`${GLYPH.diamond} chat  nothing waiting`)
+    expect(h.away).toBe(true)
+    h.move(1)
+    expect(composeFrame(h.frame(null, hud, 50))).toContain(`${GLYPH.diamond} site  1`)
+    h.tap(100)
+    let text = run(h, null, 100, 200 + SEEN_MS)
+    expect(h.open?.id).toBe('web')
+    expect(text).toContain('site · jeffxr.com bot')
+    expect(text).toContain(`${GLYPH.bullet} back`)
+    h.tap(900) // the ◆ is on the first draft
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ id: 'w' }), { do: 'send', text: 'Send the bot draft' })
+    text = run(h, null, 950, 1000)
+    expect(text).toContain('Nothing waiting.')
+    h.tap(1050) // back
+    text = run(h, null, 1100, 1150)
+    expect(h.open).toBeNull()
+    expect(text).toContain(`${GLYPH.diamond} site  nothing waiting`)
+  })
+})
+

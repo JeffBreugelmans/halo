@@ -46,6 +46,13 @@ describe('halo server', () => {
     expect(p).toContain('Jeff just said: open it')
   })
 
+  it('asks Claude to rewrite the picked draft', () => {
+    const p = assistPrompt({ ...brief, kind: 'revise', history: [], utterance: 'shorter', draft: 'Yes, 3 pm works for me' } as never)
+    expect(p).toContain('Draft he picked: Yes, 3 pm works for me')
+    expect(p).toContain('Jeff wants it rewritten: shorter')
+    expect(p).not.toContain('He just opened')
+  })
+
   it('assist: 503 offline without a key, 400 on bad input, answers on success', async () => {
     let mode: 'offline' | 'ok' = 'offline'
     const url = await serve(assistHandler(async () => (mode === 'offline' ? { offline: true } : { summary: 's', say: '', drafts: ['d'] })) as never)

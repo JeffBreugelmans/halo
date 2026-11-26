@@ -76,11 +76,29 @@ restart `npm run dev`.
       `MIC_RATE` in `src/glasses/main.ts`.
 - [ ] Capture page: open `capture.html` (docs/CAPTURE.md on the capture
       branch) and check its HUD matches the tracker's HUD preview.
+- [ ] Launch and first-run setup: open Halo (9). The icon and status line show
+      for about 2 s, then setup: look at the screen centre and tap, then look
+      at each icon as it asks. Check the aim it sets puts the icons where
+      world mode does. **U** runs setup again; hold skips it.
+- [ ] Link: in the side panel's Halo section, link `repo` to Claude Code. Run
+      the command it shows on the Spark; the repo icon should flash ★.
+- [ ] Focus mode: `npm run activity` (or `npm run activity -- --app blender`)
+      on the laptop, type in Blender, and press N for an item. It should wait
+      ("focus · 1 held") and arrive a few seconds after you stop. Only run on
+      Linux so far: check the Windows reader prints "busy" / "paused"
+      (`npm run activity -- --once` shows what it reads).
+- [ ] Revise by voice: on a chat card, hold and say "shorter", then nod.
+- [ ] Ring only: tick "ring only" in the side panel (or cover the webcam).
+      Swipe the ring through the list, tap to open, swipe to "back".
 
 ## 7. Film
 
-- [ ] Review the [demo video script](https://claude.ai/artifact/J8EnkLtFvJPZ53MyqDTnza)
-      and fix any placeholder conference dates left in it. The built-in film
+- [ ] Review [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md): it adds the launch
+      screen, focus mode (Sam held, the Spark's disk alert breaks through),
+      a reply made "warmer" by voice, and linking the repo icon on camera.
+      The longer [demo video script](https://claude.ai/artifact/J8EnkLtFvJPZ53MyqDTnza)
+      page still has the old timing for those parts; fix any placeholder
+      conference dates left in it. The built-in film
       timeline uses the three real Confetti picks: Tokyo Wearable Expo (keep),
       AI EXPO KOREA (keep), FOSDEM (skip).
 - [ ] Chat slot for filming, pick one:
@@ -92,6 +110,16 @@ restart `npm run dev`.
 - [ ] Events slot for filming: leave `events` out of `HALO_LIVE_SLOTS` so the
       three staged Confetti picks play at 40 s (keep Tokyo, keep Korea, skip
       FOSDEM).
+- [ ] Repo slot for filming: leave `repo` out of `HALO_LIVE_SLOTS` too, so the
+      icon starts as "× repo" and the link beat lights it. Restart
+      `npm run dev` before a take to show "waiting, run this on the Spark";
+      have the command ready to paste in the Spark terminal (SPARK camera).
+- [ ] Focus mode for filming: leave "focus mode" ticked (the default) and
+      **don't** run `npm run activity`; the film has a timed busy stretch from
+      88 s to 108 s, and real input would hold items whenever you model.
+- [ ] Pickups for the new beats: POV of the launch screen (open Halo with
+      glasses on), the side panel as you link repo (SCR), and a close-up of
+      the temple hold while you say "warmer".
 - [ ] Pick "demo video (4 min)" under Halo in the side panel; press **G**
       (or `curl -X POST $HALO_URL/halo/take` from the Spark) to start each take.
 - [ ] Shoot, edit to 3 minutes or less, and upload.
@@ -122,10 +150,11 @@ stills to the store.
       after watching the take, e.g. `npm run stills -- take3.mp4 14 47 82`.
 - [ ] Beats in the demo video script (seconds from **G**). Each is a few
       seconds after the item arrives, so the card is open:
-      `5` launch splash and slot status, `13` Maya's chat card with drafts,
+      `1` launch screen and slot status, `13` Maya's chat card with drafts,
       `45` Confetti picks (keep / skip), `80` site question and draft,
-      `115` Spark fine-tune card, `155` Claude Code permission card,
-      `220` Maya's follow-up. A good set for the store is 5: chat card, events
+      `95` focus mode holding Sam, `101` the urgent Spark alert, `114` Sam's
+      reply after "warmer", `129` Spark fine-tune card, `141` repo icon
+      lighting up, `155` Claude Code permission card, `220` Maya's follow-up. A good set for the store is 5: chat card, events
       card, Spark card, Claude Code card, and an edge arrow pointing at an
       unseen item.
 

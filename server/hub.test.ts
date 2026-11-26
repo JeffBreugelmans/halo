@@ -88,7 +88,7 @@ describe('halo hub', () => {
     hub.sources.events = 'discord'
     let got: unknown = null
     const it = hub.add({ slot: 'events', from: 'bot', text: 'ETHGlobal', source: 'discord' }, o => { got = o })
-    expect(hub.list()).toEqual({ items: [it], sources: { events: 'discord' } })
+    expect(hub.list()).toEqual({ items: [it], sources: { events: 'discord' }, links: [] })
     expect(hub.outcome(it.id, { do: 'approve' })).toBe(true)
     expect(got).toEqual({ do: 'approve' })
   })

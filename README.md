@@ -32,6 +32,36 @@ without accounts. A live source takes over its slot when configured, and its
 answer goes back where the item came from: a Telegram reply, a Discord
 reaction, a Claude Code permission decision.
 
+### What you see
+
+- **Launch:** the Halo icon, drawn in the glasses' own glyphs, for about two
+  seconds, with one line of state: "5 slots ready · chat, repo live", or
+  what is missing ("4 slots ready · repo not linked").
+- **First run:** a two-step setup you can skip by holding the touchpad. Look
+  at the middle of the laptop screen and tap (that sets the aim), then look
+  at each icon in turn as the glasses point you to it. After that Halo opens
+  straight to the room.
+- **Linking an icon to a backend:** in the laptop's side panel, pick an icon
+  and a source (Telegram bot, Claude Code on the Spark, Discord channel, a
+  webhook any app can POST to, or the demo script) and press link. The panel
+  says what is missing (a token for `.env.local`) or gives the one command to
+  run on the other machine; when the backend shows up, the icon on the HUD
+  lights up with ★. Keys never go to the glasses or the phone. An icon with
+  nothing linked shows as × in the room.
+- **Focus mode:** while you are busy on the laptop, non-urgent items wait
+  quietly (a small "focus · 2 held" instead of arrows) and come out a few
+  seconds after you pause. Claude Code permission asks and items marked
+  urgent always break through. "Busy" comes from `npm run activity` (OS idle
+  time, optionally only while Blender is in front), any app POSTing
+  `/halo/activity`, or the B key.
+- **Revise by voice:** on a card, hold and say "shorter", "warmer", "more
+  formal", "more casual", "firmer" or "longer". Claude rewrites the selected
+  draft (a simple local rewrite without a key) and puts it first; it still
+  goes out only on your nod or tap.
+- **Ring only:** with no webcam, or when tracking is lost, the room turns
+  into a list of all five icons. The ring swipes through it and a tap opens
+  one; "back" returns to the list.
+
 ### Why the glasses need the laptop
 
 The G2 has no camera and its IMU gives no heading, so the glasses can't know
@@ -48,7 +78,7 @@ the monitor, and draws HUD text that stays put in the room. That is what makes
 | Nod / shake | head gesture, from the webcam | yes (send the selected answer, keep) / no (skip, deny) |
 | Swipe | ring or temple | move between drafts and answers |
 | Tap | ring or temple | do the selected one |
-| Hold | press and hold the touchpad, speak, release | talk to Claude about the item; a matching choice is picked, otherwise your words are the reply |
+| Hold | press and hold the touchpad, speak, release | talk to Claude about the item; a matching choice is picked, a style word ("shorter") rewrites the draft, otherwise your words are the reply. During setup, hold skips it |
 | Double-tap | | exit |
 
 ## Try it
@@ -146,15 +176,17 @@ laptop dev server: /halo/assist → Claude      (API keys stay here, never on th
 
 ## What is verified
 
-- **Runs:** `npm test` (159 tests: Halo state and cards, gestures, input
-  routing, the server endpoints, the hub, Telegram and Discord against fake
-  APIs, the hook, calibration, projection), typecheck and build. The Claude
+- **Runs:** `npm test` (180 tests: Halo state and cards, launch, setup,
+  focus mode, revise, ring-only, linking, gestures, input routing, the server
+  endpoints, the hub, Telegram and Discord against fake APIs, the hook,
+  calibration, projection), typecheck and build. The Claude
   Code hook end to end on a real dev server, also from another machine's
   address.
 - **Not yet:** anything on the real G2 glasses (frame rate, nod and shake
   thresholds, the microphone format, ring vs temple input), the Telegram and
   Discord bots against the real services, a real Claude Code session through
-  the hook, and the packaged `.ehpk` on a phone. The base spatialG2 tracking
+  the hook, the packaged `.ehpk` on a phone, and `npm run activity` on
+  Windows or macOS (written and syntax-checked only). The base spatialG2 tracking
   has run in Chrome with a real face, but its calibration hasn't run on the
   glasses either.
 
@@ -177,6 +209,11 @@ items and live items arrive between them.
 | next demo item / restart the demo | - | N / R |
 | start a filming take (halo mode, demo-video script, from T0) | - | G, or `curl -X POST <laptop>:4173/halo/take` |
 | save the HUD as a 576 × 288 PNG (listing screenshots) | - | K |
+| focus mode on / off; "I'm busy" | - | W; B |
+| run first-run setup again | - | U, or "run setup" in the panel |
+| skip setup | hold | - |
+| link an icon to a backend | - | side panel, Halo: pick icon and source, link |
+| no head tracking (ring-only list) | swipe, tap | "ring only" checkbox |
 | exit | double-tap | - |
 
 ### Filming the demo (capture page)
@@ -195,9 +232,11 @@ does the same from a recording with ffmpeg. Details: [docs/CAPTURE.md](docs/CAPT
 The mock slots play one of two timelines, picked under Halo in the side panel:
 
 - **quick tour (35 s):** everything arrives early, and answers get follow-ups.
-- **demo video (4 min):** the staged timeline from the demo video script.
-  Maya's second message is scripted at 215 s instead of following your reply,
-  and the repo slot is left to the live Claude Code session.
+- **demo video (4 min):** the staged timeline from
+  [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md), with a busy stretch from 88 s
+  to 108 s for focus mode. Maya's second message is scripted at 215 s instead
+  of following your reply, and the repo slot is left to the live Claude Code
+  session, linked on camera.
 
 **G** starts a take: it switches to Halo, picks the demo-video script and
 starts the clock. The keys only work while the tracker has focus, so to start

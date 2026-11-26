@@ -374,7 +374,8 @@ npm run smoke        # end-to-end without glasses (~30 s): own dev server + head
   so main.ts `runHidden` reads camera frames from a `MediaStreamTrackProcessor`
   (Chrome) and runs `tick()` (track, gestures, layer, send) on each, without
   drawing. Smoke checks it with a second tab in front: 20 frames in 2 s,
-  against 0 without it (2026-11-25). Keyboard shortcuts still need the tab.
+  against 0 without it (2026-11-25). Confirmed by Jeff the same night with
+  his webcam and the glasses, tab hidden. Keyboard shortcuts still need the tab.
 - **Desktop-browser stand-in for the phone:** open `glasses.html` in a second
   tab. With SDK 0.0.14 the bridge resolves to a stub whose calls fail
   (create=1, every push fails), but the relay and the frame preview work. (The

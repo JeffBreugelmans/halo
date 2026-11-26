@@ -51,8 +51,22 @@ import { FocusTracker, GAZE, indicator } from './space'
 
 export type AssistFn = (r: AssistRequest) => Promise<AssistResult | { offline: true } | { error: string }>
 
-/** Box around the gaze point (HUD px) that an icon must enter to open. */
-const HIT_X = 70, HIT_Y = 40
+/**
+ * How far (degrees, sideways) an icon may be from the gaze point and still open;
+ * up/down allows HIT_Y_RATIO of that. In degrees, not HUD px, so it holds when
+ * calibration changes the FOV. It was ±70 × ±40 px (≈ ±3° × ±1.7° at 25°), and
+ * on the glasses (2026-11-25) cards were hard to open: people turn their eyes
+ * part of the way, and the tracker only sees the head.
+ */
+export const HIT_DEG = 5
+const HIT_Y_RATIO = 0.6
+
+/** Half-size of the open box in HUD px for `deg`, at the display centre. */
+export function hitBox(hud: HudModel, deg: number): { x: number; y: number } {
+  const f = (SCREEN_W / 2) / Math.tan((hud.hfovDeg * Math.PI) / 360)
+  const x = f * Math.tan((deg * Math.PI) / 180)
+  return { x, y: x * HIT_Y_RATIO }
+}
 /** While a card is open, its icon may wander this far from the gaze point. */
 export const KEEP_X = 330, KEEP_Y = 260
 export const DWELL_MS = 250
@@ -120,6 +134,8 @@ export interface HaloLog { at: number; slot: string; text: string }
 
 export class Halo {
   readonly focus = new FocusTracker(DWELL_MS, RELEASE_MS)
+  /** Open an icon within this many degrees of the gaze (side panel: "open within"). */
+  hitDeg = HIT_DEG
   /** Pending items per slot, oldest first. */
   private queue = new Map<string, ItemState[]>()
   private seen = new Set<string>()
@@ -681,7 +697,8 @@ export class Halo {
     const icons = this.slots.map(def => ({ def, at: projectToHud(pose, hud, this.anchor(def.id)) }))
     const near = (at: { x: number; y: number } | null, bx: number, by: number) =>
       !!at && Math.abs(at.x - GAZE.x) <= bx && Math.abs(at.y - GAZE.y) <= by
-    const hits = icons.filter(i => near(i.at, HIT_X, HIT_Y))
+    const box = hitBox(hud, this.hitDeg)
+    const hits = icons.filter(i => near(i.at, box.x, box.y))
     const dist = (i: (typeof icons)[number]) => Math.hypot(i.at!.x - GAZE.x, i.at!.y - GAZE.y)
     let hit: string | null = hits.length ? hits.reduce((a, b) => (dist(b) < dist(a) ? b : a)).def.id : null
     const open = this.focus.focused
@@ -772,7 +789,8 @@ export class Halo {
     const icons = this.slots.map(d => ({ def: d, at: projectToHud(pose, hud, this.anchor(d.id)) }))
     items.push(...this.iconItems(icons))
     const mine = icons[s.i].at
-    const onIt = !!mine && Math.abs(mine.x - GAZE.x) <= HIT_X && Math.abs(mine.y - GAZE.y) <= HIT_Y
+    const box = hitBox(hud, this.hitDeg)
+    const onIt = !!mine && Math.abs(mine.x - GAZE.x) <= box.x && Math.abs(mine.y - GAZE.y) <= box.y
     if (onIt) s.since ??= now
     else s.since = null
     if (s.since !== null && now - s.since >= DWELL_MS * 2) {

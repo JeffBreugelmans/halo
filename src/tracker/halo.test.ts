@@ -3,7 +3,7 @@ import { normalize, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec
 import { GLYPH, composeFrame } from '../shared/hud'
 import type { AssistRequest } from '../shared/protocol'
 import { screenPoint, type HudModel, type ScreenSetup } from './geometry'
-import { DWELL_MS, GESTURE_AFTER_MS, Halo, PAUSE_MS, RELEASE_MS, SEEN_MS, SEND_GRACE_MS, SPLASH_MS, UNDO_MS, localRevise, matchChoice, reviseStyle, type AssistFn } from './halo'
+import { DWELL_MS, GESTURE_AFTER_MS, HIT_DEG, Halo, PAUSE_MS, hitBox, RELEASE_MS, SEEN_MS, SEND_GRACE_MS, SPLASH_MS, UNDO_MS, localRevise, matchChoice, reviseStyle, type AssistFn } from './halo'
 import { FILM_FOCUS, FILM_SCRIPT, MockFeed, SCRIPT, SCRIPTS, SLOTS, followUp, scriptById, type HaloItem } from './haloSources'
 import { HeadGestures } from './gesture'
 
@@ -56,6 +56,32 @@ describe('halo layout', () => {
     const xs = ['repo', 'spark', 'events'].map(id => h.anchor(id)[0])
     expect(xs[0]).toBeLessThan(xs[1])
     expect(xs[1]).toBeLessThan(xs[2])
+  })
+})
+
+describe('halo open zone', () => {
+  /** Look at `slot`'s icon but turn `short` degrees less far out (back toward the laptop). */
+  const shortOf = (h: Halo, slot: string, short: number): Pose => {
+    const { yaw, pitch } = yawPitchFromDir(normalize(sub(h.anchor(slot), EYE)))
+    return { R: rotationFromEuler({ yaw: yaw - Math.sign(yaw) * short, pitch, roll: 0 }), t: EYE }
+  }
+
+  it('is in degrees: about 113 px sideways for 5° at a 25° FOV, and scales with the FOV', () => {
+    const b = hitBox(hud, 5)
+    expect(b.x).toBeCloseTo(113.6, 0)
+    expect(b.y).toBeCloseTo(b.x * 0.6, 5)
+    expect(hitBox({ ...hud, hfovDeg: 35 }, 5).x).toBeLessThan(b.x)
+  })
+
+  it('opens a side icon when the head turns 4° short of it (the old ±70 px box did not)', () => {
+    const h = setup()
+    h.add(item('chat'))
+    expect(h.hitDeg).toBe(HIT_DEG)
+    expect(run(h, shortOf(h, 'chat', 4), 0, DWELL_MS + 100)).toContain('Maya')
+    const tight = setup()
+    tight.hitDeg = 3
+    tight.add(item('chat'))
+    expect(run(tight, shortOf(tight, 'chat', 4), 0, DWELL_MS + 100)).not.toContain('Maya')
   })
 })
 

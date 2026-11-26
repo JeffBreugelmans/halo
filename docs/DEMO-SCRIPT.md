@@ -38,7 +38,8 @@ differences on camera:
   Confetti counts without any change on its side.
 - **Icons can be moved** (Nov 26): arrange mode (A) grabs an icon with a hold
   and drops it where he looks, e.g. on a real object. New beat below: "Make
-  it yours".
+  it yours", and printed props for every icon (phone, Spark photo, GitHub,
+  Confetti, JB Proxie) so each glance is at a real thing.
 
 ## Beats
 
@@ -109,9 +110,38 @@ where I want them". It needs 6 to 8 s from elsewhere: beat 9 (step away,
 | POV | ● chat 1 resting on the real phone; then its card | Taps (done), glances at the phone: the box catches it, the card opens | None |
 
 Set up before the take: move chat once in rehearsal so the drop spot is
-known, then "reset icon positions" (or R while arranging) so the take starts
-from the default rectangle. The POV shot needs the capture page lined up with
-the glasses (capture.html), or the icon won't visibly land on the phone.
+known, then put chat back (Esc while holding, or drag it home) so the take
+starts with chat in its default place. The POV shot needs the capture page
+lined up with the glasses (capture.html), or the icon won't visibly land on
+the phone.
+
+### Props on the desk: every icon on the thing it stands for
+
+Jeff printed images to put around the desk (Nov 26). With each icon dropped
+on its prop, the over-the-shoulder camera shows what he is looking at when a
+card opens, so the film needs far fewer GFX labels (beat 2's labels can go).
+
+| Icon | Prop | Why |
+| --- | --- | --- |
+| chat | his **phone** on the desk (not the printed Telegram logo) | the chat slot is the phone's Telegram chat |
+| spark | the **photo of his DGX Spark** (from the JB Proxie page) | looks like he is glancing at the Spark itself |
+| repo | the **GitHub logo** | the Claude Code agent works on a GitHub repo |
+| events | the **Conference Confetti logo** | the picks come from Confetti |
+| site | the **JB Proxie photo, waving hello** | JB Proxie is the bot that answers visitors on jeffxr.com |
+
+How to place them for the take:
+- **Put the prints roughly in line with the laptop screen** (taped up beside
+  and above it, or standing on the desk level with it). Icons live on the
+  screen's plane, extended; a prop on that plane stays under its icon even
+  when he shifts in the chair. A prop much nearer or further (the phone lying
+  in front of the laptop) only lines up from the seat he placed it from.
+- In rehearsal, press A and drop spark, repo, events and site on their
+  prints; the positions are saved. Leave **chat** in its default place: the
+  "Make it yours" beat drags it onto the phone on camera.
+- Keep the prints spread out by at least a hand's width at arm's length
+  (about 10°), or two icons fall in the same box.
+- After the take, "reset icon positions" (or R while arranging) if the next
+  take should start over.
 
 ## Pairing shot (Nov 26, 4 to 6 s, in beat 11)
 

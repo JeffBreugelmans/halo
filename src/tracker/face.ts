@@ -41,10 +41,13 @@ export class FaceTracker {
     }
   }
 
-  /** timestampMs must increase on every call (VIDEO mode). */
-  detect(video: HTMLVideoElement, timestampMs: number): FaceResult {
+  /**
+   * timestampMs must increase on every call (VIDEO mode). `source` is the
+   * <video> element, or a camera VideoFrame while the page is hidden.
+   */
+  detect(source: HTMLVideoElement | VideoFrame, timestampMs: number): FaceResult {
     const t0 = performance.now()
-    const r = this.lm.detectForVideo(video, timestampMs)
+    const r = this.lm.detectForVideo(source, timestampMs)
     return {
       matrix: r.facialTransformationMatrixes?.[0]?.data ?? null,
       landmarks: r.faceLandmarks?.[0] ?? null,

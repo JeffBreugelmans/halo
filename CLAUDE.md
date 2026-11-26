@@ -369,8 +369,12 @@ npm run smoke        # end-to-end without glasses (~30 s): own dev server + head
   can't load the page (same issue as in headgames).
 - `npm install <pkg>` does not re-run the root postinstall. Run
   `node scripts/setup-mediapipe.mjs` if `public/mediapipe/` is missing.
-- The tracker tab has to stay visible: `requestAnimationFrame` stops in
-  background tabs.
+- The tracker keeps running when its tab is hidden (another tab, minimized,
+  or a covering window such as Blender): `requestAnimationFrame` stops then,
+  so main.ts `runHidden` reads camera frames from a `MediaStreamTrackProcessor`
+  (Chrome) and runs `tick()` (track, gestures, layer, send) on each, without
+  drawing. Smoke checks it with a second tab in front: 20 frames in 2 s,
+  against 0 without it (2026-11-25). Keyboard shortcuts still need the tab.
 - **Desktop-browser stand-in for the phone:** open `glasses.html` in a second
   tab. With SDK 0.0.14 the bridge resolves to a stub whose calls fail
   (create=1, every push fails), but the relay and the frame preview work. (The

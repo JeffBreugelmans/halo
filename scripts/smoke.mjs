@@ -364,6 +364,29 @@ async function browserChecks(chromePath, outDir) {
     await mouse(W / 2, H / 2)
     ok(await frameMatches(f => !f.includes('Nothing waiting.') && !f.includes('^ repo'), 3000), 'looking away closes the card; no arrow once handled')
 
+    // Hidden page (another tab in front): requestAnimationFrame stops, and the
+    // camera-frame pump has to keep the glasses fed. The test pattern's counter
+    // changes the frame at 10 Hz, so frames keep arriving only if ticks run.
+    await mode(1)
+    // Sim off, so the hidden ticks run MediaPipe on the camera's VideoFrames
+    // (the fake camera has no face; a throw would stop the pump and the frames).
+    await key('m', 'KeyM')
+    ok(await until(async () => (await settings()).sim === false), 'sim off for the hidden-page check')
+    await wait(600)
+    const tab = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json()
+    await fetch(`http://127.0.0.1:${debugPort}/json/activate/${tab.id}`)
+    const hidden = await until(async () => (await js('document.visibilityState')) === 'hidden', 3000)
+    ok(hidden, 'tracker page is hidden behind another tab', await js('document.visibilityState'))
+    const n0 = frames.length
+    await wait(2000)
+    ok(frames.length - n0 >= 8, 'frames keep reaching the glasses while the page is hidden', `${frames.length - n0} in 2 s`)
+    await fetch(`http://127.0.0.1:${debugPort}/json/activate/${target.id}`)
+    await fetch(`http://127.0.0.1:${debugPort}/json/close/${tab.id}`)
+    ok(await until(async () => (await js('document.visibilityState')) === 'visible', 3000), 'visible again after switching back')
+    const log = await js(`document.getElementById('log')?.textContent ?? ''`)
+    ok(/frames tracked while hidden/.test(log) && !/background tracking stopped/.test(log), 'the pump ran and stopped cleanly', (log.match(/[^\n]*(hidden|background)[^\n]*/g) ?? []).join(' | '))
+    await key('m', 'KeyM')
+
     ok(exceptions.length === 0, 'no uncaught exceptions in the page', exceptions.slice(0, 3).join(' | '))
     gl.close(); cdp.close()
   } finally {

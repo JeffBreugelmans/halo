@@ -779,7 +779,8 @@ function expirePose(now: number) {
   history.clear()
 }
 
-function track(now: number) {
+/** `bgFrame`: a camera frame from the hidden-page pump (runHidden), used instead of the <video>. */
+function track(now: number, bgFrame?: VideoFrame) {
   if (settings.sim) {
     const p = simulatedPose()
     rawPose = pose = p
@@ -787,15 +788,18 @@ function track(now: number) {
     return
   }
   expirePose(now)
-  if (!face || video.readyState < 2) return
-  if (HAS_RVFC) {
-    if (!newVideoFrame) return
-    newVideoFrame = false
-  } else {
-    if (video.currentTime === lastVideoTime) return
-    lastVideoTime = video.currentTime
+  if (!face) return
+  if (!bgFrame) {
+    if (video.readyState < 2) return
+    if (HAS_RVFC) {
+      if (!newVideoFrame) return
+      newVideoFrame = false
+    } else {
+      if (video.currentTime === lastVideoTime) return
+      lastVideoTime = video.currentTime
+    }
   }
-  const r = face.detect(video, now)
+  const r = face.detect(bgFrame ?? video, now)
   inferMs = ema(inferMs, r.inferMs)
   camStamps.push(now)
   while (camStamps.length && now - camStamps[0] > 2000) camStamps.shift()
@@ -1433,15 +1437,65 @@ document.addEventListener('pointermove', e => {
 
 // ── Main loop ───────────────────────────────────────────────────────────────
 
-let lastPanel = 0
-function frame() {
-  const now = performance.now()
-  track(now)
+/** Everything but drawing: pose, gestures, the mode's layer, the frame to the glasses. */
+function tick(now: number, bgFrame?: VideoFrame) {
+  track(now, bgFrame)
   feedGestures(now)
   updateLayer()
   // Halo ended a hold by itself (15 s limit): close the mic too.
   if (micVia && !halo.isTalking) closeMic()
   sendFrame(now)
+}
+
+// ── Hidden page ─────────────────────────────────────────────────────────────
+// requestAnimationFrame and requestVideoFrameCallback stop while the tab is in
+// the background, the window is minimized, or (Windows) it is fully covered,
+// e.g. by Blender during the demo: tracking and the HUD would freeze. While
+// hidden, Chrome's MediaStreamTrackProcessor hands over each camera frame as
+// it arrives, with no rendering involved, and each one runs tick(). A tab
+// using the camera is also exempt from Chrome's tab freezing and discarding.
+
+interface TrackProcessor { readable: ReadableStream<VideoFrame> }
+const TrackProcessorCtor = (globalThis as { MediaStreamTrackProcessor?: new (init: { track: MediaStreamTrack; maxBufferSize?: number }) => TrackProcessor }).MediaStreamTrackProcessor
+let bgTrack: MediaStreamTrack | null = null
+let bgTicks = 0
+
+async function runHidden() {
+  const cam = (video.srcObject as MediaStream | null)?.getVideoTracks()[0]
+  if (bgTrack || !cam || cam.readyState !== 'live') return
+  if (!TrackProcessorCtor) { note('page hidden: tracking pauses (no MediaStreamTrackProcessor in this browser)'); return }
+  const track = cam.clone()
+  bgTrack = track
+  bgTicks = 0
+  const reader = new TrackProcessorCtor({ track, maxBufferSize: 1 }).readable.getReader()
+  try {
+    while (bgTrack === track) {
+      const { value, done } = await reader.read()
+      if (done || !value) break
+      try { if (document.hidden) { tick(performance.now(), value); bgTicks++ } } finally { value.close() }
+    }
+  } catch (e) {
+    note(`background tracking stopped: ${e}`)
+  } finally {
+    reader.cancel().catch(() => {})
+    track.stop()
+    if (bgTrack === track) bgTrack = null
+  }
+}
+
+function stopHidden() {
+  const t = bgTrack
+  bgTrack = null
+  t?.stop()
+  if (t) note(`page visible again (${bgTicks} frames tracked while hidden)`)
+}
+
+document.addEventListener('visibilitychange', () => { if (document.hidden) void runHidden(); else stopHidden() })
+
+let lastPanel = 0
+function frame() {
+  const now = performance.now()
+  tick(now)
   drawStage()
   drawOverlay()
   drawHudPreview()

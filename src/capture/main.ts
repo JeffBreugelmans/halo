@@ -19,9 +19,10 @@
  * URL options: bg=camera|black|transparent, ui=0, sync=auto|sent|shown,
  * relay=<ws(s) url> (another dev server's relay), facing=user|environment.
  */
+import { SCREEN_H, SCREEN_W } from '../shared/hud'
 import { RELAY_PATH } from '../shared/protocol'
 import {
-  DEFAULT_PLACEMENT, DEFAULT_STYLE, FrameGate, clampPlacement, coverFit, drawHud, fileName, hudRect, pickMime,
+  DEFAULT_PLACEMENT, DEFAULT_STYLE, FrameGate, clampPlacement, coverFit, drawHud, drawHudStill, fileName, hudRect, pickMime, stillName, wideCrop,
   type HudStyle, type Placement, type Sync,
 } from './compose'
 
@@ -352,10 +353,46 @@ el('share').addEventListener('click', () => {
 })
 el('clipclose').addEventListener('click', () => { el('clip').hidden = true })
 
+// ── Stills (Even Hub listing screenshots, slides) ───────────────────────────
+
+function download(c: HTMLCanvasElement, name: string) {
+  c.toBlob(b => {
+    if (!b) return
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(b)
+    a.download = name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+  }, 'image/png')
+}
+
+/**
+ * Three PNGs of this moment: the HUD alone at 576x288 (what the glasses
+ * render, the shape Even Hub's simulator exports), the scene cropped to the
+ * same 2:1 shape around the HUD, and the full frame.
+ */
+function saveStills() {
+  const d = new Date()
+  const hud = document.createElement('canvas')
+  hud.width = SCREEN_W; hud.height = SCREEN_H
+  drawHudStill(hud.getContext('2d')!, gate.text)
+  download(hud, stillName(d, 'hud'))
+  const r = wideCrop(canvas.width, canvas.height, hudRect(canvas.width, canvas.height, settings.place))
+  const wide = document.createElement('canvas')
+  wide.width = r.w; wide.height = r.h
+  wide.getContext('2d')!.drawImage(canvas, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h)
+  download(wide, stillName(d, 'scene-2x1'))
+  download(canvas, stillName(d, 'scene'))
+  const b = el('still')
+  b.textContent = 'saved'
+  setTimeout(() => { b.textContent = 'still' }, 1000)
+}
+
 // ── Controls ────────────────────────────────────────────────────────────────
 
 const toggleRec = () => (recorder ? stopRecording() : startRecording())
 el('rec').addEventListener('click', toggleRec)
+el('still').addEventListener('click', saveStills)
 el('hide').addEventListener('click', () => document.body.classList.toggle('bare'))
 el('gear').addEventListener('click', () => ui.classList.toggle('open'))
 
@@ -409,6 +446,7 @@ addEventListener('keydown', e => {
   const nudge = e.shiftKey ? 0.02 : 0.005
   switch (e.key) {
     case 'r': case 'R': toggleRec(); break
+    case 's': case 'S': saveStills(); break
     case 'h': case 'H': document.body.classList.toggle('bare'); break
     case 'ArrowLeft': setPlace({ cx: settings.place.cx - nudge }); break
     case 'ArrowRight': setPlace({ cx: settings.place.cx + nudge }); break

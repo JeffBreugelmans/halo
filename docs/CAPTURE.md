@@ -44,6 +44,15 @@ tracker.html ──frame──▶ relay ──▶ glasses.html ──▶ G2
 Put the HUD where the lens would be: drag it, pinch or scroll to size it,
 arrow keys to nudge. **R** records, **H** hides the controls.
 
+**S** (or **still**) saves three PNGs of the moment: `-hud` is the HUD alone at
+576 × 288, green on black with no glow, the shape Even Hub's simulator exports
+for listing screenshots; `-scene-2x1` is the frame cropped to the same 2:1 shape
+around the HUD; `-scene` is the full frame. The tracker's **K** saves the
+`-hud` kind alone (on transparent, like the simulator). From a finished
+recording, `npm run stills -- <video> [seconds ...] [--cy 0.42]` pulls full
+frames and 2:1 crops with ffmpeg; without times it uses the film beats
+(TODO-JEFF.md, "Screenshots for the Even Hub listing").
+
 URL options: `bg=camera|black|transparent`, `ui=0`, `sync=auto|sent|shown`,
 `facing=user|environment`, `relay=<ws(s) url>`.
 

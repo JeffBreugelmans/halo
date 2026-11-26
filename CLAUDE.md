@@ -41,6 +41,10 @@ Demo timelines: `SCRIPTS` in haloSources.ts, `tour` (default, with
 follow-ups) and `film` (the demo video's staged timeline, no follow-ups, no
 repo items). Picked in the side panel; **G** or `POST /halo/take` starts a
 filming take (halo mode, film script, T0).
+Listing screenshots: Even Hub's docs give no size or count, only that they
+match what the app renders on device (simulator export: 576×288 RGBA PNG).
+**K** in the tracker, **S** in capture.html and `npm run stills` (ffmpeg, from a
+recording) make them; TODO-JEFF.md lists the film beats to grab.
 
 - **Keys** go in `.env.local` (git-ignored by `*.local`): `ANTHROPIC_API_KEY`,
   `OPENAI_API_KEY`; optional `HALO_MODEL` (default `claude-opus-5-5`),
@@ -278,6 +282,7 @@ Space on the laptop acts like a tap.
 | **sim head** (the mouse is the gaze, no camera; screen edges look past the bezel) | M | — |
 | pin / clear pins | P / C | — |
 | demo notification | N | — |
+| HUD still, 576×288 PNG (listing screenshots) | K | — |
 | hide side panel (filming) / fullscreen | H / F | — |
 | exit | — | double-tap |
 

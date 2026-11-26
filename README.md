@@ -176,6 +176,7 @@ items and live items arrive between them.
 | talk to Claude about the item | hold, speak, release | hold T (laptop mic), or type in the Halo box |
 | next demo item / restart the demo | - | N / R |
 | start a filming take (halo mode, demo-video script, from T0) | - | G, or `curl -X POST <laptop>:4173/halo/take` |
+| save the HUD as a 576 × 288 PNG (listing screenshots) | - | K |
 | exit | double-tap | - |
 
 ### Filming the demo (capture page)
@@ -185,7 +186,9 @@ camera with the glasses' HUD laid over it (green, additive, timed to what the
 glasses confirm) and records it to a video file. Pick the phone as the camera
 (phone-as-webcam), use it as an OBS overlay (`?bg=transparent&ui=0`), or open it
 on the phone over https. Other G2 apps can feed it with `src/capture/tap.ts`.
-Details: [docs/CAPTURE.md](docs/CAPTURE.md).
+**S** saves stills of the moment: the HUD alone at 576 × 288, the scene cropped
+to the same 2:1 shape, and the full frame. `npm run stills -- <video> [seconds…]`
+does the same from a recording with ffmpeg. Details: [docs/CAPTURE.md](docs/CAPTURE.md).
 
 ### Demo scripts
 

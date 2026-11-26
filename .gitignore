@@ -8,3 +8,5 @@ public/mediapipe/
 # npm run ehpk
 dist-ehpk/
 *.ehpk
+# npm run stills
+stills/

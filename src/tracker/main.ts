@@ -37,6 +37,7 @@ import { MockFeed, SCRIPTS, scriptById } from './haloSources'
 import { HeadGestures } from './gesture'
 import planMd from '../../docs/PLAN.md?raw'
 import readmeMd from '../../README.md?raw'
+import { drawHudStill, stillName } from '../capture/compose'
 import './tracker.css'
 
 // ── Settings (persisted per browser; all of it is re-enterable) ──────────────
@@ -399,6 +400,27 @@ function restartHalo() {
 }
 
 /** One key (G), or POST /halo/take, starts a filming take: halo mode, the film script, from T0. */
+/**
+ * K: the HUD frame the glasses show right now, as a 576x288 PNG drawn the way
+ * Even Hub's simulator exports one (green, no glow, transparent background).
+ * For listing screenshots without the simulator; capture.html (S) also saves
+ * the camera scene around it.
+ */
+function saveHudStill() {
+  const c = document.createElement('canvas')
+  c.width = SCREEN_W; c.height = SCREEN_H
+  drawHudStill(c.getContext('2d')!, lastFrameText, true)
+  c.toBlob(b => {
+    if (!b) return
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(b)
+    a.download = stillName(new Date(), `${settings.mode}-hud`)
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+    note('saved a HUD still')
+  }, 'image/png')
+}
+
 function startTake(script = 'film') {
   settings.haloScript = scriptById(script).id
   saveSettings()
@@ -1203,6 +1225,7 @@ document.addEventListener('keydown', e => {
   else if (mode === 'halo' && e.key === 'n') { const it = halo.feed?.skip(performance.now()); if (it) halo.add(it) }
   else if (mode === 'halo' && e.key === 'r') restartHalo()
   else if (e.key === 'g') startTake()
+  else if (e.key === 'k') saveHudStill()
   else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault()
     const dir = e.key === 'ArrowUp' ? -1 : 1

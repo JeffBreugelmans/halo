@@ -96,6 +96,39 @@ restart `npm run dev`.
       (or `curl -X POST $HALO_URL/halo/take` from the Spark) to start each take.
 - [ ] Shoot, edit to 3 minutes or less, and upload.
 
+### Screenshots for the Even Hub listing
+
+Even Hub's docs give no size, count or format for listing screenshots. The one
+rule is that they "match what the app actually renders on device", taken with
+the simulator's screenshot button, which saves the glasses display as a
+576 × 288 PNG, pure green on transparent (hub.evenrealities.com/docs/ship/app-submission
+and /docs/test/simulator). A desk shot is not what the app renders, so keep
+the scene stills for DoraHacks, the README and slides, and send HUD-only
+stills to the store.
+
+- [ ] **Store (HUD only, 576 × 288):** pick one way.
+      - Simulator: run the tracker with the sim head (**M**), open
+        `glasses.html` in the Even Hub simulator instead of the phone, and press
+        its screenshot button at each beat below. This is the documented way.
+      - No simulator: press **K** in the tracker at each beat. It saves the
+        current frame drawn the same way (green, no glow, transparent). The font
+        is a stand-in for the G2's, so check spacing against the simulator once.
+- [ ] **Context (desk, laptop, icons):** while filming through the lens with
+      `capture.html`, press **S** (or "still") at a beat. It saves three PNGs:
+      the HUD alone at 576 × 288, the scene cropped to the same 2:1 shape
+      around the HUD, and the full frame.
+- [ ] **From the finished video:** `npm run stills -- <video>` pulls the full
+      frame and a 2:1 crop at each beat (needs ffmpeg). Pass your own times
+      after watching the take, e.g. `npm run stills -- take3.mp4 14 47 82`.
+- [ ] Beats in the demo video script (seconds from **G**). Each is a few
+      seconds after the item arrives, so the card is open:
+      `5` launch splash and slot status, `13` Maya's chat card with drafts,
+      `45` Confetti picks (keep / skip), `80` site question and draft,
+      `115` Spark fine-tune card, `155` Claude Code permission card,
+      `220` Maya's follow-up. A good set for the store is 5: chat card, events
+      card, Spark card, Claude Code card, and an edge arrow pointing at an
+      unseen item.
+
 ## 8. Submit (DoraHacks, before Sun Nov 29, 11:59 AM PT)
 
 - [ ] Make the repo public, with the Halo work on the branch you submit.

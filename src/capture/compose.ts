@@ -146,10 +146,50 @@ export function pickMime(isSupported: (t: string) => boolean): string {
 
 export const extFor = (mime: string) => (mime.startsWith('video/mp4') ? 'mp4' : 'webm')
 
-/** File name like g2-capture-20261126-0244.mp4, in local time. */
-export function fileName(d: Date, mime: string) {
+const stamp = (d: Date) => {
   const p = (n: number) => String(n).padStart(2, '0')
-  return `g2-capture-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${extFor(mime)}`
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`
+}
+
+/** File name like g2-capture-20261126-024400.mp4, in local time. */
+export function fileName(d: Date, mime: string) {
+  return `g2-capture-${stamp(d)}.${extFor(mime)}`
+}
+
+/** File name like g2-still-20261126-024400-hud.png. */
+export function stillName(d: Date, tag: string) {
+  return `g2-still-${stamp(d)}-${tag}.png`
+}
+
+/**
+ * Even Hub listing screenshots are the glasses display itself: the simulator
+ * exports a 576x288 PNG of the framebuffer, pure green, no glow
+ * (hub.evenrealities.com/docs/test/simulator, "Screenshot"). This style draws
+ * a frame the same way, so a still taken here can stand in for one.
+ */
+export const STILL_STYLE: HudStyle = { color: '#00ff00', opacity: 1, glow: 0, outline: false }
+
+/** One HUD frame as a 576x288 listing still: green on black, or on transparent like the simulator. */
+export function drawHudStill(ctx: CanvasRenderingContext2D, text: string, transparent = false) {
+  ctx.save()
+  ctx.globalCompositeOperation = 'source-over'
+  ctx.globalAlpha = 1
+  if (transparent) ctx.clearRect(0, 0, SCREEN_W, SCREEN_H)
+  else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, SCREEN_W, SCREEN_H) }
+  ctx.restore()
+  drawHud(ctx, text, { x: 0, y: 0, w: SCREEN_W, h: SCREEN_H }, STILL_STYLE)
+}
+
+/**
+ * The widest crop of an outW x outH frame with the HUD's 2:1 shape, centred
+ * on the HUD where the frame allows. A 16:9 camera frame keeps its full width
+ * and loses a strip top and bottom; the desk, laptop and icons stay in.
+ */
+export function wideCrop(outW: number, outH: number, hud: { x: number; y: number; w: number; h: number }, aspect = SCREEN_W / SCREEN_H) {
+  const w = Math.round(Math.min(outW, outH * aspect))
+  const h = Math.round(w / aspect)
+  const clamp = (v: number, hi: number) => Math.round(Math.min(Math.max(v, 0), Math.max(0, hi)))
+  return { x: clamp(hud.x + hud.w / 2 - w / 2, outW - w), y: clamp(hud.y + hud.h / 2 - h / 2, outH - h), w, h }
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FrameGate, clampPlacement, coverFit, fileName, hudRect, pickMime } from './compose'
+import { FrameGate, clampPlacement, coverFit, fileName, hudRect, pickMime, stillName, wideCrop } from './compose'
 
 describe('FrameGate', () => {
   it('shows frames as sent when no glasses are connected', () => {
@@ -59,5 +59,15 @@ describe('recording format', () => {
   it('names files by local time and format', () => {
     expect(fileName(new Date(2026, 10, 26, 9, 5, 7), 'video/mp4')).toBe('g2-capture-20261126-090507.mp4')
     expect(fileName(new Date(2026, 0, 2, 3, 4, 5), 'video/webm;codecs=vp9')).toBe('g2-capture-20260102-030405.webm')
+  })
+
+  it('crops stills to the HUD shape around the HUD', () => {
+    // 16:9 1080p: full width, 960 tall, centred on the HUD but inside the frame.
+    expect(wideCrop(1920, 1080, hudRect(1920, 1080, { cx: 0.5, cy: 0.42, width: 0.5 }))).toEqual({ x: 0, y: 0, w: 1920, h: 960 })
+    expect(wideCrop(1920, 1080, hudRect(1920, 1080, { cx: 0.5, cy: 0.9, width: 0.5 }))).toEqual({ x: 0, y: 120, w: 1920, h: 960 })
+    // Portrait phone: the height limits nothing, the width does.
+    const c = wideCrop(1080, 1920, hudRect(1080, 1920, { cx: 0.5, cy: 0.5, width: 0.5 }))
+    expect(c).toEqual({ x: 0, y: 690, w: 1080, h: 540 })
+    expect(stillName(new Date(2026, 10, 26, 9, 5, 7), 'hud')).toBe('g2-still-20261126-090507-hud.png')
   })
 })

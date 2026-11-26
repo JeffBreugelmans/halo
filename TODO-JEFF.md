@@ -136,6 +136,11 @@ restart `npm run dev`.
 - [ ] Pick "demo video (4 min)" under Halo in the side panel; press **G**
       (or `curl -X POST $HALO_URL/halo/take` from the Spark) to start each take.
 - [ ] Shoot, edit to 3 minutes or less, and upload.
+- [ ] LinkedIn post (Tue Dec 1, 8 AM): while filming Saturday, grab the
+      square-cut pickups in [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md),
+      "LinkedIn short cut" (POV with the HUD at 50 % and centred, the nod
+      from the side, the temple hold, the Spark terminal in a big font), then
+      cut the 6 beats to about 42 s, 1080 x 1080, with burned-in captions.
 
 ### Screenshots for the Even Hub listing
 

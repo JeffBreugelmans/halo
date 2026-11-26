@@ -102,3 +102,67 @@ Add, in order, to the long page's full read:
   No keys on the glasses. The laptop holds them."
 - Beat 10: "Twelve decisions, three of them spoken, and I never switched a
   window."
+
+## LinkedIn short cut
+
+For Jeff's LinkedIn post on **Tue Dec 1, 8 AM**: a native video, square
+(1080 × 1080), 30 to 45 s, cut from Saturday's footage plus a few pickups.
+LinkedIn autoplays muted in the feed, so every beat has to read without sound:
+the captions carry the story and the VO is not used.
+
+What it leaves out, on purpose: the launch screen, the event picks, the site
+visitor, linking the repo icon, the away list and "how it works". They are
+good in the 3-minute video but slow in a feed. The cut keeps the five moments
+a stranger understands in a second each.
+
+### Order
+
+| # | Time | Beat (from the long cut) | Shot, square | Caption on screen |
+| --- | --- | --- | --- | --- |
+| 1 | 0:00-0:04 | 1, cold open | POV: arrow, Maya's card, nod, "sent". Then A from the side so the nod is visible | "I just answered a message with a nod." |
+| 2 | 0:04-0:09 | 2, the room | A wide, square-safe, five icons labelled in GFX | "Halo parks my inboxes in the air around my laptop." / "Even Realities G2" |
+| 3 | 0:09-0:17 | 5, focus mode | A: modelling, "focus · 1 held"; POV: the Spark disk alert, nod | "While I work, it holds what can wait." then "Unless it can't." |
+| 4 | 0:17-0:25 | 5, "warmer" | C: hand on the temple; POV: Sam's reply rewritten, nod | "I say “warmer”. Claude rewrites the reply." then "Nothing sends without a nod." |
+| 5 | 0:25-0:36 | 8, Claude Code | SPARK terminal waiting; POV "Allow Bash: npm test?", nod; SPARK: tests run | "My coding agent on a DGX Spark asks first." then "I nod. It carries on." |
+| 6 | 0:36-0:42 | 10 and 12, tally and end card | A: the render finishes, he takes the glasses off; end card | "12 decisions. 0 windows switched." / "Built for the Even Realities Heads Up hackathon" / "Some demo sources are scripted. Claude Code is live." |
+
+About 42 s. If it runs long, cut beat 2 to 3 s before touching beat 5: the
+Claude Code ask is the part a developer audience shares.
+
+### Captions
+
+- Burned into the video, white with a dark band, in the top fifth (LinkedIn's
+  controls cover the bottom), at least 48 px high on the 1080 frame.
+- Six to ten words each, on screen for at least 1.5 s, one at a time.
+- The HUD is green text on the video; don't put captions over it.
+- The honest line in beat 6 stays: the post goes out after judging starts,
+  and people will ask which parts are real.
+
+### Pickups on Saturday (for the square cut only)
+
+- **POV with the HUD square-safe.** A centre square crop of a 1920 × 1080
+  frame keeps the middle 1080 px. In capture.html, set the HUD's size to 50 %
+  or less and centre it (that is 960 px wide), then reshoot beats 1, 4 and 5's
+  POV once each. The long cut's POV, with the HUD larger, would lose its edges.
+- **The nod from the side** (A, head and shoulders in profile). From the front
+  a nod barely shows, and in a square crop it's the gesture people need to see.
+- **Temple hold close-up** (C) while he says "warmer".
+- **Spark terminal, big font** (SPARK): 24 pt or larger, dark theme, so the
+  waiting hook and the test run read on a phone.
+- **A wide that works square** (A): laptop centred, headroom for the three
+  icons above it; check the framing with a square guide before rolling.
+- **A first frame that already shows a card**, for the thumbnail. LinkedIn
+  can take a custom thumbnail on upload; a 1080 × 1080 PNG of beat 1's card
+  over the desk (press **S** in capture.html at the cold open) does it.
+
+### Export
+
+1080 × 1080, MP4 (H.264, yuv420p), 30 fps, no audio track needed. From a
+16:9 capture.html recording, a centre square crop:
+
+```bash
+ffmpeg -i take.webm -vf "crop=ih:ih,scale=1080:1080" -r 30 -c:v libx264 -pix_fmt yuv420p -crf 18 -an square.mp4
+```
+
+Cut and caption in the editor afterwards (CapCut, Resolve or Premiere all
+have square timelines).

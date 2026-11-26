@@ -13,6 +13,9 @@
  *                               (recommended; without it anyone who finds the bot can)
  *   TELEGRAM_SLOT               halo slot to fill (default chat)
  *   TELEGRAM_LOOKBACK_MIN       on start, show messages this recent (default 10)
+ *   HALO_LIVE_SLOTS             list chat here (repo,chat) to hand the slot to Telegram:
+ *                               no scripted chat items then. Without it Telegram
+ *                               messages arrive between the scripted ones.
  * Without the token nothing starts, and the slot keeps its scripted items.
  *
  * A bot only sees messages sent to the bot itself, never Jeff's own chats.
@@ -30,18 +33,24 @@ export interface TelegramConfig {
   slot: string
   lookbackMs: number
   pollSec: number
+  /** The slot is listed in HALO_LIVE_SLOTS: Telegram owns it and scripts stay out. */
+  claim: boolean
 }
+
+const liveSlots = (env: Record<string, string | undefined>) => (env.HALO_LIVE_SLOTS ?? '').split(',').map(s => s.trim())
 
 export function telegramConfig(env: Record<string, string | undefined>): TelegramConfig | null {
   const token = env.TELEGRAM_BOT_TOKEN?.trim()
   if (!token) return null
+  const slot = env.TELEGRAM_SLOT?.trim() || 'chat'
   const ids = (env.TELEGRAM_ALLOWED_CHAT_IDS ?? '').split(',').map(s => s.trim()).filter(Boolean)
   return {
     token,
     allowed: ids.length ? new Set(ids) : null,
-    slot: env.TELEGRAM_SLOT?.trim() || 'chat',
+    slot,
     lookbackMs: Math.max(1, Number(env.TELEGRAM_LOOKBACK_MIN) || 10) * 60_000,
     pollSec: 25,
+    claim: liveSlots(env).includes(slot),
   }
 }
 
@@ -83,7 +92,7 @@ export class TelegramSource {
   ) {}
 
   start() {
-    this.hub.sources[this.cfg.slot] = 'telegram'
+    if (this.cfg.claim) this.hub.sources[this.cfg.slot] = 'telegram'
     void this.loop()
   }
 

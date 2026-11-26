@@ -52,11 +52,18 @@ describe('telegram source', () => {
     const hub = new HaloHub(() => 1, () => 1)
     const log: string[] = []
     const cfg = telegramConfig({ TELEGRAM_BOT_TOKEN: 'T', TELEGRAM_ALLOWED_CHAT_IDS: '77' })!
-    const started = new TelegramSource(cfg, hub, () => {}, fakeTelegram([]).http, () => NOW)
-    started.start()
-    expect(hub.sources.chat).toBe('telegram')
-    started.stop()
+    // Without HALO_LIVE_SLOTS listing chat, the scripts keep the slot (the demo video's Maya).
+    const guest = new TelegramSource(cfg, hub, () => {}, fakeTelegram([]).http, () => NOW)
+    guest.start()
     expect(hub.sources.chat).toBeUndefined()
+    guest.stop()
+    const owner = new TelegramSource({ ...cfg, claim: true }, hub, () => {}, fakeTelegram([]).http, () => NOW)
+    owner.start()
+    expect(hub.sources.chat).toBe('telegram')
+    owner.stop()
+    expect(hub.sources.chat).toBeUndefined()
+    expect(telegramConfig({ TELEGRAM_BOT_TOKEN: 'T', HALO_LIVE_SLOTS: 'repo, chat' })!.claim).toBe(true)
+    expect(telegramConfig({ TELEGRAM_BOT_TOKEN: 'T', HALO_LIVE_SLOTS: 'repo' })!.claim).toBe(false)
 
     const src = new TelegramSource(cfg, hub, l => log.push(l), http, () => NOW)
 

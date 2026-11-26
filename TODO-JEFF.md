@@ -6,9 +6,8 @@ Assistants & Work). Tick boxes as you go; Claude keeps this list current.
 
 ## 1. Get the code on the laptop
 
-- [ ] `git fetch origin && git checkout claude/project-thread-c19pm7` (Halo).
-- [ ] Merge the capture page in: `git merge origin/claude/project-thread-ojivfk`
-      (it merged cleanly with this branch at the last push).
+- [ ] `git fetch origin && git checkout claude/project-thread-c19pm7`. It is
+      the one branch: Halo plus the capture page (already merged in).
 - [ ] `npm install` (also fetches the MediaPipe model once).
 - [ ] `npm test` and `npm run smoke` pass on the laptop. Smoke has never run
       with Halo in it (no Chrome in the cloud session).
@@ -22,8 +21,8 @@ restart `npm run dev`.
 - [ ] `OPENAI_API_KEY=` (speech to text for hold-to-talk)
 - [ ] `TELEGRAM_BOT_TOKEN=` (the token for `@halo_g2_bot` from BotFather)
 - [ ] `DISCORD_BOT_TOKEN=` and `DISCORD_EVENTS_CHANNEL_ID=` (step 4)
-- [ ] `HALO_LIVE_SLOTS=repo,chat` (the Spark agent and Telegram own those
-      slots; the scripts fill the rest)
+- [ ] `HALO_LIVE_SLOTS=repo,chat` for everyday use (the Spark agent and
+      Telegram own those slots; the scripts fill the rest). For filming, see 7.
 - [ ] Optional: try `HALO_MODEL=` set to a Haiku model and keep whichever
       makes drafts appear fast enough on camera (default `claude-opus-5-5`).
 
@@ -84,6 +83,15 @@ restart `npm run dev`.
       and fix any placeholder conference dates left in it. The built-in film
       timeline uses the three real Confetti picks: Tokyo Wearable Expo (keep),
       AI EXPO KOREA (keep), FOSDEM (skip).
+- [ ] Chat slot for filming, pick one:
+      - `HALO_LIVE_SLOTS=repo` (no `chat`): the scripted Maya messages play on
+        cue at 8 s and 215 s. Telegram messages still arrive if someone texts
+        the bot, so ask people not to during takes.
+      - Keep `HALO_LIVE_SLOTS=repo,chat`: no scripted chat; someone texts
+        `@halo_g2_bot` at about 8 s and 215 s with Maya's lines from the script.
+- [ ] Events slot for filming: leave `events` out of `HALO_LIVE_SLOTS` so the
+      three staged Confetti picks play at 40 s (keep Tokyo, keep Korea, skip
+      FOSDEM).
 - [ ] Pick "demo video (4 min)" under Halo in the side panel; press **G**
       (or `curl -X POST $HALO_URL/halo/take` from the Spark) to start each take.
 - [ ] Shoot, edit to 3 minutes or less, and upload.
@@ -98,7 +106,13 @@ restart `npm run dev`.
 - [ ] Optional: up to 5 Even Hub API feature requests (no yaw from the IMU, a
       way to know the touch source on text events, and others from the
       device run).
-- [ ] Optional: an `.ehpk` package.
+- [ ] Optional: an `.ehpk` package. Install the Even Hub CLI
+      (`npm install -g @evenrealities/evenhub-cli`), then
+      `HALO_SERVER=http://<laptop's Tailscale IP>:4173 npm run ehpk` → `halo.ehpk`.
+      Check `package_id` (`com.jeffxr.halo`) in `app.json`. Install it on the
+      phone once and check it connects (the phone screen asks for the laptop
+      address). Packing needs no account; uploading to Even Hub does
+      (`evenhub login`), so that one is your call.
 
 ## Outside this repo
 

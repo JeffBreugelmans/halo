@@ -1,0 +1,20 @@
+{
+  "package_id": "com.jeffxr.halo",
+  "edition": "202601",
+  "name": "Halo",
+  "version": "0.1.0",
+  "min_sdk_version": "0.0.14",
+  "entrypoint": "glasses.html",
+  "permissions": [
+    {
+      "name": "network",
+      "desc": "Halo connects to the Halo server on your own laptop, which tracks your head and draws what the glasses show.",
+      "whitelist": ["http://localhost:4173"]
+    },
+    {
+      "name": "g2-microphone",
+      "desc": "Hold the touchpad and speak to answer a card; the audio goes to your laptop for speech to text."
+    }
+  ],
+  "supported_languages": ["en"]
+}

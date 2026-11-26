@@ -160,9 +160,17 @@ halo.feed?.use(settings.haloScript)
 /** Slot → live source name (from the server), shown in the side panel. */
 let haloSources: Record<string, string> = {}
 
+/**
+ * A live item. A /halo/ask item (Claude Code, the Spark) takes its slot over
+ * from the scripts; Telegram and Discord items only do when HALO_LIVE_SLOTS
+ * lists their slot (the server says so in /halo/items), so the demo-video
+ * script can keep its staged chat and events while the bots are running.
+ */
 function addLive(x: ExtItem) {
-  halo.goLive(x.slot)
-  if (!haloSources[x.slot]) haloSources = { ...haloSources, [x.slot]: x.source }
+  if (x.source === 'ask' || haloSources[x.slot]) {
+    halo.goLive(x.slot)
+    if (!haloSources[x.slot]) haloSources = { ...haloSources, [x.slot]: x.source }
+  }
   halo.add({ id: x.id, slot: x.slot, from: x.from, text: x.text, meta: x.meta, choices: x.choices, live: x.source, at: performance.now() })
 }
 

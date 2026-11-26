@@ -12,7 +12,8 @@
     "test": "node scripts/test.mjs",
     "smoke": "node scripts/smoke.mjs",
     "glasses": "evenhub qr -p 4173 --http --path glasses.html",
-    "telegram:check": "node scripts/telegram-check.mjs"
+    "telegram:check": "node scripts/telegram-check.mjs",
+    "ehpk": "node scripts/pack-ehpk.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

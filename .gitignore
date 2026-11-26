@@ -5,3 +5,6 @@ dist/
 .DS_Store
 # copied/downloaded by scripts/setup-mediapipe.mjs on install
 public/mediapipe/
+# npm run ehpk
+dist-ehpk/
+*.ehpk

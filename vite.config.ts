@@ -1,4 +1,4 @@
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type UserConfig } from 'vite'
 import { fileURLToPath } from 'node:url'
 import { relayPlugin } from './server/relay.ts'
 
@@ -13,9 +13,20 @@ const HALO_ENV = [
   'TELEGRAM_BOT_TOKEN', 'TELEGRAM_ALLOWED_CHAT_IDS', 'TELEGRAM_SLOT', 'TELEGRAM_LOOKBACK_MIN',
 ]
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode }): UserConfig => {
   const env = loadEnv(mode, process.cwd(), '')
   for (const k of HALO_ENV) if (env[k] && !process.env[k]) process.env[k] = env[k]
+  // `npm run ehpk`: only the glasses thin client, with relative paths so it
+  // loads from inside the package, and the laptop's address baked in as its
+  // default (scripts/pack-ehpk.mjs).
+  if (mode === 'ehpk') {
+    return {
+      base: './',
+      publicDir: false,
+      define: { 'import.meta.env.VITE_HALO_SERVER': JSON.stringify(process.env.HALO_SERVER ?? env.HALO_SERVER ?? '') },
+      build: { outDir: 'dist-ehpk', emptyOutDir: true, rollupOptions: { input: { glasses: page('glasses') } } },
+    }
+  }
   return {
     // 0.0.0.0 so the phone can reach the dev server over the LAN for QR sideload.
     // Open the tracker at http://localhost:4173 — the webcam needs a secure

@@ -1,100 +1,170 @@
-# spatialG2 · Halo
+# Halo · a taskbar in the room, on Even Realities G2
 
-**A taskbar in the room around your laptop, on Even Realities G2 glasses.**
+**Five things want a minute of you. Answer each with a glance and a nod, without leaving your work.**
 
-> Setting it up or filming? **[TODO-JEFF.md](TODO-JEFF.md)** lists what is left to do, in order.
+Halo hangs five small icons in the air around your laptop, seen through Even
+Realities G2 glasses. When something needs you, an arrow points at its icon.
+Turn your head to it and a card opens: Claude has already read the item, summed
+it up in a line and drafted replies. Nod to send the first one, swipe the ring
+for another, shake to say no, or hold the touchpad and say what you want. Look
+back at your work and the card folds away.
 
-Five small icons hang in the air beside and above the monitor, one for each
-thing that may need you: a chat on your phone, the visitor chat on your
-website, a cloud coding agent, a training run on a DGX Spark, and event
-suggestions to keep or skip. You work on the laptop as usual. When something
-needs you, an arrow on the glasses points at its icon. Turn your head to the
-icon and its card opens: Claude has already read the item, summed it up in a
-line and drafted replies. Swipe to pick one and tap to send it, nod for yes,
-shake for no, or hold the touchpad and just say what you want. Look back at the
-laptop and the card folds away.
+Hackathon: Heads Up (Even Realities × DoraHacks), **Track 4: AI Assistants &
+Work** (Claude, Claude Code).
 
-The G2 has no camera and its IMU has no heading, so the glasses cannot know
-where you are looking. spatialG2 gets that from the laptop's webcam: it tracks
-your head (MediaPipe Face Landmarker), works out where the glasses point
-relative to the monitor, and draws HUD text that stays put in the room.
+> **Status, Nov 26:** the laptop side, the relay, Claude, the live sources and
+> 157 tests run. **Nothing has run on the real glasses yet**; see
+> [What is verified](#what-is-verified). Jeff's remaining steps:
+> [TODO-JEFF.md](TODO-JEFF.md).
 
-Hackathon track: **AI Assistants & Work** (Claude).
+## What Halo does
 
-## What existed before the hackathon (Nov 23) and what is new
+| Icon | Where | Live source | What you do |
+| --- | --- | --- | --- |
+| **chat** | left of the laptop | Telegram bot (`@halo_g2_bot`) | read Claude's one-line summary, send a drafted or spoken reply |
+| **site** | right | scripted (a website visitor chat) | approve or rewrite the site bot's draft |
+| **repo** | above, left | Claude Code on a remote DGX Spark, via a hook | Allow / Deny its tool use, or tell it what to do next |
+| **spark** | above, middle | scripted (a training run), or any script via `/halo/ask` | start the next run, stop, ask for the report |
+| **events** | above, right | Discord: Conference Confetti's event picks | keep or skip, one at a time |
 
-- **Before:** the spatialG2 base, commits from 2026-10-12 and 2026-11-18:
-  webcam head tracking, the laptop-to-phone relay, multi-point calibration,
-  world-locked panels, the map and doc scenes. See [CLAUDE.md](CLAUDE.md) and
-  [docs/PLAN.md](docs/PLAN.md).
-- **New for the hackathon:** Halo mode (key 9).
-  - The five slots with look-to-open cards and edge arrows ([src/tracker/halo.ts](src/tracker/halo.ts)).
-  - The swappable item sources and the demo timeline ([src/tracker/haloSources.ts](src/tracker/haloSources.ts)).
-  - Nod and shake detection from the webcam pose ([src/tracker/gesture.ts](src/tracker/gesture.ts)).
-  - Claude summaries and reply drafts, and speech to text, on the laptop's own server ([server/halo.ts](server/halo.ts)).
-  - Hold-to-talk with the glasses microphone ([src/glasses/main.ts](src/glasses/main.ts)).
-  - Live sources whose answers go back where they came from ([server/hub.ts](server/hub.ts)):
-    a blocking `/halo/ask` endpoint, a Claude Code hook ([scripts/halo-hook.mjs](scripts/halo-hook.mjs))
-    a Telegram bot for the chat slot ([server/telegram.ts](server/telegram.ts))
-    and a Discord bot for event suggestions ([server/discord.ts](server/discord.ts)).
+Every slot works with a scripted demo timeline out of the box, so it runs
+without accounts. A live source takes over its slot when configured, and its
+answer goes back where the item came from: a Telegram reply, a Discord
+reaction, a Claude Code permission decision.
+
+### Why the glasses need the laptop
+
+The G2 has no camera and its IMU gives no heading, so the glasses can't know
+where you are looking. Halo gets that from the laptop webcam: it tracks your
+head (MediaPipe Face Landmarker), works out where the glasses point relative to
+the monitor, and draws HUD text that stays put in the room. That is what makes
+"look at the icon" possible on a display that otherwise moves with your head.
+
+### Inputs
+
+| Input | On the glasses | What it does |
+| --- | --- | --- |
+| Look | turn your head to an icon | opens its card; looking back closes it |
+| Nod / shake | head gesture, from the webcam | yes (send the selected answer, keep) / no (skip, deny) |
+| Swipe | ring or temple | move between drafts and answers |
+| Tap | ring or temple | do the selected one |
+| Hold | press and hold the touchpad, speak, release | talk to Claude about the item; a matching choice is picked, otherwise your words are the reply |
+| Double-tap | | exit |
+
+## Try it
+
+**1. Without glasses (2 minutes).** Node 20+.
+
+```bash
+npm install
+npm run dev
+```
+
+Open **http://localhost:4173/tracker.html** (localhost, because the webcam
+needs a secure context). Press **M** for the simulated head (the mouse is
+where you look), **9** for Halo and **N** to bring in the next item. Move the
+mouse onto an icon to open its card; ↑ / ↓ to choose, Space to act, Y / X for
+nod / shake, or type in the Halo box to "speak". The side panel shows the
+exact frame the glasses would get.
+
+**2. With Claude and speech.** Put the keys in `.env.local` (git-ignored) and
+restart `npm run dev`:
+
+```
+ANTHROPIC_API_KEY=...
+OPENAI_API_KEY=...        # speech to text for hold-to-talk
+```
+
+Without them the cards use the scripted summaries and drafts.
+
+**3. On the glasses.** Install the [Even Hub CLI](https://hub.evenrealities.com)
+(`npm install -g @evenrealities/evenhub-cli`), then `npm run glasses` and scan
+the QR with the Even App. Sit at the laptop, enter the monitor width under
+Setup, optionally calibrate (mode 4), and press 9.
+
+**4. Live sources.** Telegram, Discord and Claude Code each take a few
+environment variables; see [Setup reference](#setup-reference).
 
 ## How it works
 
 ```
-laptop tab (tracker.html)                         phone (Even App WebView)        G2
+laptop tab (tracker.html)                          phone (Even App WebView)        G2
 webcam → head pose → which icon you face ──relay──▶ thin client: push the frame ──▶ HUD
-         halo state, cards, gestures      ◀──────── taps, swipes, hold, mic PCM ◀── touchpad, mic
+         halo state, cards, nod/shake     ◀──────── taps, swipes, hold, mic PCM ◀── touchpad, mic
          │
 laptop dev server: /halo/assist → Claude      (API keys stay here, never on the phone)
                    /halo/stt    → speech to text
-                   /halo/ask    ← live sources wait here for your answer (Claude Code hook, Spark job)
+                   /halo/ask    ← anything that waits for an answer (Claude Code hook on the Spark)
                    Telegram     ← long-polls the bot; your reply goes back to that chat
-                   Discord      ← polls a channel; keep / skip / reply go back as reactions and replies
+                   Discord      ← polls a channel; keep / skip go back as reactions
 ```
 
-- **Claude** reads every chat item when it arrives and returns a summary of
-  at most 90 characters plus up to three replies written as you. When you speak, it gets
-  the item, the conversation so far and what you said, answers in one line,
-  and its first new draft carries out your instruction. Model `claude-opus-5-5`
-  at low effort (it is a glance), with structured JSON output.
-- **Queue slots** (event suggestions) need no AI: one suggestion at a time,
-  keep or skip.
-- **Sources.** Out of the box all five slots are scripted mocks with a
-  timeline, so the demo runs without accounts. Live sources sit beside them,
-  and a slot with a live source stops getting mock items. See "Live sources".
+- **All the work is on the laptop.** The phone page only pushes text frames to
+  the glasses and sends input back.
+- **Claude** (`claude-opus-5-5`, low effort, structured JSON) reads each chat
+  item as it arrives and returns a summary of at most 90 characters and up to
+  three replies written in your voice. When you speak, it gets the item, the
+  conversation so far and your words, and its first new draft does what you
+  asked.
+- **Designed for a glance:** one card at a time, three lines of text, one
+  selected answer, an arrow only when something is new. No dashboard.
 
-## Running
+## Built before Nov 23 vs during the hackathon
 
-Needs Node 20+, the [EvenHub CLI](https://hub.evenrealities.com) and paired G2
-glasses. The laptop part also runs without glasses (see "Without glasses").
+- **Before (spatialG2, Oct 12 and Nov 18, 2026):** webcam head tracking, the
+  laptop-to-phone relay, multi-point calibration, world-locked panels, the map
+  and doc scenes. See [CLAUDE.md](CLAUDE.md) and [docs/PLAN.md](docs/PLAN.md).
+- **During the hackathon (from Nov 23):** everything under Halo (mode 9):
+  - the five slots, look-to-open cards and edge arrows ([src/tracker/halo.ts](src/tracker/halo.ts));
+  - the scripted timelines, including the demo video's ([src/tracker/haloSources.ts](src/tracker/haloSources.ts));
+  - nod and shake from the webcam pose ([src/tracker/gesture.ts](src/tracker/gesture.ts));
+  - Claude summaries, drafts and spoken instructions, and speech to text ([server/halo.ts](server/halo.ts));
+  - hold-to-talk on the glasses microphone ([src/glasses/main.ts](src/glasses/main.ts));
+  - live sources whose answers go back to where they came from ([server/hub.ts](server/hub.ts)):
+    `/halo/ask`, the Claude Code hook ([scripts/halo-hook.mjs](scripts/halo-hook.mjs)),
+    Telegram ([server/telegram.ts](server/telegram.ts)) and Discord ([server/discord.ts](server/discord.ts));
+  - the capture page for filming the HUD over a camera ([docs/CAPTURE.md](docs/CAPTURE.md));
+  - the packaged app build (`npm run ehpk`).
 
-```bash
-npm install
-# optional, for Claude and speech: put the keys in .env.local (git-ignored)
-#   ANTHROPIC_API_KEY=...
-#   OPENAI_API_KEY=...      (speech to text)
-npm run dev        # serves 0.0.0.0:4173 with the relay and the halo endpoints
-npm run glasses    # QR → scan with the Even App
-```
+## Privacy and safety
 
-Without keys everything still works: cards show the mock items' own summaries
-and drafts, and typed text stands in for speech.
+- **Keys stay on the laptop.** Claude, OpenAI, Telegram and Discord keys live
+  in `.env.local` and are only read by the laptop's server. The phone and
+  glasses never see them. `/halo/assist` (Claude) answers the laptop only.
+- **Nothing goes out without you.** A reply, reaction or permission is sent
+  only when you tap, nod or say it. Dismissing a card sends nothing.
+- **Nothing hangs.** A Claude Code permission waits at most 300 s by default
+  (590 s cap); after that, or if the laptop can't be reached, Claude Code shows
+  its own prompt as usual. The hook can only answer a prompt you answered.
+- **Who can reach you.** `TELEGRAM_ALLOWED_CHAT_IDS` and
+  `DISCORD_FROM_USER_IDS` limit whose messages reach the glasses; Discord
+  replies go out with mentions switched off.
+- **A trusted network.** The phone and the Spark reach the dev server over the
+  LAN or Tailscale. `/halo/ask`, `/halo/stt` and `/notify` accept LAN
+  requests; `/halo/assist`, `/halo/outcome` and `/halo/items` answer only the
+  laptop. It is a demo server, not something to expose to the internet.
 
-1. Open **http://localhost:4173/tracker.html** on the laptop. Use localhost,
-   because the webcam needs a secure context.
-2. Press **F** for fullscreen and enter your monitor's width in cm under Setup.
-3. Optionally calibrate (mode 4), then press **9** for Halo.
+## What is verified
 
-### Filming the demo
+- **Runs:** `npm test` (157 tests: Halo state and cards, gestures, input
+  routing, the server endpoints, the hub, Telegram and Discord against fake
+  APIs, the hook, calibration, projection), typecheck and build. The Claude
+  Code hook end to end on a real dev server, also from another machine's
+  address.
+- **Not yet:** anything on the real G2 glasses (frame rate, nod and shake
+  thresholds, the microphone format, ring vs temple input), the Telegram and
+  Discord bots against the real services, a real Claude Code session through
+  the hook, and the packaged `.ehpk` on a phone. The base spatialG2 tracking
+  has run in Chrome with a real face, but its calibration hasn't run on the
+  glasses either.
 
-Open **http://localhost:4173/capture.html** next to the tracker. It shows a
-camera with the glasses' HUD laid over it (green, additive, timed to what the
-glasses confirm) and records it to a video file. Pick the phone as the camera
-(phone-as-webcam), use it as an OBS overlay (`?bg=transparent&ui=0`), or open it
-on the phone over https. Other G2 apps can feed it with `src/capture/tap.ts`.
-Details: [docs/CAPTURE.md](docs/CAPTURE.md).
+## Setup reference
 
-### Controls in Halo
+Slot ids: `chat`, `web`, `repo`, `spark`, `events`. `HALO_LIVE_SLOTS` (comma
+list) hands slots to their live sources; a slot not listed keeps its scripted
+items and live items arrive between them.
+
+### Controls on the laptop
 
 | | glasses | laptop stand-in |
 | --- | --- | --- |
@@ -108,9 +178,14 @@ Details: [docs/CAPTURE.md](docs/CAPTURE.md).
 | start a filming take (halo mode, demo-video script, from T0) | - | G, or `curl -X POST <laptop>:4173/halo/take` |
 | exit | double-tap | - |
 
-## Live sources
+### Filming the demo (capture page)
 
-Slot ids: `chat`, `web`, `repo`, `spark`, `events`.
+Open **http://localhost:4173/capture.html** next to the tracker. It shows a
+camera with the glasses' HUD laid over it (green, additive, timed to what the
+glasses confirm) and records it to a video file. Pick the phone as the camera
+(phone-as-webcam), use it as an OBS overlay (`?bg=transparent&ui=0`), or open it
+on the phone over https. Other G2 apps can feed it with `src/capture/tap.ts`.
+Details: [docs/CAPTURE.md](docs/CAPTURE.md).
 
 ### Demo scripts
 
@@ -225,10 +300,10 @@ works on a laptop with no public address.
 5. `npm run dev`. The log says `telegram: listening as @halo_g2_bot …`, or
    what is wrong. Messages from the last 10 minutes show up at once.
 
-With the token set, the chat slot plays no scripted items (the demo-video
-timeline keeps everything else). `HALO_LIVE_SLOTS=repo,chat` does the same and
-also keeps the chat slot free while the token is missing. Without either, the
-scripted Maya messages play as before.
+`HALO_LIVE_SLOTS=repo,chat` hands the chat slot to Telegram: no scripted chat
+items, only real messages. Without `chat` in that list, Telegram messages
+arrive between the scripted ones, so the demo-video timeline still plays its
+Maya messages on cue.
 
 Only one program can read a bot at a time: a second dev server (or a webhook
 set on the bot) makes Telegram answer 409, and the log says so.
@@ -275,29 +350,27 @@ the users Confetti Bot listens to.
    ```
 
 The dev server log says `discord: signed in as … (user id …)` when it works,
-or what is wrong (token, channel, permissions). Without these variables the slot keeps
-its mock suggestions.
+or what is wrong (token, channel, permissions). `HALO_LIVE_SLOTS=…,events`
+hands the slot to Discord; otherwise its posts arrive between the scripted
+picks. Without these variables the slot keeps its scripted picks.
 
-## Without glasses
 
-Press **M** for the simulated head (the mouse is where you look) and open
-`glasses.html` in a second tab as a stand-in phone. The HUD preview in the
-side panel shows the exact frame the glasses would get. `npm test` and
-`npm run smoke` cover the logic and a headless run of the page.
+### Packaged app (`.ehpk`)
 
-## Safety
+The demo runs by QR sideload, but the glasses client can also be packaged as an
+Even Hub app. It asks for the laptop's address on the phone screen (default
+baked in at build time) and keeps it.
 
-- API keys never leave the laptop. `/halo/assist` answers only the laptop
-  itself.
-- Nothing is sent anywhere on its own. A reply, a reaction or a permission
-  goes out only when you tap, nod or pick it. Mock items report back to the
-  mock source; live items go back to their source.
-- The Claude Code hook can only answer a prompt you answered on the glasses.
-  Anything else leaves Claude Code's own prompt in place.
-- Discord replies are posted with mentions switched off.
-- Telegram: set `TELEGRAM_ALLOWED_CHAT_IDS`, or anyone who finds the bot can
-  put a card on your glasses (the log names every new chat).
-- The dev server is for a network you trust: `/notify`, `/halo/ask` and
-  `/halo/stt` accept requests from the LAN, so that the phone and the Spark
-  can reach them. `/halo/assist`, `/halo/outcome` and `/halo/items` answer
-  the laptop only.
+```bash
+HALO_SERVER=http://<laptop as the phone reaches it>:4173 npm run ehpk    # → halo.ehpk
+```
+
+It needs the Even Hub CLI on the PATH. Packing is offline and needs no
+account; uploading (`evenhub login`, `evenhub create`) is a separate step.
+Untested on a phone.
+
+### Without glasses
+
+Press **M** for the simulated head and open `glasses.html` in a second tab as a
+stand-in phone. `npm test` and `npm run smoke` cover the logic and a headless
+run of the page.

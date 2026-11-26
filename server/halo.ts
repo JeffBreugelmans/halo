@@ -188,8 +188,20 @@ export function assistHandler(run: typeof assist = assist) {
   }
 }
 
+/**
+ * The packaged glasses app (.ehpk) is not served by the laptop, so its upload
+ * is cross-origin. Let it read the answer when its origin is not an ordinary
+ * web site (a file:// or app scheme sends "null" or a custom scheme); a web
+ * page from elsewhere still can't read transcripts.
+ */
+function appCors(req: IncomingMessage, res: ServerResponse) {
+  const o = req.headers.origin
+  if (o && (o === 'null' || !/^https?:\/\//.test(o))) res.setHeader('Access-Control-Allow-Origin', o)
+}
+
 export function sttHandler(run: typeof transcribe = transcribe) {
   return async (req: IncomingMessage, res: ServerResponse) => {
+    appCors(req, res)
     if (req.method !== 'POST') return reply(res, 405, { error: 'POST' })
     const url = new URL(req.url ?? '/', 'http://halo')
     const format = url.searchParams.get('format') === 'webm' ? 'webm' : 'pcm16'

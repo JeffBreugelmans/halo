@@ -12,6 +12,10 @@
  *     uploads what it heard to the laptop's /halo/stt, and passes the
  *     transcript back (the tracker sends { t: 'mic', on }).
  *
+ * As a packaged Even Hub app (`npm run ehpk`) the page is not served by the
+ * laptop, so it asks for the laptop's address on the phone screen (default
+ * baked in at build time from HALO_SERVER) and keeps it in localStorage.
+ *
  * In a plain desktop browser, SDK 0.0.14 hands back a stub bridge whose calls
  * fail (create=1, every push fails) rather than hanging as the headgames notes
  * describe for older versions. The relay part still works, so a second
@@ -55,9 +59,45 @@ function note(msg: string) {
   console.log('[glasses]', msg)
 }
 
+const PACKAGED = import.meta.env.MODE === 'ehpk'
+const SERVER_KEY = 'spatialg2.server'
+/** '' = the host that served this page (QR sideload); else http://laptop:4173. */
+const server = pickServer()
+
+function pickServer(): string {
+  const q = new URLSearchParams(location.search).get('server')
+  let saved = ''
+  try { saved = localStorage.getItem(SERVER_KEY) ?? '' } catch { /* private mode */ }
+  return cleanServer(q ?? '') || (PACKAGED ? cleanServer(saved) || cleanServer(import.meta.env.VITE_HALO_SERVER ?? '') : '')
+}
+
+/** "192.168.1.5:4173" / "http://laptop:4173/" → "http://…:4173", or '' if unusable. */
+function cleanServer(s: string): string {
+  const t = s.trim()
+  if (!t) return ''
+  try {
+    const u = new URL(/^https?:\/\//.test(t) ? t : `http://${t}`)
+    return `${u.protocol}//${u.host}`
+  } catch { return '' }
+}
+
+function serverForm() {
+  const box = document.getElementById('server-box')
+  if (!box) return
+  box.hidden = !PACKAGED && !server
+  const input = el('server-input') as HTMLInputElement
+  input.value = server
+  el('server-save').onclick = () => {
+    const v = cleanServer(input.value)
+    if (!v) { note('laptop address? e.g. 192.168.1.20:4173'); return }
+    try { localStorage.setItem(SERVER_KEY, v) } catch { /* ignore */ }
+    location.reload()
+  }
+}
+
 const link = new RelayLink<ToGlasses, ToTracker>('glasses', onMessage, state => {
   if (state === 'open') link.send({ t: 'status', bridge: bridge ? 'ready' : 'waiting' })
-})
+}, server)
 
 function onMessage(m: ToGlasses) {
   switch (m.t) {
@@ -143,7 +183,7 @@ function concat(parts: Uint8Array[]): Uint8Array {
 async function uploadSpeech(pcm: Uint8Array) {
   if (pcm.length < 1000) { link.send({ t: 'speech', error: 'no audio' }); return }
   try {
-    const res = await fetch(`${HALO_STT_PATH}?format=pcm16&rate=${MIC_RATE}`, { method: 'POST', body: pcm as BodyInit })
+    const res = await fetch(`${server}${HALO_STT_PATH}?format=pcm16&rate=${MIC_RATE}`, { method: 'POST', body: pcm as BodyInit })
     const j = (await res.json()) as { text?: string; error?: string; offline?: boolean }
     link.send(j.text !== undefined ? { t: 'speech', text: j.text } : { t: 'speech', error: j.offline ? 'no OPENAI_API_KEY' : j.error ?? `stt ${res.status}` })
   } catch (e) {
@@ -156,6 +196,8 @@ function forward(kind: GlassesInput, source: InputSource = 'unknown') {
 }
 
 async function boot() {
+  serverForm()
+  if (server) note(`laptop: ${server}`)
   note('waiting for bridge…')
   bridge = await waitForEvenAppBridge()
   note('bridge ready')

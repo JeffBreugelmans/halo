@@ -48,7 +48,15 @@ filming take (halo mode, film script, T0).
   endpoints answer 503 `{offline:true}` and the cards use the mocks' fallbacks.
 - **Jeff's to-do list** is [TODO-JEFF.md](TODO-JEFF.md). Keep it current when
   you add something only he can do (keys, accounts, device checks, filming).
-- **Verified here:** `npm test` (148 tests incl. halo, gestures, routing,
+- **Live slots:** a bot (Telegram, Discord) takes its slot from the scripts only
+  when `HALO_LIVE_SLOTS` lists it; otherwise its items arrive between the
+  scripted ones (so the film script keeps its Maya and Confetti beats). A
+  `/halo/ask` item always takes its slot.
+- **Packaged app:** `npm run ehpk` (scripts/pack-ehpk.mjs, `vite build --mode
+  ehpk` → dist-ehpk, app.json, `evenhub pack`). The glasses page takes the
+  laptop address from `?server=`, localStorage or `HALO_SERVER` at build time.
+  Untested on a phone; `/halo/stt` allows non-web origins for it.
+- **Verified here:** `npm test` (157 tests incl. halo, gestures, routing,
   server, hub, Discord with a fake API, the hook mapping), typecheck, build,
   and on a real dev server: assist and stt 503 offline, `/notify?slot=repo`
   delivered, and the hook end to end (hook → `/halo/ask` → a stand-in tracker
@@ -227,6 +235,7 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `server/hub.ts` | `HaloHub` for live items; `/halo/ask` (blocking, LAN), `/halo/outcome` and `/halo/items` (loopback) |
 | `server/discord.ts` | Discord REST polling source for the events slot (Confetti Bot's format); keep/skip → reactions, spoken reply → reply |
 | `server/telegram.ts` | Telegram long-polling source for the chat slot; the reply he picks or speaks → sendMessage to that chat |
+| `scripts/pack-ehpk.mjs`, `app.json` | `npm run ehpk`: the glasses client as an Even Hub package (needs the evenhub CLI) |
 | `scripts/telegram-check.mjs` | `npm run telegram:check`: token check and chat ids, read-only (stop the dev server first) |
 | `scripts/halo-hook.mjs` | Claude Code PermissionRequest / Stop hook that asks on the glasses; example config in docs/claude-code-hooks.example.json |
 | `src/tracker/main.ts` | Tracker page: loop, sim head, overlay (head cursor, targets, footprint), map/doc stage, HUD preview, wall map, settings, input routing |

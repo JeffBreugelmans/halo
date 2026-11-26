@@ -15,6 +15,8 @@
  *   DISCORD_KEEP_EMOJI          reaction for keep (default ✅)
  *   DISCORD_SKIP_EMOJI          reaction for skip (default ❌)
  *   DISCORD_LOOKBACK_HOURS      on start, show unreviewed messages this recent (default 48)
+ *   HALO_LIVE_SLOTS             list events here to hand the slot to Discord (no scripted
+ *                               picks then); without it Discord posts arrive between them
  *   DISCORD_FROM_USER_IDS       only take messages from these authors (e.g. Confetti
  *                               Bot's user id), so chat in the channel stays off the glasses
  * Without the token or the channel nothing starts, and the slot keeps its mock items.
@@ -50,6 +52,8 @@ export interface DiscordConfig {
   pollMs: number
   lookbackMs: number
   fromIds: Set<string> | null
+  /** The slot is listed in HALO_LIVE_SLOTS: Discord owns it and scripts stay out. */
+  claim: boolean
 }
 
 const ids = (v?: string) => {
@@ -61,14 +65,16 @@ export function discordConfig(env: Record<string, string | undefined>): DiscordC
   const token = env.DISCORD_BOT_TOKEN?.trim()
   const channelId = env.DISCORD_EVENTS_CHANNEL_ID?.trim()
   if (!token || !channelId) return null
+  const slot = env.DISCORD_SLOT?.trim() || 'events'
   return {
     token, channelId,
-    slot: env.DISCORD_SLOT?.trim() || 'events',
+    slot,
     keepEmoji: env.DISCORD_KEEP_EMOJI?.trim() || '✅',
     skipEmoji: env.DISCORD_SKIP_EMOJI?.trim() || '❌',
     pollMs: Math.max(2, Number(env.DISCORD_POLL_SEC) || 5) * 1000,
     lookbackMs: Math.max(1, Number(env.DISCORD_LOOKBACK_HOURS) || 48) * 3600_000,
     fromIds: ids(env.DISCORD_FROM_USER_IDS),
+    claim: (env.HALO_LIVE_SLOTS ?? '').split(',').map(s => s.trim()).includes(slot),
   }
 }
 
@@ -157,7 +163,7 @@ export class DiscordSource {
   ) {}
 
   start() {
-    this.hub.sources[this.cfg.slot] = 'discord'
+    if (this.cfg.claim) this.hub.sources[this.cfg.slot] = 'discord'
     void this.loop()
   }
 

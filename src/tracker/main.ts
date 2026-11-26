@@ -33,7 +33,7 @@ import { docHudItems, markdownToHtml, noteLines, termsIn, type DocGeom } from '.
 import { CALIB_POINTS, PoseHistory, glyphCentre, judgeCalibration, solveCalibration, type CalibSample } from './calib'
 import { route } from './routing'
 import { Halo, type AssistFn } from './halo'
-import { MockFeed } from './haloSources'
+import { MockFeed, SCRIPTS, scriptById } from './haloSources'
 import { HeadGestures } from './gesture'
 import planMd from '../../docs/PLAN.md?raw'
 import readmeMd from '../../README.md?raw'
@@ -56,6 +56,8 @@ interface Settings {
   sim: boolean
   /** Halo: nod = yes, shake = no on an open card. */
   gestures: boolean
+  /** Halo demo timeline (haloSources.ts SCRIPTS). */
+  haloScript: string
   mode: Mode
   aim: HudModel['aim']
   pins: Vec3[]
@@ -77,6 +79,7 @@ const DEFAULTS: Settings = {
   footprint: true,
   sim: false,
   gestures: true,
+  haloScript: 'tour',
   mode: 'test',
   aim: { yaw: 0, pitch: 0, roll: 0 },
   pins: [],
@@ -153,6 +156,7 @@ const assistFn: AssistFn = async r => {
   return res.json()
 }
 const halo = new Halo(assistFn, new MockFeed())
+halo.feed?.use(settings.haloScript)
 /** Slot → live source name (from the server), shown in the side panel. */
 let haloSources: Record<string, string> = {}
 
@@ -252,6 +256,10 @@ function onGlassesMessage(m: ToTracker | Notify | HaloPush) {
       break
     case 'haloGone':
       halo.remove(m.id, now, m.why)
+      break
+    case 'haloTake':
+      startTake(m.script)
+      note('halo: take started remotely')
       break
     case 'mic':
       micState = m.on ? (m.ok ? 'listening (glasses)' : 'failed to open') : `closed · ${m.bytes ?? 0} B${m.bytesPerSec ? ` · ${Math.round(m.bytesPerSec)} B/s` : ''}`
@@ -376,9 +384,19 @@ function panelScroll(id: string, dir: 1 | -1) {
 
 function restartHalo() {
   haloStarted = true
+  halo.feed?.use(settings.haloScript)
   halo.reset(performance.now())
   void fetchHaloItems()
-  note('halo: demo timeline started')
+  note(`halo: ${halo.feed?.script.label ?? 'demo'} started`)
+}
+
+/** One key (G), or POST /halo/take, starts a filming take: halo mode, the film script, from T0. */
+function startTake(script = 'film') {
+  settings.haloScript = scriptById(script).id
+  saveSettings()
+  el<HTMLSelectElement>('set-halo-script').value = settings.haloScript
+  if (settings.mode !== 'halo') { haloStarted = true; setMode('halo') }
+  restartHalo()
 }
 
 async function haloSpeech(text: string | null, error?: string) {
@@ -1137,6 +1155,10 @@ function bindSettings() {
   el('notify-url').textContent = `curl -d "build passed" "http://${location.host}/notify?from=CI"`
   el('halo-url').textContent = `curl -d "tests pass, open a PR?" "http://${location.host}/notify?from=Claude%20Code&slot=repo"`
   el('btn-halo-restart').addEventListener('click', restartHalo)
+  const pick = el<HTMLSelectElement>('set-halo-script')
+  for (const s of SCRIPTS) pick.add(new Option(s.label, s.id))
+  pick.value = settings.haloScript
+  pick.addEventListener('change', () => { settings.haloScript = pick.value; saveSettings(); restartHalo() })
   const say = el<HTMLInputElement>('halo-say')
   say.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || !say.value.trim()) return
@@ -1172,6 +1194,7 @@ document.addEventListener('keydown', e => {
   else if (mode === 'halo' && (e.key === 'y' || e.key === 'x')) { if (halo.gesture(e.key === 'y' ? 'nod' : 'shake', performance.now(), true)) note(`halo: ${e.key === 'y' ? 'nod' : 'shake'} (key)`) }
   else if (mode === 'halo' && e.key === 'n') { const it = halo.feed?.skip(performance.now()); if (it) halo.add(it) }
   else if (mode === 'halo' && e.key === 'r') restartHalo()
+  else if (e.key === 'g') startTake()
   else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault()
     const dir = e.key === 'ArrowUp' ? -1 : 1

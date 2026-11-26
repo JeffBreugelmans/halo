@@ -92,11 +92,29 @@ and drafts, and typed text stands in for speech.
 | yes / no | nod / shake | Y / X |
 | talk to Claude about the item | hold, speak, release | hold T (laptop mic), or type in the Halo box |
 | next demo item / restart the demo | - | N / R |
+| start a filming take (halo mode, demo-video script, from T0) | - | G, or `curl -X POST <laptop>:4173/halo/take` |
 | exit | double-tap | - |
 
 ## Live sources
 
 Slot ids: `chat`, `web`, `repo`, `spark`, `events`.
+
+### Demo scripts
+
+The mock slots play one of two timelines, picked under Halo in the side panel:
+
+- **quick tour (35 s):** everything arrives early, and answers get follow-ups.
+- **demo video (4 min):** the staged timeline from the demo video script.
+  Maya's second message is scripted at 215 s instead of following your reply,
+  and the repo slot is left to the live Claude Code session.
+
+**G** starts a take: it switches to Halo, picks the demo-video script and
+starts the clock. The keys only work while the tracker has focus, so to start
+a take from somewhere else (the Spark, a phone), POST to `/halo/take`:
+
+```bash
+curl -X POST http://<laptop>:4173/halo/take     # {"trackers":1}; ?script=tour for the other one
+```
 
 ### Ask and wait: `/halo/ask`
 

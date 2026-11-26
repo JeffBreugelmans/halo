@@ -59,6 +59,7 @@ export const HALO_ASK_PATH = '/halo/ask'
 export const HALO_OUTCOME_PATH = '/halo/outcome'
 export const HALO_ITEMS_PATH = '/halo/items'
 export const HALO_HOOK_PATH = '/halo/hook.mjs'
+export const HALO_TAKE_PATH = '/halo/take'
 
 /** What Jeff did with an item. 'send' carries a reply (or the choice he picked). */
 export type Outcome =
@@ -83,6 +84,7 @@ export interface ExtItem {
 export type HaloPush =
   | { t: 'haloItem'; item: ExtItem }
   | { t: 'haloGone'; id: string; why: string }
+  | { t: 'haloTake'; script?: string }
 
 /** GET /halo/items: items still waiting, and which slots have a live source. */
 export interface HaloItems { items: ExtItem[]; sources: Record<string, string> }

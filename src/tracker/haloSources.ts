@@ -91,6 +91,64 @@ export const SCRIPT: Script[] = [
   },
 ]
 
+/**
+ * The demo video's staged timeline (docs: "Halo demo video script"). From R or
+ * G: one chat item, a burst of three event picks, then one harder item at a
+ * time, and Maya's second message while he is away. The repo slot has nothing
+ * scripted: the live Claude Code session on the Spark fills it (asks at about
+ * 150, 175 and 200 s, set by the prompt sent at T0).
+ */
+export const FILM_SCRIPT: Script[] = [
+  {
+    afterMs: 8000, slot: 'chat', from: 'Maya',
+    text: 'Are we still on for the demo dry run Thursday? I can do 3 or 5 pm.',
+    fallback: { summary: 'Maya asks if Thursday still works, 3 or 5 pm.', drafts: ['Yes, 3 pm works', '5 pm is better for me', 'Can we move it to Friday?'] },
+  },
+  {
+    afterMs: 40000, slot: 'events', from: 'Conference Confetti',
+    text: 'AWE EU 2027 in Amsterdam. XR builders and buyers, strong demo floor.', meta: 'Jun 9-11 · Amsterdam · match 92%',
+  },
+  {
+    afterMs: 40600, slot: 'events', from: 'Conference Confetti',
+    text: 'Sonar+D Barcelona. Music tech and creative AI track.', meta: 'Jun 17-19 · Barcelona · match 71%',
+  },
+  {
+    afterMs: 41200, slot: 'events', from: 'Festival Confetti',
+    text: 'Lowlands. Big crowd, little tech programme.', meta: 'Aug 20-22 · Biddinghuizen · match 38%',
+  },
+  {
+    afterMs: 75000, slot: 'web', from: 'jeffxr.com bot',
+    text: 'A visitor asks whether you take AR consulting for retail. My draft: Yes, Jeff does XR strategy and prototypes for retail. Want me to book a call?',
+    fallback: { summary: 'Visitor asks about AR retail consulting. Bot has a draft.', drafts: ['Send the bot draft', 'Yes, and share my calendar link', 'Ask what their timeline is'] },
+  },
+  {
+    afterMs: 110000, slot: 'spark', from: 'DGX Spark',
+    text: 'Fine-tune run 3 finished. Eval 71.2%, up 4.1 points. Start run 4 with learning rate 2e-5, about 3 hours?',
+    fallback: { summary: 'Run 3 done, eval up 4.1 points. Start run 4?', drafts: ['Start run 4', 'Wait, send me the eval report', 'Stop here for today'] },
+  },
+  {
+    afterMs: 215000, slot: 'chat', from: 'Maya',
+    text: 'Great, see you Thursday at 3. Should I bring the second pair of glasses?',
+    fallback: { summary: 'Maya asks if she should bring the second glasses.', drafts: ['Yes please', 'No need, I have two'] },
+  },
+]
+
+export interface DemoScript {
+  id: string
+  label: string
+  items: Script[]
+  /** Mock replies after an answer (followUp). Off when the script stages them itself. */
+  followUps: boolean
+}
+
+/** Selectable timelines; the first is the default. */
+export const SCRIPTS: DemoScript[] = [
+  { id: 'tour', label: 'quick tour (35 s)', items: SCRIPT, followUps: true },
+  { id: 'film', label: 'demo video (4 min)', items: FILM_SCRIPT, followUps: false },
+]
+
+export const scriptById = (id: string | undefined): DemoScript => SCRIPTS.find(s => s.id === id) ?? SCRIPTS[0]
+
 /** Follow-ups a mock source sends after an outcome, to keep the demo alive. */
 export function followUp(item: HaloItem, o: Outcome): (Omit<HaloItem, 'id' | 'at'> & { afterMs: number }) | null {
   if (item.slot === 'repo' && o.do === 'send' && /pr|pull/i.test(o.text)) {
@@ -110,8 +168,9 @@ export function followUp(item: HaloItem, o: Outcome): (Omit<HaloItem, 'id' | 'at
   return null
 }
 
-/** Mock feed: plays SCRIPT on a clock and queues follow-ups. */
+/** Mock feed: plays a demo script on a clock and queues follow-ups. */
 export class MockFeed {
+  script: DemoScript = SCRIPTS[0]
   /** Slots with a live source: their scripted items are left out. */
   live = new Set<string>()
   private start = 0
@@ -121,11 +180,16 @@ export class MockFeed {
 
   restart(now: number) { this.start = now; this.next = 0; this.later = [] }
 
+  /** Switch timelines; takes effect from the next restart. */
+  use(id: string) { this.script = scriptById(id) }
+
+  private get items() { return this.script.items }
+
   /** Items due by `now`. Wall-clock ms, so it survives frame-rate changes. */
   due(now: number): HaloItem[] {
     const out: HaloItem[] = []
-    while (this.next < SCRIPT.length && now - this.start >= SCRIPT[this.next].afterMs) {
-      const s = SCRIPT[this.next++]
+    while (this.next < this.items.length && now - this.start >= this.items[this.next].afterMs) {
+      const s = this.items[this.next++]
       if (!this.live.has(s.slot)) out.push(this.make(s, now))
     }
     for (const l of [...this.later]) if (now >= l.due) { out.push(l); this.later.splice(this.later.indexOf(l), 1) }
@@ -134,16 +198,16 @@ export class MockFeed {
 
   /** The next scripted item right away (N on the laptop). */
   skip(now: number): HaloItem | null {
-    while (this.next < SCRIPT.length && this.live.has(SCRIPT[this.next].slot)) this.next++
-    return this.next < SCRIPT.length ? this.make(SCRIPT[this.next++], now) : null
+    while (this.next < this.items.length && this.live.has(this.items[this.next].slot)) this.next++
+    return this.next < this.items.length ? this.make(this.items[this.next++], now) : null
   }
 
   report(item: HaloItem, o: Outcome, now: number) {
-    const f = followUp(item, o)
+    const f = this.script.followUps ? followUp(item, o) : null
     if (f) this.later.push({ ...this.make(f, now + f.afterMs), due: now + f.afterMs })
   }
 
-  get remaining() { return SCRIPT.length - this.next }
+  get remaining() { return this.items.length - this.next }
 
   private make(s: Omit<HaloItem, 'id' | 'at'> & { afterMs?: number }, at: number): HaloItem {
     const { afterMs: _ignored, ...rest } = s

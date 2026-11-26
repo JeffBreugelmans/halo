@@ -17,6 +17,10 @@
  * set). Items go to trackers over the relay as { t: 'haloItem' } and are taken
  * back with { t: 'haloGone' }.
  *
+ *   POST /halo/take     start a filming take on every open tracker (halo mode,
+ *                       the demo-video script, from T0), e.g. from the Spark
+ *                       right before it sends the agent its prompt. ?script=tour
+ *                       picks another timeline.
  *   GET  /halo/hook.mjs the Claude Code hook script, so a remote machine (the
  *                       Spark) can fetch it: curl -o halo-hook.mjs http://<laptop>:4173/halo/hook.mjs
  *
@@ -168,5 +172,15 @@ export function hookFileHandler(path = new URL('../scripts/halo-hook.mjs', impor
     res.statusCode = 200
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
     res.end(req.method === 'HEAD' ? undefined : body)
+  }
+}
+
+/** POST /halo/take[?script=film]: restart the demo on the trackers, for filming takes. */
+export function takeHandler(push: (m: HaloPush) => number) {
+  return (req: IncomingMessage, res: ServerResponse) => {
+    if (req.method !== 'POST') return reply(res, 405, { error: 'POST' })
+    const script = new URL(req.url ?? '/', 'http://halo').searchParams.get('script')?.slice(0, 20) || undefined
+    const trackers = push({ t: 'haloTake', script })
+    reply(res, trackers ? 200 : 503, { trackers })
   }
 }

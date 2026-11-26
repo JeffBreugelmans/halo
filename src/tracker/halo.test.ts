@@ -4,7 +4,7 @@ import { GLYPH, composeFrame } from '../shared/hud'
 import type { AssistRequest } from '../shared/protocol'
 import { screenPoint, type HudModel, type ScreenSetup } from './geometry'
 import { DWELL_MS, GESTURE_AFTER_MS, Halo, RELEASE_MS, SEEN_MS, matchChoice, type AssistFn } from './halo'
-import { MockFeed, SCRIPT, SLOTS, followUp, type HaloItem } from './haloSources'
+import { FILM_SCRIPT, MockFeed, SCRIPT, SCRIPTS, SLOTS, followUp, type HaloItem } from './haloSources'
 import { HeadGestures } from './gesture'
 
 const hud: HudModel = { hfovDeg: 25, aim: { yaw: 0, pitch: 0, roll: 0 }, eyeOffset: [0, 0, 0] }
@@ -264,7 +264,7 @@ describe('halo away list', () => {
 describe('halo cards fit the display', () => {
   it('composes every scripted item without dropping a line', () => {
     const h = setup()
-    for (const s of SCRIPT) h.add({ ...s, id: s.slot + s.afterMs, at: 0 })
+    for (const s of [...SCRIPT, ...FILM_SCRIPT]) h.add({ ...s, id: s.slot + s.afterMs + s.from, at: 0 })
     for (const def of SLOTS) {
       const t = open(h, def.id, 10_000 * (SLOTS.indexOf(def) + 1))
       const items = h.card()
@@ -291,6 +291,22 @@ describe('mock feed', () => {
     f.report(first[0], { do: 'send', text: 'Yes, 3 pm works' }, 6000)
     expect(f.due(6000 + 14_000).some(i => i.from === 'Maya' && /glasses/.test(i.text))).toBe(false)
     expect(f.due(6000 + 15_000).some(i => i.from === 'Maya' && /glasses/.test(i.text))).toBe(true)
+  })
+
+  it('plays the demo-video timeline with no follow-ups and nothing in the repo slot', () => {
+    const f = new MockFeed()
+    f.use('film')
+    f.restart(0)
+    expect(f.due(7999)).toEqual([])
+    expect(f.due(8000).map(i => i.from)).toEqual(['Maya'])
+    expect(f.due(41_200).map(i => i.slot)).toEqual(['events', 'events', 'events'])
+    f.report({ id: 'm1', slot: 'chat', from: 'Maya', text: 'x', at: 0 }, { do: 'send', text: 'Yes, 3 pm works' }, 9000)
+    const rest = f.due(300_000)
+    expect(rest.map(i => i.slot)).toEqual(['web', 'spark', 'chat'])
+    expect(rest.at(-1)!.text).toContain('second pair of glasses')
+    expect(FILM_SCRIPT.some(s => s.slot === 'repo')).toBe(false)
+    f.use('nope')
+    expect(f.script).toBe(SCRIPTS[0])
   })
 
   it('follows up on the repo agent only when you asked for the PR', () => {

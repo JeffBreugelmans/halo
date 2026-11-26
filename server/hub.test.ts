@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { HaloPush } from '../src/shared/protocol'
-import { HaloHub, askHandler, hookFileHandler, itemsHandler, outcomeHandler, parseAsk } from './hub'
+import { HaloHub, askHandler, hookFileHandler, itemsHandler, outcomeHandler, parseAsk, takeHandler } from './hub'
 
 const SLOTS = ['chat', 'web', 'repo', 'spark', 'events']
 
@@ -103,5 +103,17 @@ describe('halo hub', () => {
     const res = await fetch(`http://127.0.0.1:${(http.address() as AddressInfo).port}/halo/hook.mjs`)
     expect(res.headers.get('content-type')).toContain('javascript')
     expect(await res.text()).toContain('PermissionRequest')
+  })
+
+  it('starts a filming take on the open trackers', async () => {
+    const sent: HaloPush[] = []
+    let open = 1
+    http = createServer(takeHandler(m => { sent.push(m); return open }) as never)
+    await new Promise<void>(r => http!.listen(0, '127.0.0.1', r))
+    const base = `http://127.0.0.1:${(http.address() as AddressInfo).port}/halo/take`
+    expect(await (await fetch(base, { method: 'POST' })).json()).toEqual({ trackers: 1 })
+    open = 0
+    expect((await fetch(`${base}?script=tour`, { method: 'POST' })).status).toBe(503)
+    expect(sent).toEqual([{ t: 'haloTake', script: undefined }, { t: 'haloTake', script: 'tour' }])
   })
 })

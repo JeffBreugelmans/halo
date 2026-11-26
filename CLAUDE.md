@@ -33,12 +33,16 @@ The hook is built for Claude Code on Jeff's **DGX Spark**: it fetches itself
 from `GET /halo/hook.mjs`, `--install` writes the hooks with `HALO_URL` baked
 in, `--test` sends a fake prompt. `HALO_LIVE_SLOTS=repo` keeps mocks out of
 that slot from the start (README, "Claude Code on the glasses").
+Demo timelines: `SCRIPTS` in haloSources.ts, `tour` (default, with
+follow-ups) and `film` (the demo video's staged timeline, no follow-ups, no
+repo items). Picked in the side panel; **G** or `POST /halo/take` starts a
+filming take (halo mode, film script, T0).
 
 - **Keys** go in `.env.local` (git-ignored by `*.local`): `ANTHROPIC_API_KEY`,
   `OPENAI_API_KEY`; optional `HALO_MODEL` (default `claude-opus-5-5`),
   `HALO_STT_MODEL` (default `whisper-1`), `HALO_STT_LANG`. Without them the
   endpoints answer 503 `{offline:true}` and the cards use the mocks' fallbacks.
-- **Verified here:** `npm test` (138 tests incl. halo, gestures, routing,
+- **Verified here:** `npm test` (140 tests incl. halo, gestures, routing,
   server, hub, Discord with a fake API, the hook mapping), typecheck, build,
   and on a real dev server: assist and stt 503 offline, `/notify?slot=repo`
   delivered, and the hook end to end (hook → `/halo/ask` → a stand-in tracker

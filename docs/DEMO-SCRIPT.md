@@ -56,6 +56,11 @@ differences on camera:
 
 Beats 1, 3, 4, 6 and 8 to 12 are as on the long page, trimmed to fit.
 
+Optional in beat 4 or 5 (Nov 26): the replies on a chat card are numbered 1
+to 3. Instead of the ring swipe, hold and say "two" (the ◆ moves, nothing
+sends), then nod; or "two, warmer" in beat 5 picks and rewrites in one go.
+VO: "I don't read a reply out. I say its number."
+
 ## New beats, shot by shot
 
 POV is the head camera with the HUD drawn over it (capture.html). A is over

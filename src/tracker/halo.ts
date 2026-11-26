@@ -474,8 +474,14 @@ export class Halo {
 
   /** Option labels and what each does, for the open card. */
   options(): { label: string; outcome: Outcome }[] {
-    const st = this.current(), def = this.open
-    if (!st || !def) return []
+    const st = this.current()
+    return st ? this.optionsFor(st) : []
+  }
+
+  /** The options an item's card shows. */
+  private optionsFor(st: ItemState): { label: string; outcome: Outcome }[] {
+    const def = this.slots.find(s => s.id === st.item.slot)
+    if (!def) return []
     if (def.kind === 'queue') return [{ label: 'keep', outcome: { do: 'approve' } }, { label: 'skip', outcome: { do: 'skip' } }]
     const send = (d: string) => ({ label: d, outcome: { do: 'send', text: d } as Outcome })
     const dismiss = { label: 'dismiss', outcome: { do: 'skip' } as Outcome }
@@ -682,6 +688,10 @@ export class Halo {
       this.toast = { text: error ? `no speech: ${error}` : "didn't catch that", until: now + TOAST_MS }
       return
     }
+    // "three", "number 2, shorter": pick a numbered reply by voice (and maybe
+    // rewrite it). Picking only moves the ◆; a nod or tap still sends it.
+    const num = this.kind(st.item.slot) !== 'queue' ? pickNumber(said) : null
+    if (num) return this.pickByNumber(st, num, said, now)
     // A queue card takes a word, not a conversation: no Claude, and it waits
     // behind "keeping... tap to cancel" / "tap to undo" in case it was misheard.
     if (this.kind(st.item.slot) === 'queue') {
@@ -699,6 +709,26 @@ export class Halo {
     const draft = pick?.outcome.do === 'send' ? pick.outcome.text : drafts[0]
     if (style && draft && !st.item.choices?.length && this.kind(st.item.slot) === 'chat') return this.revise(st, draft, style, said)
     await this.ask(st, 'talk', said)
+  }
+
+  /** A spoken number on a reply card: select that reply, and rewrite it if a style word came with it. */
+  private async pickByNumber(st: ItemState, num: { n: number; style: string | null }, said: string, now: number) {
+    const sends = (this.current()?.item.id === st.item.id ? this.options() : this.optionsFor(st)).filter(o => o.outcome.do === 'send')
+    const n = Math.min(sends.length, MAX_NUMBERED)
+    if (num.n > n) {
+      this.toast = { text: n ? `only ${n} ${n === 1 ? 'reply' : 'replies'}: say 1${n > 1 ? `-${n}` : ''}` : 'no replies to pick', until: now + TOAST_MS }
+      return
+    }
+    const o = sends[num.n - 1].outcome
+    const draft = o.do === 'send' ? o.text : ''
+    if (num.style && !st.item.choices?.length && this.kind(st.item.slot) === 'chat') {
+      st.lastYou = said
+      st.history.push({ who: 'you', text: said })
+      return this.revise(st, draft, num.style, said)
+    }
+    this.sel = num.n - 1
+    this.selFor = st.item.id
+    this.toast = { text: `${num.n} selected ${GLYPH.mid} nod or tap to send`, until: now + TOAST_MS }
   }
 
   /** "shorter", "warmer"...: rewrite one draft. It goes out only on a tap or nod, like any draft. */
@@ -967,9 +997,14 @@ export class Halo {
     // Options: as many as fit above the hint row, the selected one always shown.
     const room = HINT_ROW - r
     const first = Math.max(0, Math.min(sel - room + 1, opts.length - room))
+    // Replies are numbered 1 to MAX_NUMBERED so he can say "three" instead of
+    // reading one out; more come after them, unnumbered, by swiping.
+    const numbered = def.kind === 'queue' ? 0 : opts.filter(o => o.outcome?.do === 'send').length
     opts.slice(first, first + room).forEach((o, i) => {
-      const mark = first + i === sel ? GLYPH.diamond : GLYPH.bullet
-      line(r + i, `${mark} ${hudSafe(o.label)}`)
+      const k = first + i
+      const mark = k === sel ? GLYPH.diamond : GLYPH.bullet
+      const num = o.outcome?.do === 'send' && k < Math.min(numbered, MAX_NUMBERED) ? `${k + 1} ` : ''
+      line(r + i, `${num}${mark} ${hudSafe(o.label)}`)
     })
 
     const imu = this.pinned && this.imuGestures
@@ -1051,6 +1086,43 @@ export function queueWord(said: string): 'approve' | 'skip' | null {
 function firstWords(text: string, n = 4): string {
   const w = hudSafe(text).split(' ')
   return w.slice(0, n).join(' ') + (w.length > n ? '...' : '')
+}
+
+/** Replies numbered on a card (and so pickable by voice). */
+export const MAX_NUMBERED = 3
+
+const NUM_WORDS: Record<string, number> = {
+  one: 1, first: 1, '1st': 1,
+  two: 2, second: 2, '2nd': 2,
+  three: 3, third: 3, '3rd': 3, tree: 3,
+  four: 4, fourth: 4, '4th': 4, five: 5, fifth: 5, '5th': 5,
+}
+/** Whisper's mishearings that are ordinary words: a number only alone, or after "number" / "option" / "#". */
+const NUM_IF_ALONE: Record<string, number> = { won: 1, to: 2, too: 2, free: 3, for: 4, fore: 4 }
+
+/**
+ * A spoken pick of a numbered reply: "3", "three", "number three", "the third
+ * one", "#3", "option 2", "pick two", with an optional style word after it
+ * ("3, shorter", "two warmer" → that reply, rewritten). Null for anything
+ * else, so "3 pm works for me" is a reply, not a pick: after the number only a
+ * style word, "one" / "please" or nothing may follow.
+ */
+export function pickNumber(said: string): { n: number; style: string | null } | null {
+  const w = said.toLowerCase().replace(/#\s*/g, 'number ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean)
+  let i = 0
+  while (i < w.length && /^(pick|choose|select|use|take|go|with|send|the|reply|draft|answer|okay|ok|um|uh)$/.test(w[i])) i++
+  const prefixed = i < w.length && /^(number|option|no)$/.test(w[i]) && i + 1 < w.length
+  if (prefixed) i++
+  const tok = w[i]
+  if (!tok) return null
+  let n = /^\d$/.test(tok) ? Number(tok) : NUM_WORDS[tok]
+  const rest = w.slice(i + 1).filter(x => !/^(one|please|then|but|and|make|it|a|bit|little)$/.test(x)).join(' ')
+  if (n === undefined && tok in NUM_IF_ALONE && (prefixed || (i === 0 && w.length === 1))) n = NUM_IF_ALONE[tok]
+  if (!n) return null
+  // "the first" alone is fine; a bare "one" with other words ("one more thing") is not a pick.
+  if (!rest) return { n, style: null }
+  const style = reviseStyle(rest)
+  return style ? { n, style } : null
 }
 
 /**

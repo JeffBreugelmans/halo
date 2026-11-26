@@ -22,7 +22,8 @@
  *
  * Around the cards:
  *  launch   the Halo icon in glyphs and one status line, for SPLASH_MS.
- *  setup    first run: aim at the laptop screen (tap), then find each icon.
+ *  setup    first run: aim at the laptop screen (tap), nod once (the tracker
+ *           tunes the nod detector to it; tap skips), then find each icon.
  *           Hold skips it. The demo build starts with it done.
  *  links    each slot shows whether a backend fills it: "× repo" until it is
  *           linked, a ★ flash when it is.
@@ -151,6 +152,7 @@ const WAY: Record<SlotDef['pos'], string> = { left: 'left', right: 'right', topL
 
 type Setup =
   | { step: 'aim' }
+  | { step: 'nod' }
   | { step: 'look'; i: number; since: number | null }
   | { step: 'done'; until: number; skipped: boolean }
 
@@ -229,6 +231,8 @@ export class Halo {
   private splashUntil = 0
   private splashLine = ''
   private setup: Setup | null = null
+  /** Setup asks for one nod after the aim (the tracker turns this off without webcam gestures). */
+  nodStep = true
   private links = new Map<string, SlotLink | null>()
   private flash = new Map<string, number>()
   /** Focus mode is switched on (it only holds items while he is active). */
@@ -335,6 +339,16 @@ export class Halo {
 
   get inSetup() { return this.setup !== null && this.setup.step !== 'done' }
 
+  /** Setup is waiting for one nod (the tracker measures it and calls nodMeasured). */
+  get wantsNod() { return this.setup?.step === 'nod' }
+
+  /** The tracker measured his nod: show what it saw and go on to the icons. */
+  nodMeasured(text: string, now: number) {
+    if (!this.wantsNod) return
+    this.toast = { text: `${GLYPH.star} ${text}`, until: now + 1500 }
+    this.setupNext(now)
+  }
+
   /** Hold during setup: jump to "All set." and tell the tracker it was skipped (it still marks onboarding done). */
   skipSetup(now: number) {
     if (!this.setup || this.setup.step === 'done') return
@@ -346,7 +360,8 @@ export class Halo {
   private setupNext(now: number) {
     const s = this.setup
     if (!s) return
-    const i = s.step === 'aim' ? 0 : s.step === 'look' ? s.i + 1 : this.slots.length
+    if (s.step === 'aim' && this.nodStep) { this.setup = { step: 'nod' }; return }
+    const i = s.step === 'aim' || s.step === 'nod' ? 0 : s.step === 'look' ? s.i + 1 : this.slots.length
     if (i < this.slots.length) this.setup = { step: 'look', i, since: null }
     else { this.setup = { step: 'done', until: now + SETUP_DONE_MS, skipped: false }; this.onSetupDone?.(false) }
   }
@@ -534,7 +549,7 @@ export class Halo {
     if (this.later) { this.cancelLater(now); return true }
     const s = this.setup
     if (s && s.step === 'aim') { if (this.onAim?.() ?? true) this.setupNext(now); return true }
-    if (s && s.step === 'look') { this.setupNext(now); return true }
+    if (s && (s.step === 'look' || s.step === 'nod')) { this.setupNext(now); return true }
     if (this.away) {
       this.pinned = this.slots[this.awaySel].id
       return true
@@ -925,11 +940,19 @@ export class Halo {
       mid(HINT_ROW, 'hold to skip setup')
       return items
     }
+    const of = this.nodStep ? 3 : 2
     if (s.step === 'aim') {
-      mid(0, 'Halo setup 1/2')
+      mid(0, `Halo setup 1/${of}`)
       mid(3, 'Look at the middle of your laptop screen,')
       mid(4, 'then tap.')
       mid(HINT_ROW, 'hold to skip setup')
+      return items
+    }
+    if (s.step === 'nod') {
+      mid(0, `Halo setup 2/${of} ${GLYPH.mid} your nod`)
+      mid(3, "Nod once, the way you'd say yes.")
+      mid(4, 'Small is fine.')
+      mid(HINT_ROW, `tap skips ${GLYPH.mid} hold to skip setup`)
       return items
     }
     const def = this.slots[s.i]
@@ -947,7 +970,7 @@ export class Halo {
     }
     const arrow = indicator(pose, hud, this.anchor(def.id), def.label)
     if (arrow) items.push(arrow)
-    mid(0, `Halo setup 2/2 ${GLYPH.mid} find each icon`)
+    mid(0, `Halo setup ${of}/${of} ${GLYPH.mid} find each icon`)
     const hint = this.toast ? this.toast.text : `look ${WAY[def.pos]}: ${def.label} (${s.i + 1}/${this.slots.length}) ${GLYPH.mid} tap skips`
     mid(HINT_ROW, hint)
     return items

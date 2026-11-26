@@ -459,6 +459,20 @@ describe('head gestures', () => {
     expect(feed(new HeadGestures(), t => [Math.min(25, t / 20), 0], 1200)).toBeNull()
   })
 
+  it('counts a small nod from the raw pose (the filtered one is flattened)', () => {
+    const g = new HeadGestures()
+    let got = null
+    for (let t = 0; t <= 1500 && !got; t += 33) {
+      const raw = -bump(Math.max(0, t - 300), 420, 4.5)
+      got = g.push(t, 0, raw * 0.3, { yaw: 0, pitch: raw })
+    }
+    expect(got).toBe('nod')
+  })
+
+  it('a held look down is not a nod', () => {
+    expect(feed(new HeadGestures(), t => [0, -Math.min(15, t / 20)], 2500)).toBeNull()
+  })
+
   it('waits out its cooldown after a gesture', () => {
     const g = new HeadGestures()
     expect(feed(g, t => [0, -bump(t, 500, 12)], 600)).toBe('nod')
@@ -591,6 +605,9 @@ describe('halo first-run setup', () => {
     expect(run(h, laptop(), 0, 100)).toContain('Look at the middle of your laptop screen')
     h.tap(150)
     expect(onAim).toHaveBeenCalledOnce()
+    expect(h.wantsNod).toBe(true)
+    expect(run(h, laptop(), 160, 190)).toContain("Nod once, the way you'd say yes.")
+    h.tap(195) // tap skips the nod
     expect(run(h, laptop(), 200, 300)).toContain('look left: chat (1/5)')
     // Find the chat icon: it moves on to the site, and the chat card stays shut.
     const t = run(h, lookAt(h.anchor('chat')), 400, 400 + DWELL_MS + 100)
@@ -602,6 +619,28 @@ describe('halo first-run setup', () => {
     expect(done).toHaveBeenCalledWith(false)
     expect(run(h, laptop(), 2600, 2700)).toContain('All set.')
     expect(h.inSetup).toBe(false)
+  })
+
+  it('asks for one nod after the aim, and goes on once the tracker has measured it', () => {
+    const h = setup()
+    h.startSetup()
+    h.tap(0)
+    expect(run(h, laptop(), 10, 60)).toContain('Halo setup 2/3')
+    h.nodMeasured('got your nod', 100)
+    expect(h.wantsNod).toBe(false)
+    const text = run(h, laptop(), 150, 200)
+    expect(text).toContain('got your nod')
+    expect(text).toContain('Halo setup 3/3')
+  })
+
+  it('skips the nod step without webcam gestures', () => {
+    const h = setup()
+    h.nodStep = false
+    h.startSetup()
+    expect(run(h, laptop(), 0, 50)).toContain('Halo setup 1/2')
+    h.tap(60)
+    expect(h.wantsNod).toBe(false)
+    expect(run(h, laptop(), 100, 150)).toContain('look left: chat (1/5)')
   })
 
   it('hold skips it', () => {

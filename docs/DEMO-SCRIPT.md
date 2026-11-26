@@ -113,6 +113,9 @@ minutes; the edit trims the Blender gaps. This is `FILM_SCRIPT` and
 | 215 s | chat | Maya | Great, see you Thursday at 3. Should I bring the second pair of glasses? | Waits, then nod: Yes please |
 
 Setup for this timeline (TODO-JEFF.md, "Film"):
+- Nods on camera can be small and natural now (Nov 26, claude/halo-nod): run
+  setup once before filming (U) and nod normally at "Nod once"; the film
+  script itself skips setup and keeps that tuning.
 - Leave `repo` **out** of `HALO_LIVE_SLOTS`, so the repo icon starts as
   "not linked" and the link beat lights it. The Spark's asks still land in
   the repo slot.

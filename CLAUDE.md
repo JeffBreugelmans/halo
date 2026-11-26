@@ -182,7 +182,13 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   - The mic PCM format. Assumed 16 kHz s16le mono. The tracker logs B/s on mic close: ~32000 confirms it, ~16000 means 8 kHz (set `MIC_RATE` in glasses/main.ts).
   - Whether hold sends LONG_PRESS then LONG_PRESS_RELEASE. If no release arrives, a tap ends the talk, and so does the 15 s limit.
   - `audioControl` is called from pump(), so it never overlaps a push.
-  - Nod and shake thresholds (gesture.ts: 7°, back within 3°, 1 s window).
+  - Nod and shake thresholds. Nod (2026-11-26): shape detector in nod.ts on
+    the RAW pitch (the One Euro filter flattened small nods; Jeff had to
+    exaggerate): dip ≥ 3°, ≥ 20°/s, back 60% within 700 ms, ≤ 25°, yaw still.
+    Setup step "nod once" (`halo.wantsNod`, `nodMeasured`) measures his nod
+    with NOD_MEASURE and stores `settings.nodTune` (tuneFromNod). Shake is
+    unchanged (gesture.ts: 0.6 × 7° both sides, back within 3°, 1 s window).
+    The IMU detector does not use nod.ts yet: wait for a probe recording.
 - **Opening a card (2026-11-25, after the first device run):** an icon opens
   within `HIT_DEG` (4°; 5° felt too big as a box) sideways / 0.6× that up-down
   of the **sight point**, held for `DWELL_MS` (800 ms); both are side-panel
@@ -368,7 +374,8 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `src/tracker/filter.ts` | One Euro filter; constant-velocity `Predictor` (lead ms) |
 | `src/tracker/halo.ts` | Halo mode: slot layout, look-to-open focus (KEEP box so a nod doesn't close it), head-locked chat/queue cards, edge arrows, away list, talk state, Claude briefs via an injected `AssistFn` |
 | `src/tracker/haloSources.ts` | `SLOTS`, the scripted demo `SCRIPT`, `followUp`, `MockFeed` |
-| `src/tracker/gesture.ts` | `HeadGestures`: nod / shake from yaw + pitch (out and back within 1 s) |
+| `src/tracker/gesture.ts` | `HeadGestures`: nod (via nod.ts, raw pitch) / shake from yaw + pitch (out and back within 1 s) |
+| `src/tracker/nod.ts` | `NodDetector`: a nod by its shape (quick dip and back, rolling rest, speed, depth); `tuneFromNod` sets thresholds from setup's "nod once"; axis-agnostic so the IMU can use it later |
 | `src/tracker/imuGesture.ts` | `ImuGestures`: glasses-only nod down / chin up from the G2 IMU; `IMU_GESTURE` (every guess about the IMU), `IMU_PACE` |
 | `imu.html`, `src/imu/` | IMU probe on the glasses (`npm run imu`): live x/y/z, labelled takes, `analyze.ts` suggests `IMU_GESTURE`; server/imuLog.ts saves takes to recordings/ |
 | `server/halo.ts` | `/halo/assist` (Claude, loopback only) and `/halo/stt` (OpenAI speech to text; PCM wrapped as WAV) |

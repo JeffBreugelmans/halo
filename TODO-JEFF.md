@@ -117,6 +117,11 @@ restart `npm run dev`.
       keep/skip by tap; the tracker keeps running with its tab hidden.
 - [ ] The rest of the Halo glasses checklist in CLAUDE.md: arrows, cards that
       stay open through a nod, nod and shake.
+- [ ] Nod (claude/halo-nod): press U in halo mode to run setup again; at
+      "Nod once" give your normal small nod. The status log shows what it
+      measured and the new thresholds. Then check on a card: small nods send,
+      looking down at the keyboard and staying there does not, typing with
+      your head moving does not.
 - [ ] Mic sample rate: after a hold-to-talk, the tracker logs B/s when the
       mic closes. About 32000 is right; about 16000 means 8 kHz, so set
       `MIC_RATE` in `src/glasses/main.ts`.

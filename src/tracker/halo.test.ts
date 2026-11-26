@@ -73,15 +73,23 @@ describe('halo open zone', () => {
     expect(hitBox({ ...hud, hfovDeg: 35 }, 5).x).toBeLessThan(b.x)
   })
 
-  it('opens a side icon when the head turns 4° short of it (the old ±70 px box did not)', () => {
+  it('opens a side icon when the head turns 3.5° short of it (the old ±70 px box did not)', () => {
     const h = setup()
     h.add(item('chat'))
     expect(h.hitDeg).toBe(HIT_DEG)
-    expect(run(h, shortOf(h, 'chat', 4), 0, DWELL_MS + 100)).toContain('Maya')
+    expect(run(h, shortOf(h, 'chat', 3.5), 0, DWELL_MS + 100)).toContain('Maya')
     const tight = setup()
     tight.hitDeg = 3
     tight.add(item('chat'))
-    expect(run(tight, shortOf(tight, 'chat', 4), 0, DWELL_MS + 100)).not.toContain('Maya')
+    expect(run(tight, shortOf(tight, 'chat', 3.5), 0, DWELL_MS + 100)).not.toContain('Maya')
+  })
+
+  it('places the top corner icons straight above the side ones, level with the top one', () => {
+    const h = setup()
+    expect(h.anchor('repo')[0]).toBeCloseTo(h.anchor('chat')[0], 6)
+    expect(h.anchor('events')[0]).toBeCloseTo(h.anchor('web')[0], 6)
+    expect(h.anchor('repo')[1]).toBeCloseTo(h.anchor('spark')[1], 6)
+    expect(h.anchor('events')[1]).toBeCloseTo(h.anchor('spark')[1], 6)
   })
 
   it('shows the zone as a box of four corners near an icon, and a bar under it that fills during the hold', () => {

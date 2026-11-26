@@ -56,9 +56,10 @@ export type AssistFn = (r: AssistRequest) => Promise<AssistResult | { offline: t
  * up/down allows HIT_Y_RATIO of that. In degrees, not HUD px, so it holds when
  * calibration changes the FOV. It was ±70 × ±40 px (≈ ±3° × ±1.7° at 25°), and
  * on the glasses (2026-11-25) cards were hard to open: people turn their eyes
- * part of the way, and the tracker only sees the head.
+ * part of the way, and the tracker only sees the head. 5° then felt too big once
+ * the zone was drawn as a box, so 4°; the side panel's "open a card within" tunes it.
  */
-export const HIT_DEG = 5
+export const HIT_DEG = 4
 const HIT_Y_RATIO = 0.6
 
 /**
@@ -237,17 +238,22 @@ export class Halo {
 
   // ── Layout ────────────────────────────────────────────────────────────────
 
-  /** Icon anchors: one each side at mid height, three above the top edge. */
+  /**
+   * Icon anchors, a rectangle around the screen like the Halo app icon: one each
+   * side at mid height, and three above the top edge at one height, the outer
+   * two straight above the side ones. (Until 2026-11-25 the top corners sat a
+   * third of the way in and lower; Jeff wanted them spaced out.)
+   */
   layout(s: ScreenSetup, gapCm: number) {
     const tl = screenPoint(s, 0, 0), br = screenPoint(s, s.pxW, s.pxH)
-    const midY = (tl[1] + br[1]) / 2, topY = tl[1] + gapCm * 0.6
-    const w = br[0] - tl[0]
+    const midY = (tl[1] + br[1]) / 2, topY = tl[1] + gapCm * 0.9
+    const leftX = tl[0] - gapCm, rightX = br[0] + gapCm
     const at: Record<SlotDef['pos'], Vec3> = {
-      left: [tl[0] - gapCm, midY, 0],
-      right: [br[0] + gapCm, midY, 0],
-      topLeft: [-w * 0.33, topY, 0],
-      top: [0, topY + gapCm * 0.3, 0],
-      topRight: [w * 0.33, topY, 0],
+      left: [leftX, midY, 0],
+      right: [rightX, midY, 0],
+      topLeft: [leftX, topY, 0],
+      top: [0, topY, 0],
+      topRight: [rightX, topY, 0],
     }
     for (const d of this.slots) this.anchors.set(d.id, at[d.pos])
   }

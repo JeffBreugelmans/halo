@@ -164,7 +164,7 @@ function anchors() {
 function haloAnchors() {
   const hCm = SEED.widthCm * H / W, g = SEED.panelGapCm
   const top = -SEED.cameraAboveTopCm, mid = top - hCm / 2, w = SEED.widthCm
-  return { chat: [-w / 2 - g, mid], web: [w / 2 + g, mid], repo: [-w * 0.33, top + g * 0.6], spark: [0, top + g * 0.9], events: [w * 0.33, top + g * 0.6] }
+  return { chat: [-w / 2 - g, mid], web: [w / 2 + g, mid], repo: [-w / 2 - g, top + g * 0.9], spark: [0, top + g * 0.9], events: [w / 2 + g, top + g * 0.9] }
 }
 
 async function browserChecks(chromePath, outDir) {

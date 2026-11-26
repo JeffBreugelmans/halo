@@ -128,7 +128,7 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   - `audioControl` is called from pump(), so it never overlaps a push.
   - Nod and shake thresholds (gesture.ts: 7°, back within 3°, 1 s window).
 - **Opening a card (2026-11-25, after the first device run):** an icon opens
-  within `HIT_DEG` (5°) sideways / 0.6× that up-down of the gaze point, held
+  within `HIT_DEG` (4°; 5° felt too big as a box) sideways / 0.6× that up-down of the gaze point, held
   for `DWELL_MS` (800 ms); both are side-panel settings ("open a card within",
   "hold to open"). Cues: "[" and "]" at the gaze row mark the zone while an icon
   is within 2.5× of it, and `• • · · ·` under the icon fills during the hold.

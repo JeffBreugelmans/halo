@@ -1067,22 +1067,27 @@ const lctx = lmCanvas.getContext('2d')!
 const wallCanvas = el<HTMLCanvasElement>('wall')
 const wctx = wallCanvas.getContext('2d')!
 
+/**
+ * The aim / calibration target: a tall vertical line with a short tick. The HUD
+ * is focused much further away than the laptop, so with both eyes open its
+ * diamond shows twice, side by side (about ±2.4° at 55 cm). A long vertical
+ * line is easy to centre between two dots; the tick sets the height, which the
+ * doubling doesn't affect.
+ */
 function drawTarget(cx: number, cy: number, label: string) {
+  const reach = Math.min(innerHeight * 0.42, 360)
   octx.strokeStyle = '#fbbf24'
   octx.lineWidth = 2
-  for (const r of [6, 18, 34]) {
-    octx.beginPath(); octx.arc(cx, cy, r, 0, Math.PI * 2); octx.stroke()
-  }
   octx.beginPath()
-  octx.moveTo(cx - 50, cy); octx.lineTo(cx + 50, cy)
-  octx.moveTo(cx, cy - 50); octx.lineTo(cx, cy + 50)
+  octx.moveTo(cx, cy - reach); octx.lineTo(cx, cy + reach)
+  octx.moveTo(cx - 28, cy); octx.lineTo(cx + 28, cy)
   octx.stroke()
+  octx.beginPath(); octx.arc(cx, cy, 4, 0, Math.PI * 2); octx.stroke()
   if (label) {
     octx.fillStyle = '#fbbf24'
     octx.font = '14px ui-monospace, Consolas, monospace'
-    octx.textAlign = 'center'
-    octx.fillText(label, cx, cy + 72)
-    octx.textAlign = 'start'
+    octx.fillText(label, cx + 14, cy + 44)
+    octx.fillText('both eyes open: this line midway between the two ◆', cx + 14, cy + 64)
   }
 }
 

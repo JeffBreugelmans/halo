@@ -34,4 +34,19 @@ describe('frameItems', () => {
     expect(dots.length).toBeGreaterThanOrEqual(1)
     expect(dots.some(g => Math.abs(g.x - 288) < 20 && Math.abs(g.y - 135) < 30)).toBe(true)
   })
+
+  it('aim and calib say "both eyes open, midway", and still draw exactly one diamond', () => {
+    const aim = composeFrame(frameItems({ ...base, mode: 'aim' }))
+    expect(aim).toContain('both eyes open: line up the target')
+    expect(aim).toContain('midway between the two diamonds')
+    expect(glyphs({ ...base, mode: 'aim' }, '◆')).toHaveLength(1)
+    for (const y of [40, 230]) { // crosshair in the top half, then the bottom half
+      const calib: FrameInput = { ...base, mode: 'calib', calib: { point: { x: 200, y, text: '◆' }, index: 3, total: 7 } }
+      const text = composeFrame(frameItems(calib))
+      expect(text).toContain('4/7  both eyes open, tap with the target')
+      expect(text).toContain('midway between the two diamonds')
+      expect(text).toContain('swipe up: undo')
+      expect(glyphs(calib, '◆')).toHaveLength(1)
+    }
+  })
 })

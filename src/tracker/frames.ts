@@ -70,8 +70,13 @@ export function frameItems(inp: FrameInput): HudItem[] {
       break
     }
     case 'aim': {
+      // The HUD sits much further away than the laptop, so with both eyes on
+      // the target the diamond doubles. The midpoint is the direction the
+      // tracker models (one viewpoint between the eyes); one eye shut would
+      // bias the aim by half the eye spacing (about 3° at laptop distance).
       items.push({ x: SCREEN_W / 2, y: SCREEN_H / 2, text: GLYPH.diamond })
-      items.push({ x: SCREEN_W / 2, y: rowY(1), text: 'put the diamond on the target' })
+      items.push({ x: SCREEN_W / 2, y: rowY(1), text: 'both eyes open: line up the target' })
+      items.push({ x: SCREEN_W / 2, y: rowY(2), text: 'midway between the two diamonds' })
       items.push({ x: SCREEN_W / 2, y: rowY(7), text: 'then tap' })
       break
     }
@@ -81,9 +86,11 @@ export function frameItems(inp: FrameInput): HudItem[] {
       items.push(point)
       // Instructions on whichever half the crosshair is not in. Words only: a
       // second ◆ in the text would be a second crosshair to align.
+      // Both eyes open, target midway between the two diamonds (see 'aim').
       const r = Math.floor(point.y / LINE_H) <= 4 ? 6 : 1
-      items.push({ x: SCREEN_W / 2, y: rowY(r), text: message ?? `${index + 1}/${total}  diamond on the target, tap` })
-      if (index > 0) items.push({ x: SCREEN_W / 2, y: rowY(r + 1), text: 'swipe up: undo' })
+      items.push({ x: SCREEN_W / 2, y: rowY(r), text: message ?? `${index + 1}/${total}  both eyes open, tap with the target` })
+      if (!message) items.push({ x: SCREEN_W / 2, y: rowY(r + 1), text: 'midway between the two diamonds' })
+      if (index > 0) items.push({ x: SCREEN_W / 2, y: rowY(r + 2), text: 'swipe up: undo' })
       break
     }
     case 'panels':

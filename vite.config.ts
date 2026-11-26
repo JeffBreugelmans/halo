@@ -28,7 +28,7 @@ export default defineConfig(({ mode }): UserConfig => {
     }
   }
   // `npm run build:web`: the laptop page on its own, for hosting (e.g. at
-  // jeffxr.com/halo). Relative paths; it talks to the relay named by ?relay=,
+  // jeffxr.com/halo/app/). Relative paths; it talks to the relay named by ?relay=,
   // the address saved on the page, or HALO_RELAY at build time (default the
   // laptop's own dev server). Offers ?preview when no relay answers.
   if (mode === 'web') {

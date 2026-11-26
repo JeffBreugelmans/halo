@@ -51,7 +51,7 @@ finish the checks below, then the demo materials (section 7).
       extension's dot still appears while paired. Then try
       `tracker.html?preview` once with the dev server stopped.
 - [ ] **Hosted page (optional):** `npm run build:web`, put `dist-web/` at
-      jeffxr.com/halo (resume repo), open it on the laptop with `npm run dev`
+      jeffxr.com/halo/app/ (resume repo: site/static/halo/app/; branch claude/halo-pair-page has the buttons), open it on the laptop with `npm run dev`
       running: Chrome may ask to allow local network access; say yes. Does it
       connect, and do cards get Claude's drafts? With the dev server off it
       should offer Preview.

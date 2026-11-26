@@ -579,7 +579,7 @@ code.
 
 **The laptop page from somewhere else.** `npm run build:web` builds the
 tracker page alone into `dist-web/` (relative paths, face model included), to
-host at e.g. jeffxr.com/halo. It talks to `http://localhost:4173` by default;
+host under jeffxr.com/halo/app/ (the concept page at /halo links to it). It talks to `http://localhost:4173` by default;
 `?relay=https://laptop.example.ts.net` or the **relay address** field on the
 page picks another (saved), and `HALO_RELAY=` sets the default at build time.
 An https page can reach `ws://localhost` and `http://localhost` (Chrome treats

@@ -123,6 +123,18 @@ Setup, optionally calibrate (mode 4), and press 9.
 **4. Live sources.** Telegram, Discord and Claude Code each take a few
 environment variables; see [Setup reference](#setup-reference).
 
+## How it fits together
+
+![Halo architecture: the laptop runs the tracker page and a small server that holds every key; the phone passes frames to the G2 over Bluetooth; Claude, speech to text, Telegram and Discord are called from the laptop; Claude Code on a DGX Spark asks through /halo/ask](docs/architecture.svg)
+
+- **The laptop does the work.** The webcam gives head pose, the tracker page
+  decides what you face and draws the HUD, and the server talks to Claude,
+  speech to text, Telegram and Discord.
+- **Keys never leave the laptop.** The phone page is a thin client with no keys;
+  it pushes frames to the glasses and sends taps, voice and IMU back.
+- **Anything can ask.** Claude Code on the DGX Spark (or a script, or CI) calls
+  `/halo/ask` over the network and waits for your nod.
+
 ## How it works
 
 ```

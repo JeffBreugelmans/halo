@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="640" viewBox="0 0 1000 640" role="img" aria-labelledby="t d">
+  <title id="t">Halo: how it fits together</title>
+  <desc id="d">The laptop runs the tracker page and a small server that holds every key. The phone relays frames to the G2 glasses over Bluetooth. Claude, speech to text, Telegram and Discord are reached from the laptop only. Claude Code on a DGX Spark asks the glasses through /halo/ask.</desc>
+  <style>
+    svg { --bg:#ffffff; --panel:#f6f8fa; --line:#8c959f; --text:#1f2328; --muted:#59636e;
+          --laptop:#0969da; --net:#8250df; --wear:#1a7f37; --key:#9a6700; --keybg:#fff8c5; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg:#0d1117; --panel:#161b22; --line:#656c76; --text:#e6edf3; --muted:#9198a1;
+            --laptop:#4493f8; --net:#ab7df8; --wear:#3fb950; --key:#d29922; --keybg:#2e2610; }
+    }
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; fill: var(--text); }
+    .h { font-size: 15px; font-weight: 600; }
+    .title { font-size: 20px; font-weight: 700; }
+    .m { fill: var(--muted); }
+    .lab { font-size: 12px; fill: var(--muted); }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+    .bg { fill: var(--bg); }
+    .group { fill: none; stroke-width: 2; }
+    .box { fill: var(--panel); stroke-width: 1.5; }
+    .laptop { stroke: var(--laptop); } .net { stroke: var(--net); } .wear { stroke: var(--wear); } .key { stroke: var(--key); }
+    .keybox { fill: var(--keybg); stroke: var(--key); stroke-width: 1.5; }
+    .cl { fill: var(--laptop); } .cn { fill: var(--net); } .cw { fill: var(--wear); } .ck { fill: var(--key); }
+    .arr { fill: none; stroke: var(--line); stroke-width: 1.8; }
+    .ah { fill: var(--line); }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="ah" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1000" height="640" rx="12"/>
+  <text class="title" x="24" y="38">Halo: how it fits together</text>
+  <text class="m" x="290" y="38">All the work and every key on the laptop. The phone and glasses only show and listen.</text>
+
+  <!-- Laptop -->
+  <rect class="group laptop" x="20" y="60" width="500" height="560" rx="10"/>
+  <text class="h cl" x="36" y="84">Laptop</text>
+
+  <rect class="box laptop" x="40" y="98" width="460" height="112" rx="8"/>
+  <text class="h" x="56" y="122">tracker.html (browser tab)</text>
+  <text x="56" y="146">webcam → MediaPipe head pose → which icon you face</text>
+  <text x="56" y="168">Halo: five slots, cards, nod / shake, focus mode, away list</text>
+  <text class="m" x="56" y="190">composes each 576×288 HUD frame as text</text>
+
+  <path class="arr" d="M270,210 L270,252" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text class="lab" x="280" y="236">WebSocket</text>
+
+  <rect class="box laptop" x="40" y="254" width="460" height="246" rx="8"/>
+  <text class="h" x="56" y="278">dev server (Node, Vite plugin)</text>
+  <text class="code" x="56" y="304">/relay</text>
+  <text x="170" y="304">frames out, input back</text>
+  <text class="code" x="56" y="330">/halo/assist</text>
+  <text x="170" y="330">→ Claude: summary, drafts, rewrites</text>
+  <text class="code" x="56" y="356">/halo/stt</text>
+  <text x="170" y="356">→ speech to text (hold to talk)</text>
+  <text class="code" x="56" y="382">/halo/ask</text>
+  <text x="170" y="382">holds a request until you answer</text>
+  <text class="code" x="56" y="408">telegram.ts</text>
+  <text x="170" y="408">chat slot, replies back to the chat</text>
+  <text class="code" x="56" y="434">discord.ts</text>
+  <text x="170" y="434">events slot, keep / skip as reactions</text>
+  <text class="code" x="56" y="460">/notify</text>
+  <text x="170" y="460">anything else (curl, CI, webhooks)</text>
+  <text class="m" x="56" y="486">no key? the slot plays scripted demo items</text>
+
+  <rect class="keybox" x="40" y="520" width="460" height="80" rx="8"/>
+  <text class="h ck" x="56" y="545">Keys live here only: .env.local (git-ignored)</text>
+  <text class="code" x="56" y="568">ANTHROPIC_API_KEY · OPENAI_API_KEY</text>
+  <text class="code" x="56" y="588">TELEGRAM_BOT_TOKEN · DISCORD_BOT_TOKEN</text>
+
+  <!-- Phone and glasses -->
+  <rect class="box wear" x="600" y="78" width="170" height="110" rx="8"/>
+  <text class="h cw" x="616" y="102">Phone</text>
+  <text x="616" y="126">Even App WebView</text>
+  <text class="code" x="616" y="148">glasses.html</text>
+  <text class="m" x="616" y="170">thin client, no keys</text>
+
+  <rect class="box wear" x="806" y="78" width="174" height="110" rx="8"/>
+  <text class="h cw" x="820" y="102">Even Realities G2</text>
+  <text x="820" y="126">HUD 576×288</text>
+  <text x="820" y="148">touchpad, ring</text>
+  <text x="820" y="170">mic, IMU</text>
+
+  <path class="arr" d="M772,133 L804,133" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text class="lab" x="740" y="208">BLE via the Even Hub SDK</text>
+
+  <path class="arr" d="M502,300 L555,300 L555,133 L598,133" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text class="lab" x="565" y="214">Wi-Fi: frames ▶</text>
+  <text class="lab" x="565" y="232">◀ taps, voice, IMU</text>
+
+  <!-- Internet -->
+  <rect class="group net" x="600" y="256" width="380" height="226" rx="10"/>
+  <text class="h cn" x="616" y="280">Internet, called from the laptop</text>
+
+  <rect class="box net" x="616" y="294" width="168" height="80" rx="8"/>
+  <text class="h" x="630" y="318">Claude API</text>
+  <text x="630" y="340">summaries, drafts,</text>
+  <text x="630" y="360">voice rewrites</text>
+
+  <rect class="box net" x="796" y="294" width="168" height="80" rx="8"/>
+  <text class="h" x="810" y="318">Speech to text</text>
+  <text x="810" y="340">OpenAI, for</text>
+  <text x="810" y="360">hold to talk</text>
+
+  <rect class="box net" x="616" y="388" width="168" height="80" rx="8"/>
+  <text class="h" x="630" y="412">Telegram</text>
+  <text class="code" x="630" y="434">@halo_g2_bot</text>
+  <text x="630" y="456">chat slot</text>
+
+  <rect class="box net" x="796" y="388" width="168" height="80" rx="8"/>
+  <text class="h" x="810" y="412">Discord</text>
+  <text x="810" y="434">Confetti Bot's</text>
+  <text x="810" y="456">channel: events</text>
+
+  <path class="arr" d="M502,343 L598,343" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text class="lab" x="530" y="336">HTTPS</text>
+
+  <!-- DGX Spark -->
+  <rect class="box laptop" x="600" y="512" width="380" height="96" rx="8"/>
+  <text class="h cl" x="616" y="536">NVIDIA DGX Spark (same network)</text>
+  <text x="616" y="560">Claude Code with <tspan class="code">halo-hook.mjs</tspan>:</text>
+  <text x="616" y="584">permission asks and "what next?" wait for a nod</text>
+
+  <path class="arr" d="M598,560 L560,560 L560,382 L502,382" marker-end="url(#a)"/>
+  <text class="lab" x="604" y="500">POST /halo/ask, waits until you answer</text>
+</svg>

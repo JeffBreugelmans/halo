@@ -31,7 +31,7 @@ describe('relay', () => {
     const tracker = await connect(port, 'tracker')
     const glasses = await connect(port, 'glasses')
     await until(() => tracker.inbox.some(m => (m as { glasses?: number }).glasses === 1))
-    expect(tracker.inbox).toContainEqual({ t: 'peers', tracker: 1, glasses: 1 })
+    expect(tracker.inbox).toContainEqual({ t: 'peers', tracker: 1, glasses: 1, viewer: 0 })
 
     tracker.ws.send(JSON.stringify({ t: 'frame', seq: 1, text: 'hi' }))
     glasses.ws.send(JSON.stringify({ t: 'input', kind: 'click' }))
@@ -43,6 +43,41 @@ describe('relay', () => {
     expect(tracker.inbox).not.toContainEqual({ t: 'frame', seq: 1, text: 'hi' })
 
     tracker.ws.close(); glasses.ws.close()
+  })
+
+  it('a viewer hears both ends and the last frame, a source reaches only viewers', async () => {
+    http = createServer()
+    attachRelay(http)
+    await new Promise<void>(r => http!.listen(0, '127.0.0.1', r))
+    const port = (http.address() as AddressInfo).port
+    const tracker = await connect(port, 'tracker')
+    const glasses = await connect(port, 'glasses')
+    tracker.ws.send(JSON.stringify({ t: 'frame', seq: 1, text: 'early' }))
+    tracker.ws.send(JSON.stringify({ t: 'ping', id: 1, sentAt: 0 }))
+    await until(() => glasses.inbox.some(m => (m as { t: string }).t === 'ping'))
+
+    // Joins late: gets the last frame straight away, not the ping.
+    const viewer = await connect(port, 'viewer')
+    await until(() => viewer.inbox.some(m => (m as { t: string }).t === 'frame'))
+    expect(viewer.inbox).toContainEqual({ t: 'frame', seq: 1, text: 'early' })
+    expect(viewer.inbox).not.toContainEqual({ t: 'ping', id: 1, sentAt: 0 })
+    await until(() => tracker.inbox.some(m => (m as { viewer?: number }).viewer === 1))
+    expect(tracker.inbox).toContainEqual({ t: 'peers', tracker: 1, glasses: 1, viewer: 1 })
+
+    glasses.ws.send(JSON.stringify({ t: 'shown', seq: 1, ok: true, pushMs: 9, fps: 6 }))
+    viewer.ws.send(JSON.stringify({ t: 'input', kind: 'click' }))
+    const source = await connect(port, 'source')
+    source.ws.send(JSON.stringify({ t: 'frame', seq: 7, text: 'other app' }))
+    await until(() => viewer.inbox.some(m => (m as { seq?: number }).seq === 7))
+    expect(viewer.inbox).toContainEqual({ t: 'shown', seq: 1, ok: true, pushMs: 9, fps: 6 })
+    expect(viewer.inbox).toContainEqual({ t: 'frame', seq: 7, text: 'other app' })
+    // The viewer is never heard, and a source never reaches this app's glasses or tracker.
+    await new Promise(r => setTimeout(r, 50))
+    expect(tracker.inbox).not.toContainEqual({ t: 'input', kind: 'click' })
+    expect(glasses.inbox).not.toContainEqual({ t: 'frame', seq: 7, text: 'other app' })
+    expect(tracker.inbox).not.toContainEqual({ t: 'frame', seq: 7, text: 'other app' })
+
+    tracker.ws.close(); glasses.ws.close(); viewer.ws.close(); source.ws.close()
   })
 
   it('rejects unknown roles', async () => {

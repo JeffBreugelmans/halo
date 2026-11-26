@@ -85,6 +85,15 @@ and drafts, and typed text stands in for speech.
 2. Press **F** for fullscreen and enter your monitor's width in cm under Setup.
 3. Optionally calibrate (mode 4), then press **9** for Halo.
 
+### Filming the demo
+
+Open **http://localhost:4173/capture.html** next to the tracker. It shows a
+camera with the glasses' HUD laid over it (green, additive, timed to what the
+glasses confirm) and records it to a video file. Pick the phone as the camera
+(phone-as-webcam), use it as an OBS overlay (`?bg=transparent&ui=0`), or open it
+on the phone over https. Other G2 apps can feed it with `src/capture/tap.ts`.
+Details: [docs/CAPTURE.md](docs/CAPTURE.md).
+
 ### Controls in Halo
 
 | | glasses | laptop stand-in |

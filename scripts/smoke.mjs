@@ -55,7 +55,7 @@ function open(url, protocols) {
 
 async function relayChecks() {
   console.log('── relay + /notify')
-  for (const p of ['/tracker.html', '/glasses.html', '/src/tracker/main.ts', '/src/glasses/main.ts', '/src/tracker/map.ts',
+  for (const p of ['/tracker.html', '/glasses.html', '/capture.html', '/src/tracker/main.ts', '/src/glasses/main.ts', '/src/capture/main.ts', '/src/tracker/map.ts',
     '/docs/PLAN.md?raw', '/README.md?raw', '/mediapipe/face_landmarker.task']) {
     const r = await fetch(BASE + p)
     await r.arrayBuffer()
@@ -74,6 +74,20 @@ async function relayChecks() {
   ok(await until(() => gl.msgs.some(m => m.t === 'frame' && m.text === 'hello')), 'tracker → glasses')
   gl.ws.send(JSON.stringify({ t: 'input', kind: 'click', source: 'ring' }))
   ok(await until(() => tr.msgs.some(m => m.t === 'input' && m.source === 'ring')), 'glasses → tracker (with source)')
+
+  // Capture page path: a viewer joins late and gets the last frame, hears the
+  // glasses' confirmations, and a source (another app's tap) reaches only it.
+  const vw = await open(`${WSB}/relay?role=viewer`)
+  ok(await until(() => vw.msgs.some(m => m.t === 'frame' && m.text === 'hello')), 'viewer gets the last frame on join')
+  gl.ws.send(JSON.stringify({ t: 'shown', seq: 1, ok: true, pushMs: 5, fps: 6 }))
+  ok(await until(() => vw.msgs.some(m => m.t === 'shown' && m.seq === 1)), 'viewer hears glasses confirmations')
+  const src = await open(`${WSB}/relay?role=source`)
+  src.ws.send(JSON.stringify({ t: 'frame', seq: 9, text: 'other app' }))
+  ok(await until(() => vw.msgs.some(m => m.t === 'frame' && m.text === 'other app')), 'source → viewer')
+  vw.ws.send(JSON.stringify({ t: 'input', kind: 'double' }))
+  await new Promise(r => setTimeout(r, 100))
+  ok(!gl.msgs.some(m => m.text === 'other app') && !tr.msgs.some(m => m.text === 'other app' || m.kind === 'double'), 'source and viewer never reach tracker or glasses')
+  src.ws.close(); vw.ws.close()
 
   const notifs = () => tr.msgs.filter(m => m.t === 'notify')
   const req = async (method, path, body) => {

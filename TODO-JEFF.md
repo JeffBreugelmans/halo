@@ -113,6 +113,11 @@ restart `npm run dev`.
       phone once and check it connects (the phone screen asks for the laptop
       address). Packing needs no account; uploading to Even Hub does
       (`evenhub login`), so that one is your call.
+- [ ] The Even Hub icon is your pick, in `assets/halo-icon.png` (24 × 24,
+      passes the CLI's icon checks). Upload with
+      `evenhub create halo.ehpk --name Halo --tagline "A taskbar around your laptop" --icon assets/halo-icon.png`,
+      or for an app that already exists, `evenhub update --icon assets/halo-icon.png`.
+      `assets/halo-icon-preview.png` is the large green version for slides.
 
 ## Outside this repo
 

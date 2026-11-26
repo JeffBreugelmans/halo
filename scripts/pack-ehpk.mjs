@@ -62,3 +62,5 @@ if (status !== 0) {
   process.exit(status)
 }
 console.log(`\nhalo.ehpk built. Default laptop address: ${server}`)
+console.log('To list it on Even Hub (needs `evenhub login`), with the Halo icon:')
+console.log('  evenhub create halo.ehpk --name Halo --tagline "A taskbar around your laptop" --icon assets/halo-icon.png')

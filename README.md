@@ -13,7 +13,7 @@ Hackathon: Heads Up (Even Realities × DoraHacks), **Track 4: AI Assistants &
 Work** (Claude, Claude Code).
 
 > **Status, Nov 26:** the laptop side, the relay, Claude, the live sources and
-> 157 tests run. **Nothing has run on the real glasses yet**; see
+> 159 tests run. **Nothing has run on the real glasses yet**; see
 > [What is verified](#what-is-verified). Jeff's remaining steps:
 > [TODO-JEFF.md](TODO-JEFF.md).
 
@@ -146,7 +146,7 @@ laptop dev server: /halo/assist → Claude      (API keys stay here, never on th
 
 ## What is verified
 
-- **Runs:** `npm test` (157 tests: Halo state and cards, gestures, input
+- **Runs:** `npm test` (159 tests: Halo state and cards, gestures, input
   routing, the server endpoints, the hub, Telegram and Discord against fake
   APIs, the hook, calibration, projection), typecheck and build. The Claude
   Code hook end to end on a real dev server, also from another machine's

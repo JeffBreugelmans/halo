@@ -56,7 +56,7 @@ filming take (halo mode, film script, T0).
   ehpk` → dist-ehpk, app.json, `evenhub pack`). The glasses page takes the
   laptop address from `?server=`, localStorage or `HALO_SERVER` at build time.
   Untested on a phone; `/halo/stt` allows non-web origins for it.
-- **Verified here:** `npm test` (157 tests incl. halo, gestures, routing,
+- **Verified here:** `npm test` (159 tests incl. halo, gestures, routing,
   server, hub, Discord with a fake API, the hook mapping), typecheck, build,
   and on a real dev server: assist and stt 503 offline, `/notify?slot=repo`
   delivered, and the hook end to end (hook → `/halo/ask` → a stand-in tracker

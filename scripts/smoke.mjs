@@ -33,6 +33,12 @@ const ok = (cond, name, extra = '') => {
 
 // ── Server ──────────────────────────────────────────────────────────────────
 
+// Keep the smoke server off the real services: no Claude or OpenAI spend, and
+// no second reader of the Telegram / Discord bots next to a running `npm run dev`
+// (vite.config.ts skips .env.local when HALO_SMOKE is set).
+process.env.HALO_SMOKE = '1'
+for (const k of Object.keys(process.env)) if (/^(ANTHROPIC_|OPENAI_|TELEGRAM_|DISCORD_|HALO_(STT_URL|LIVE_SLOTS|MODEL))/.test(k)) delete process.env[k]
+
 const server = await createServer({ root, configFile: join(root, 'vite.config.ts'), logLevel: 'error', server: { port: 4199, strictPort: false, host: '127.0.0.1' } })
 await server.listen()
 const PORT = server.config.server.port ?? server.httpServer.address().port

@@ -57,8 +57,12 @@ restart `npm run dev`.
       dev server logs `discord: signed in as …`: it must not say Confetti Bot.
       (Nov 25: it did; `DISCORD_FROM_USER_IDS=1562871221660418259`, Confetti
       Bot's id, is already in `.env.local`.)
-- [ ] Check a keep from the glasses lands in the Confetti catalog, and a skip
-      is skipped for good.
+- [x] Halo Bot (its own app) is in `#confetti-updates` (a private channel:
+      added under the channel's Permissions). Nov 25: three picks reached the
+      glasses; keep/skip landed as Halo Bot's ✅ / ❌ (FOSDEM kept, Tokyo kept,
+      Korea skipped).
+- [ ] Check a keep from the glasses lands in the Confetti catalog after
+      Confetti's next `poll`, and a skip is skipped for good.
 
 ## 5. Claude Code on the Spark (repo slot)
 

@@ -104,9 +104,14 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   would see it): fetch the hook, `--install` into a settings file, `--test`
   (spoken deny), the installed Stop command run through `sh` (spoken next
   step → `decision: block`), `/halo/items` refused from the LAN.
-- **Not run against the real thing:** Discord and Telegram (no tokens here; the
-  cloud session can't reach api.telegram.org), and a real Claude Code session
-  using the hook. Both bots are tested against fake APIs. A dev server with a
+- **First laptop + glasses run (2026-11-25):** the phone loaded glasses.html
+  over Tailscale (`npm run glasses -- -i 100.64.0.10`), Telegram received
+  from the allowed chat, and three real Confetti picks reached the glasses;
+  keep/skip landed in Discord as Halo Bot's reactions. Jeff: "working pretty
+  well". Not yet: a Telegram reply sent from the glasses, hold-to-talk through
+  the Spark, Confetti's `poll` taking Halo's reactions into the catalog.
+- **Not run against the real thing:** a real Claude Code session using the
+  hook. Both bots are tested against fake APIs. A dev server with a
   fake Telegram token marks the chat slot live and logs the network error.
 - **Confetti reactions:** Halo's Discord bot reacts as itself. Confetti Bot
   (conferences/tools/prospects.py `poll`) counts every reactor except itself

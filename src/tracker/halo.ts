@@ -42,7 +42,7 @@
  * tests drive it with a fake clock and a fake assistant.
  */
 import { GLYPH, LINE_H, ROWS, SCREEN_W, hudSafe, rowY, textWidth, truncate, wrapText, type HudItem } from '../shared/hud'
-import type { Pose, Vec3 } from '../shared/math'
+import { IDENTITY, dirFromYawPitch, scale, type Pose, type Vec3 } from '../shared/math'
 import type { AssistRequest, AssistResult } from '../shared/protocol'
 import { projectToHud, screenPoint, type HudModel, type ScreenSetup } from './geometry'
 import { SLOTS, type HaloItem, type MockFeed, type Outcome, type SlotDef } from './haloSources'
@@ -71,19 +71,40 @@ const HIT_Y_RATIO = 0.6
 const ZONE_CORNERS = true
 const CORNER = { tl: '┌', tr: '┐', bl: '└', br: '┘' } as const
 
-/** Marks for the open zone `box` around the gaze point, drawn under everything else. */
-export function zoneMarks(box: { x: number; y: number }): HudItem[] {
-  const x0 = GAZE.x - box.x, x1 = GAZE.x + box.x
-  if (!ZONE_CORNERS) return [{ x: x0, y: GAZE.y, text: '[' }, { x: x1, y: GAZE.y, text: ']' }]
+/** Marks for the open zone `box` around `c` (the sight point), drawn under everything else. */
+export function zoneMarks(box: { x: number; y: number }, c: { x: number; y: number } = GAZE): HudItem[] {
+  const x0 = c.x - box.x, x1 = c.x + box.x
+  if (!ZONE_CORNERS) return [{ x: x0, y: c.y, text: '[' }, { x: x1, y: c.y, text: ']' }]
   // Keep the corners on text rows: above the hint row, and not past the top.
   const clampY = (y: number) => Math.max(rowY(0), Math.min(rowY(HINT_ROW - 1), y))
-  const y0 = clampY(GAZE.y - box.y), y1 = clampY(GAZE.y + box.y)
+  const y0 = clampY(c.y - box.y), y1 = clampY(c.y + box.y)
   return [
     { x: x0, y: y0, text: CORNER.tl, align: 'left' },
     { x: x1 - textWidth(CORNER.tr), y: y0, text: CORNER.tr, align: 'left' },
     { x: x0, y: y1, text: CORNER.bl, align: 'left' },
     { x: x1 - textWidth(CORNER.br), y: y1, text: CORNER.br, align: 'left' },
   ]
+}
+
+/** Where the natural line of sight falls, relative to the head (yaw / pitch, degrees). */
+export interface Sight { yaw: number; pitch: number }
+
+/**
+ * The open zone's centre on the display (HUD px): where the natural line of
+ * sight `sight` crosses it. The G2's display sits above the line of sight, so
+ * its centre is not where you look. With `sight` null, the display centre. The
+ * HUD is fixed to the head, so this needs only the display model, not the pose.
+ * Clamped so an icon caught there is still drawn (rows 1 to HINT_ROW - 1).
+ */
+export function sightPoint(hud: HudModel, sight: Sight | null): { x: number; y: number } {
+  if (!sight) return { ...GAZE }
+  const head: Pose = { R: IDENTITY, t: [0, 0, 0] }
+  const p = projectToHud(head, { ...hud, eyeOffset: [0, 0, 0] }, scale(dirFromYawPitch(sight.yaw, sight.pitch), 100))
+  if (!p) return { ...GAZE }
+  return {
+    x: Math.max(60, Math.min(SCREEN_W - 60, p.x)),
+    y: Math.max(rowY(1), Math.min(rowY(HINT_ROW - 1), p.y)),
+  }
 }
 
 /** "• • · · ·": how much of the hold has passed, in confirmed glyphs only. */
@@ -173,8 +194,14 @@ export interface HaloLog { at: number; slot: string; text: string }
 
 export class Halo {
   readonly focus = new FocusTracker(DWELL_MS, RELEASE_MS)
-  /** Open an icon within this many degrees of the gaze (side panel: "open within"). */
+  /** Open an icon within this many degrees of the gaze (side panel: "open a card within"). */
   hitDeg = HIT_DEG
+  /**
+   * Centre of the open zone in HUD px: where the natural line of sight crosses
+   * the display (sightPoint), set by the tracker from Halo setup's measurement.
+   * Cards and hints stay centred on the display; only the aiming moves.
+   */
+  sight: { x: number; y: number } = { ...GAZE }
   /** Pending items per slot, oldest first. */
   private queue = new Map<string, ItemState[]>()
   private seen = new Set<string>()
@@ -759,11 +786,13 @@ export class Halo {
     if (!pose) { this.focus.update(null, now); return this.awayList() }
 
     const icons = this.slots.map(def => ({ def, at: projectToHud(pose, hud, this.anchor(def.id)) }))
+    // Aiming is measured from the sight point (where he naturally looks), not the display centre.
+    const s = this.sight
     const near = (at: { x: number; y: number } | null, bx: number, by: number) =>
-      !!at && Math.abs(at.x - GAZE.x) <= bx && Math.abs(at.y - GAZE.y) <= by
+      !!at && Math.abs(at.x - s.x) <= bx && Math.abs(at.y - s.y) <= by
     const box = hitBox(hud, this.hitDeg)
     const hits = icons.filter(i => near(i.at, box.x, box.y))
-    const dist = (i: (typeof icons)[number]) => Math.hypot(i.at!.x - GAZE.x, i.at!.y - GAZE.y)
+    const dist = (i: (typeof icons)[number]) => Math.hypot(i.at!.x - s.x, i.at!.y - s.y)
     let hit: string | null = hits.length ? hits.reduce((a, b) => (dist(b) < dist(a) ? b : a)).def.id : null
     const open = this.focus.focused
     if (open && (hit === null || hit === open)) {
@@ -804,8 +833,9 @@ export class Halo {
   private cues(icons: { def: SlotDef; at: { x: number; y: number } | null }[], box: { x: number; y: number },
     hold: { id: string; frac: number } | null): HudItem[] {
     const items: HudItem[] = []
-    const close = icons.some(i => i.at && Math.abs(i.at.x - GAZE.x) <= box.x * APPROACH && Math.abs(i.at.y - GAZE.y) <= box.y * APPROACH)
-    if (close || hold) items.push(...zoneMarks(box))
+    const s = this.sight
+    const close = icons.some(i => i.at && Math.abs(i.at.x - s.x) <= box.x * APPROACH && Math.abs(i.at.y - s.y) <= box.y * APPROACH)
+    if (close || hold) items.push(...zoneMarks(box, s))
     items.push(...this.iconItems(icons))
     const at = hold && icons.find(i => i.def.id === hold.id)?.at
     if (hold && at) items.push({ x: at.x, y: at.y + LINE_H, text: holdBar(hold.frac), clip: true })
@@ -871,7 +901,7 @@ export class Halo {
     const icons = this.slots.map(d => ({ def: d, at: projectToHud(pose, hud, this.anchor(d.id)) }))
     const mine = icons[s.i].at
     const box = hitBox(hud, this.hitDeg)
-    const onIt = !!mine && Math.abs(mine.x - GAZE.x) <= box.x && Math.abs(mine.y - GAZE.y) <= box.y
+    const onIt = !!mine && Math.abs(mine.x - this.sight.x) <= box.x && Math.abs(mine.y - this.sight.y) <= box.y
     if (onIt) s.since ??= now
     else s.since = null
     items.push(...this.cues(icons, box, s.since === null ? null : { id: def.id, frac: (now - s.since) / this.focus.dwellMs }))

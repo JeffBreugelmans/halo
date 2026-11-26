@@ -3,7 +3,7 @@ import { normalize, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec
 import { GLYPH, composeFrame, layoutFrame } from '../shared/hud'
 import type { AssistRequest } from '../shared/protocol'
 import { screenPoint, type HudModel, type ScreenSetup } from './geometry'
-import { DWELL_MS, GESTURE_AFTER_MS, HIT_DEG, Halo, PAUSE_MS, hitBox, holdBar, queueWord, RELEASE_MS, SEEN_MS, SEND_GRACE_MS, SPLASH_MS, UNDO_MS, localRevise, matchChoice, reviseStyle, type AssistFn } from './halo'
+import { DWELL_MS, GESTURE_AFTER_MS, HIT_DEG, Halo, PAUSE_MS, hitBox, holdBar, queueWord, sightPoint, RELEASE_MS, SEEN_MS, SEND_GRACE_MS, SPLASH_MS, UNDO_MS, localRevise, matchChoice, reviseStyle, type AssistFn } from './halo'
 import { FILM_FOCUS, FILM_SCRIPT, MockFeed, SCRIPT, SCRIPTS, SLOTS, followUp, scriptById, type HaloItem } from './haloSources'
 import { HeadGestures } from './gesture'
 
@@ -82,6 +82,28 @@ describe('halo open zone', () => {
     tight.hitDeg = 3
     tight.add(item('chat'))
     expect(run(tight, shortOf(tight, 'chat', 3.5), 0, DWELL_MS + 100)).not.toContain('Maya')
+  })
+
+  it('sightPoint: the display centre without a sight line, lower for a sight line below the display, clamped on screen', () => {
+    expect(sightPoint(hud, null)).toEqual({ x: 288, y: 144 })
+    const low = sightPoint(hud, { yaw: 0, pitch: -2 })
+    expect(low.x).toBeCloseTo(288, 5)
+    expect(low.y).toBeGreaterThan(144 + 40)
+    expect(sightPoint(hud, { yaw: 0, pitch: -25 }).y).toBe(7 * 27 + 13.5) // row 7, an icon there is still drawn
+  })
+
+  it('opens where the sight line falls, not at the display centre', () => {
+    const h = setup()
+    h.add(item('chat'))
+    h.sight = sightPoint(hud, { yaw: 0, pitch: -3 }) // he looks 3° below the head axis
+    // Head axis straight at the icon: it sits at the display centre, outside the zone now.
+    const { yaw, pitch } = yawPitchFromDir(normalize(sub(h.anchor('chat'), EYE)))
+    expect(run(h, { R: rotationFromEuler({ yaw, pitch, roll: 0 }), t: EYE }, 0, DWELL_MS + 100)).not.toContain('Maya')
+    // Head 3° higher, so the icon lies along his sight line: it opens.
+    const g = setup()
+    g.add(item('chat'))
+    g.sight = h.sight
+    expect(run(g, { R: rotationFromEuler({ yaw, pitch: pitch + 3, roll: 0 }), t: EYE }, 0, DWELL_MS + 100)).toContain('Maya')
   })
 
   it('places the top corner icons straight above the side ones, level with the top one', () => {

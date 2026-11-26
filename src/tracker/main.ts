@@ -32,7 +32,7 @@ import type { City } from './cities'
 import { docHudItems, markdownToHtml, noteLines, termsIn, type DocGeom } from './doc'
 import { CALIB_POINTS, PoseHistory, glyphCentre, judgeCalibration, solveCalibration, type CalibSample } from './calib'
 import { route } from './routing'
-import { DWELL_MS, HIT_DEG, Halo, type AssistFn } from './halo'
+import { DWELL_MS, HIT_DEG, Halo, sightPoint, type AssistFn } from './halo'
 import { MockFeed, SCRIPTS, scriptById } from './haloSources'
 import { HeadGestures } from './gesture'
 import { IMU_PACE, ImuGestures } from './imuGesture'
@@ -72,8 +72,21 @@ interface Settings {
   haloOpenDeg: number
   /** Halo: hold an icon in the open zone this long to open it (halo.ts DWELL_MS). */
   haloHoldMs: number
+  /**
+   * Halo: the natural line of sight relative to the head (halo.ts Sight), from
+   * setup's "look at the middle of your screen" tap once the aim is measured.
+   * Null: the open zone sits at the display centre.
+   */
+  haloSight: { yaw: number; pitch: number } | null
   mode: Mode
   aim: HudModel['aim']
+  /**
+   * Where `aim` came from. 'aim' / 'calib' measured where the display points;
+   * 'halo' assumed it from Halo setup (the display centre = where he looks);
+   * 'none' is the default. Halo setup keeps a measured aim and records the sight
+   * line instead.
+   */
+  aimFrom: 'none' | 'aim' | 'calib' | 'halo'
   pins: Vec3[]
   map: MapView
 }
@@ -100,8 +113,10 @@ const DEFAULTS: Settings = {
   haloImu: true,
   haloOpenDeg: HIT_DEG,
   haloHoldMs: DWELL_MS,
+  haloSight: null,
   mode: 'test',
   aim: { yaw: 0, pitch: 0, roll: 0 },
+  aimFrom: 'none',
   pins: [],
   map: { lon: 10, lat: 35, zoom: 2.2 },
 }
@@ -260,13 +275,28 @@ async function linkSlot(slot: string, source: LinkSource) {
   }
 }
 
-/** Setup's aim step: the screen centre is where he is looking now (like aim mode, without leaving halo). */
+/**
+ * Setup's first step: he looks at the middle of the screen the way he normally
+ * would, and taps. With a measured aim (aim mode or calibration) that is where
+ * his natural line of sight runs, relative to his head: keep the aim, record
+ * the sight line, and Halo's open zone moves to where it crosses the display.
+ * Without one, as before: take the display centre to be where he looks.
+ */
 halo.onAim = () => {
   const p = history.around(performance.now())
   if (!p) { note('halo setup: no face, look at the screen and tap again'); return false }
-  settings.aim = aimAt(p, hudModel(), centreTarget())
+  const dir = aimAt(p, hudModel(), centreTarget())
+  if (settings.aimFrom === 'aim' || settings.aimFrom === 'calib') {
+    settings.haloSight = { yaw: dir.yaw, pitch: dir.pitch }
+    const at = sightPoint(hudModel(), settings.haloSight)
+    note(`halo setup: sight line yaw ${dir.yaw.toFixed(1)}°, pitch ${dir.pitch.toFixed(1)}° (aim kept); open zone at ${Math.round(at.x)},${Math.round(at.y)} px`)
+  } else {
+    settings.aim = dir
+    settings.aimFrom = 'halo'
+    settings.haloSight = null
+    note(`halo setup: aim set (yaw ${settings.aim.yaw.toFixed(1)}°, pitch ${settings.aim.pitch.toFixed(1)}°); calibrate first to keep the real aim`)
+  }
   saveSettings()
-  note(`halo setup: aim set (yaw ${settings.aim.yaw.toFixed(1)}°, pitch ${settings.aim.pitch.toFixed(1)}°)`)
   return true
 }
 halo.onSetupDone = skipped => {
@@ -430,6 +460,7 @@ function captureAim() {
   const p = history.around(performance.now())
   if (!p) { note('aim: no face — nothing captured'); return }
   settings.aim = aimAt(p, hudModel(), centreTarget())
+  settings.aimFrom = 'aim'
   saveSettings()
   note(`aim set: yaw ${settings.aim.yaw.toFixed(1)}°, pitch ${settings.aim.pitch.toFixed(1)}°`)
   setMode('world')
@@ -458,6 +489,7 @@ function captureCalib() {
     return
   }
   settings.aim = r.aim
+  settings.aimFrom = 'calib'
   settings.hfovDeg = Math.round(r.hfovDeg * 10) / 10
   el<HTMLInputElement>('set-hfovDeg').value = String(settings.hfovDeg)
   saveSettings()
@@ -983,6 +1015,7 @@ function updateLayer() {
     halo.imuGestures = imuAsked && now - imuLastAt < 1500
     halo.hitDeg = settings.haloOpenDeg > 0 ? settings.haloOpenDeg : HIT_DEG
     halo.focus.dwellMs = settings.haloHoldMs >= 0 ? settings.haloHoldMs : DWELL_MS
+    halo.sight = sightPoint(hud, settings.haloSight)
     layer = halo.frame(settings.haloRingOnly ? null : pose, hud, now)
     return
   }
@@ -1310,8 +1343,10 @@ function bindSettings() {
   for (const m of MODES) el(`mode-${m}`).addEventListener('click', () => setMode(m))
   el('btn-aim-reset').addEventListener('click', () => {
     settings.aim = { yaw: 0, pitch: 0, roll: 0 }
+    settings.aimFrom = 'none'
+    settings.haloSight = null
     saveSettings()
-    note('aim reset')
+    note('aim reset (and the Halo sight line)')
   })
   el('btn-calib').addEventListener('click', () => {
     calibSamples = []

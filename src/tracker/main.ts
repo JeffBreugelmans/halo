@@ -35,6 +35,7 @@ import { route } from './routing'
 import { Halo, type AssistFn } from './halo'
 import { MockFeed, SCRIPTS, scriptById } from './haloSources'
 import { HeadGestures } from './gesture'
+import { IMU_PACE, ImuGestures } from './imuGesture'
 import planMd from '../../docs/PLAN.md?raw'
 import readmeMd from '../../README.md?raw'
 import { drawHudStill, stillName } from '../capture/compose'
@@ -65,6 +66,8 @@ interface Settings {
   haloFocus: boolean
   /** Halo without head tracking: the ring scrolls the away list. */
   haloRingOnly: boolean
+  /** Halo without head tracking: nod down / chin up from the glasses' IMU (ring still works). */
+  haloImu: boolean
   mode: Mode
   aim: HudModel['aim']
   pins: Vec3[]
@@ -90,6 +93,7 @@ const DEFAULTS: Settings = {
   haloOnboarded: false,
   haloFocus: true,
   haloRingOnly: false,
+  haloImu: true,
   mode: 'test',
   aim: { yaw: 0, pitch: 0, roll: 0 },
   pins: [],
@@ -274,6 +278,18 @@ halo.onResolve = (item, outcome) => {
 }
 let haloStarted = false
 const gestures = new HeadGestures()
+/**
+ * Glasses-only gestures. The IMU stream is asked for only while halo has no
+ * head tracking (ring only, or no face for IMU_AFTER_MS), so it never competes
+ * with frame pushes for Bluetooth when the webcam is doing the work.
+ */
+const imuGestures = new ImuGestures()
+const IMU_AFTER_MS = 1000, IMU_OFF_AFTER_MS = 3000
+let imuAsked = false
+let imuLastAt = -Infinity
+let noPoseSince: number | null = null
+let poseSince: number | null = null
+let imuState = '-'
 let haloNotifyN = 0
 /** Where the glasses mic stands, for the side panel. */
 let micState = '-'
@@ -321,6 +337,8 @@ function onGlassesMessage(m: ToTracker | Notify | HaloPush) {
       break
     }
     case 'status':
+      // A (re)connected glasses page starts with its IMU off: ask again if needed.
+      imuAsked = false
       stats.bridge = m.bridge + (m.created !== undefined ? ` (create=${m.created})` : '')
       note(`glasses: bridge ${stats.bridge}`)
       break
@@ -359,6 +377,19 @@ function onGlassesMessage(m: ToTracker | Notify | HaloPush) {
       micState = m.on ? (m.ok ? 'listening (glasses)' : 'failed to open') : `closed · ${m.bytes ?? 0} B${m.bytesPerSec ? ` · ${Math.round(m.bytesPerSec)} B/s` : ''}`
       note(`glasses mic ${micState}`)
       if (m.on && !m.ok) { halo.talkEnd(); void halo.speech(null, now, 'mic failed') }
+      break
+    case 'imu': {
+      imuLastAt = now
+      // Only while the webcam isn't tracking; with a face, the webcam's nod and shake answer.
+      if (settings.mode !== 'halo' || !(settings.haloRingOnly || !pose)) break
+      const g = imuGestures.push({ t: m.at, x: m.x, y: m.y, z: m.z })
+      if (g && halo.imuGesture(g, now)) note(`halo: ${g === 'down' ? 'nod down' : 'chin up'} (glasses IMU)`)
+      break
+    }
+    case 'imuState':
+      imuState = m.on ? (m.ok ? 'on, waiting for samples' : `unavailable${m.error ? `: ${m.error}` : ''}, ring only`) : 'off'
+      note(`glasses imu ${imuState}`)
+      if (m.on && !m.ok) imuAsked = false
       break
     case 'speech':
       note(m.text ? `heard: ${m.text}` : `speech failed: ${m.error ?? '?'}`)
@@ -598,6 +629,19 @@ function feedGestures(now: number) {
   const e = eulerFromRotation(pose.R)
   const g = gestures.push(now, e.yaw, e.pitch)
   if (g && halo.gesture(g, now)) note(`halo: ${g}`)
+}
+
+/** Ask the glasses for IMU samples while halo has no head tracking; stop a while after tracking is back. */
+function wantImu(now: number) {
+  const tracked = !settings.haloRingOnly && !!pose
+  if (tracked) { noPoseSince = null; poseSince ??= now } else { poseSince = null; noPoseSince ??= now }
+  const want = settings.mode === 'halo' && settings.haloImu && link.peers.glasses > 0
+    && (imuAsked ? !(poseSince !== null && now - poseSince > IMU_OFF_AFTER_MS) : noPoseSince !== null && now - noPoseSince > IMU_AFTER_MS)
+  if (want === imuAsked) return
+  imuAsked = want
+  imuGestures.reset()
+  link.send({ t: 'imu', on: want, pace: IMU_PACE })
+  if (!want) imuState = 'off'
 }
 
 /** True while onInput runs for a laptop key, so hold-to-talk uses the laptop mic. */
@@ -924,7 +968,10 @@ function updateLayer() {
     // Halo also draws without a face: the away list.
     halo.layout(s, settings.panelGapCm)
     halo.focusMode = settings.haloFocus
-    layer = halo.frame(settings.haloRingOnly ? null : pose, hud, performance.now())
+    const now = performance.now()
+    wantImu(now)
+    halo.imuGestures = imuAsked && now - imuLastAt < 1500
+    layer = halo.frame(settings.haloRingOnly ? null : pose, hud, now)
     return
   }
   if (!pose) return
@@ -1212,6 +1259,7 @@ function renderPanel(now: number) {
   el('halo-claude').textContent = lastAssist
   el('halo-live').textContent = Object.entries(haloSources).map(([slot, src]) => `${slot}: ${src}`).join(' · ') || 'none (mocks)'
   el('halo-mic').textContent = micState
+  el('halo-imu').textContent = imuAsked && performance.now() - imuLastAt < 1500 ? 'streaming' : imuState
   el('halo-log').textContent = halo.log.slice(0, 8).map(l => `${l.slot}: ${l.text}`).join('\n')
   for (const m of MODES) el(`mode-${m}`).classList.toggle('active', settings.mode === m)
   el('log').textContent = log.join('\n')
@@ -1220,7 +1268,7 @@ function renderPanel(now: number) {
 // ── Settings form ───────────────────────────────────────────────────────────
 
 const NUMERIC: (keyof Settings)[] = ['widthCm', 'cameraAboveTopCm', 'depthScale', 'hfovDeg', 'outsetCm', 'panelGapCm', 'leadMs']
-const BOOLEAN: (keyof Settings)[] = ['outline', 'status', 'smooth', 'footprint', 'sim', 'gestures', 'haloFocus', 'haloRingOnly']
+const BOOLEAN: (keyof Settings)[] = ['outline', 'status', 'smooth', 'footprint', 'sim', 'gestures', 'haloFocus', 'haloRingOnly', 'haloImu']
 
 function setBool(k: (typeof BOOLEAN)[number], v: boolean) {
   (settings[k] as boolean) = v
@@ -1326,7 +1374,12 @@ document.addEventListener('keydown', e => {
   const mode = settings.mode
   if (e.code === 'Space') { e.preventDefault(); onInput('click', 'unknown') }
   else if (mode === 'halo' && e.key === 't') { if (!e.repeat) keyInput('hold') }
-  else if (mode === 'halo' && (e.key === 'y' || e.key === 'x')) { if (halo.gesture(e.key === 'y' ? 'nod' : 'shake', performance.now(), true)) note(`halo: ${e.key === 'y' ? 'nod' : 'shake'} (key)`) }
+  else if (mode === 'halo' && (e.key === 'y' || e.key === 'x')) {
+    // Without tracking, Y / X stand in for the glasses' nod down / chin up (with their cancel and undo lines).
+    const now = performance.now()
+    if (settings.haloRingOnly || !pose) { if (halo.imuGesture(e.key === 'y' ? 'down' : 'up', now)) note(`halo: ${e.key === 'y' ? 'nod down' : 'chin up'} (key)`) }
+    else if (halo.gesture(e.key === 'y' ? 'nod' : 'shake', now, true)) note(`halo: ${e.key === 'y' ? 'nod' : 'shake'} (key)`)
+  }
   else if (mode === 'halo' && e.key === 'n') { const it = halo.feed?.skip(performance.now()); if (it) halo.add(it) }
   else if (mode === 'halo' && e.key === 'r') restartHalo()
   else if (e.key === 'g') startTake()

@@ -12,6 +12,7 @@
     "test": "node scripts/test.mjs",
     "smoke": "node scripts/smoke.mjs",
     "glasses": "evenhub qr -p 4173 --http --path glasses.html",
+    "imu": "evenhub qr -p 4173 --http --path imu.html",
     "telegram:check": "node scripts/telegram-check.mjs",
     "ehpk": "node scripts/pack-ehpk.mjs",
     "stills": "node scripts/stills.mjs",

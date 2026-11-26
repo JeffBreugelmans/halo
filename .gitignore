@@ -10,3 +10,5 @@ dist-ehpk/
 *.ehpk
 # npm run stills
 stills/
+# IMU probe takes (imu.html → /imu/recording)
+recordings/

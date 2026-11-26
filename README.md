@@ -59,8 +59,15 @@ reaction, a Claude Code permission decision.
   draft (a simple local rewrite without a key) and puts it first; it still
   goes out only on your nod or tap.
 - **Ring only:** with no webcam, or when tracking is lost, the room turns
-  into a list of all five icons. The ring swipes through it and a tap opens
-  one; "back" returns to the list.
+  into a list of all five icons. The ring swipes through it (past empty
+  slots) and a tap opens one; "back" returns to the list.
+- **Glasses-only yes and no:** on a card opened from that list, the glasses'
+  own IMU reads a deliberate nod down as send (or keep) and a chin lift as
+  dismiss (or skip). A send waits behind "sending... tap to cancel" for 1.5 s,
+  a dismiss behind "tap to undo" for 3 s, and nothing reaches the source until
+  that line runs out. The ring still does everything. The IMU has no heading,
+  so a shake or a slow look sideways is not read; the thresholds in
+  `IMU_GESTURE` are guesses until the IMU probe (`npm run imu`) settles them.
 
 ### Why the glasses need the laptop
 
@@ -76,6 +83,7 @@ the monitor, and draws HUD text that stays put in the room. That is what makes
 | --- | --- | --- |
 | Look | turn your head to an icon | opens its card; looking back closes it |
 | Nod / shake | head gesture, from the webcam | yes (send the selected answer, keep) / no (skip, deny) |
+| Nod down / chin up | head gesture, from the glasses' IMU, only without the webcam | yes after a cancellable "sending..." / no with "tap to undo" |
 | Swipe | ring or temple | move between drafts and answers |
 | Tap | ring or temple | do the selected one |
 | Hold | press and hold the touchpad, speak, release | talk to Claude about the item; a matching choice is picked, a style word ("shorter") rewrites the draft, otherwise your words are the reply. During setup, hold skips it |
@@ -176,14 +184,15 @@ laptop dev server: /halo/assist → Claude      (API keys stay here, never on th
 
 ## What is verified
 
-- **Runs:** `npm test` (181 tests: Halo state and cards, launch, setup,
-  focus mode, revise, ring-only, linking, gestures, input routing, the server
+- **Runs:** `npm test` (201 tests: Halo state and cards, launch, setup,
+  focus mode, revise, ring-only, linking, gestures, the IMU detector and the
+  probe's analysis, input routing, the server
   endpoints, the hub, Telegram and Discord against fake APIs, the hook,
   calibration, projection), typecheck and build. The Claude
   Code hook end to end on a real dev server, also from another machine's
   address.
 - **Not yet:** anything on the real G2 glasses (frame rate, nod and shake
-  thresholds, the microphone format, ring vs temple input), the Telegram and
+  thresholds, what the IMU's x/y/z mean, the microphone format, ring vs temple input), the Telegram and
   Discord bots against the real services, a real Claude Code session through
   the hook, the packaged `.ehpk` on a phone, and `npm run activity` on
   Windows or macOS (written and syntax-checked only). The base spatialG2 tracking
@@ -205,6 +214,7 @@ items and live items arrive between them.
 | pick a draft / keep or skip | swipe (ring or temple) | ↑ / ↓ |
 | do it | tap | Space |
 | yes / no | nod / shake | Y / X |
+| yes / no without tracking (cancel and undo lines) | nod down / chin up | Y / X while ring-only |
 | talk to Claude about the item | hold, speak, release | hold T (laptop mic), or type in the Halo box |
 | next demo item / restart the demo | - | N / R |
 | start a filming take (halo mode, demo-video script, from T0) | - | G, or `curl -X POST <laptop>:4173/halo/take` |
@@ -214,6 +224,7 @@ items and live items arrive between them.
 | skip setup | hold | - |
 | link an icon to a backend | - | side panel, Halo: pick icon and source, link |
 | no head tracking (ring-only list) | swipe, tap | "ring only" checkbox |
+| glasses IMU gestures without tracking | nod down / chin up | "glasses IMU gestures" checkbox (on by default) |
 | exit | double-tap | - |
 
 ### Filming the demo (capture page)
@@ -410,6 +421,25 @@ HALO_SERVER=http://<laptop as the phone reaches it>:4173 npm run ehpk    # → h
 It needs the Even Hub CLI on the PATH. Packing is offline and needs no
 account; uploading (`evenhub login`, `evenhub create`) is a separate step.
 Untested on a phone.
+
+### IMU probe (`npm run imu`)
+
+The SDK (0.0.14) offers `bridge.imuControl(on, pace)`, with pace codes P100
+to P1000, and then sends `imuData: { x, y, z }` samples. It documents neither
+the units, the axes, nor whether a higher pace code is faster. `imu.html`
+finds out on the glasses:
+
+1. `npm run dev`, then `npm run imu` and scan the QR with the Even App.
+2. The phone and the glasses show the raw x/y/z, the samples per second, the
+   range, and whether the gesture detector fires.
+3. Pick a label and tap (the phone, the ring or a temple): a 3 s countdown,
+   then it records. Record each label two or three times: nod down, chin up,
+   quick shake, slow look, tilt, look down at the keyboard, walking, still.
+4. The phone shows a suggested `IMU_GESTURE` line (units, which axis is pitch
+   and roll, which way is down, thresholds) and which takes go wrong with it.
+   **Save to laptop** writes `recordings/imu-<time>.json` and `.csv`
+   (git-ignored) on the dev server.
+5. Paste the suggested line into `IMU_GESTURE` in src/tracker/imuGesture.ts.
 
 ### Without glasses
 

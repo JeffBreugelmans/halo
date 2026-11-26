@@ -25,6 +25,11 @@ export type ToGlasses =
    * phone uploads what it heard to /halo/stt and answers with a 'speech' message.
    */
   | { t: 'mic'; on: boolean }
+  /**
+   * Switch the glasses' IMU stream on or off (halo without the webcam: nod
+   * down / chin up). `pace` is the SDK's ImuReportPace code, 100 to 1000.
+   */
+  | { t: 'imu'; on: boolean; pace?: number }
 
 export type GlassesInput = 'click' | 'double' | 'scrollUp' | 'scrollDown' | 'hold' | 'holdRelease'
 
@@ -41,6 +46,10 @@ export type ToTracker =
   | { t: 'mic'; on: boolean; ok: boolean; bytes?: number; bytesPerSec?: number }
   /** What the glasses mic heard, transcribed by the server, or why not. */
   | { t: 'speech'; text?: string; error?: string }
+  /** One IMU sample as the SDK reports it (units undocumented, see imuGesture.ts). `at` is the phone's clock, ms. */
+  | { t: 'imu'; x: number; y: number; z: number; at: number }
+  /** imuControl's answer. ok false: no IMU on this host, so halo stays on the ring. */
+  | { t: 'imuState'; on: boolean; ok: boolean; error?: string }
 
 /** Sent by the relay itself to everyone whenever the set of peers changes. */
 export type FromRelay = { t: 'peers'; tracker: number; glasses: number; viewer?: number }
@@ -69,6 +78,8 @@ export const HALO_TAKE_PATH = '/halo/take'
 export const HALO_LINK_PATH = '/halo/link'
 /** "Jeff is busy on the laptop" pings and the focus switch (server/link.ts). */
 export const HALO_ACTIVITY_PATH = '/halo/activity'
+/** The IMU probe (imu.html) saves its labelled takes here (server/imuLog.ts). */
+export const IMU_RECORDING_PATH = '/imu/recording'
 
 /** Backends a slot can be linked to. 'demo' is the scripted mock. */
 export const LINK_SOURCES = ['telegram', 'claude-code', 'discord', 'webhook', 'demo'] as const

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>spatialG2 IMU probe</title>
+  <style>
+    .labels { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    button { background: #1b2633; color: #e6edf3; border: 1px solid #2c3a4a; border-radius: 6px; padding: 8px 6px; font: inherit; }
+    button.sel { border-color: #7dd3fc; color: #7dd3fc; }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    #scroll { flex: 1; overflow: auto; min-height: 0; }
+    table { border-collapse: collapse; font-size: 11px; width: 100%; }
+    td { padding: 1px 4px; border-bottom: 1px solid #1b2633; }
+    .bad { color: #f87171; } .good { color: #4ade80; }
+  </style>
+</head>
+<body>
+  <div>
+    <h1>IMU PROBE</h1>
+    <span class="sub">&middot; tap a label (or tap the ring/temple) to record it &middot; swipe changes label &middot; double-tap exits</span>
+  </div>
+
+  <div class="grid two">
+    <span class="k">bridge</span><span class="v" id="bridge">-</span>
+    <span class="k">imu</span><span class="v" id="imu">-</span>
+    <span class="k">raw</span><span class="v" id="raw">-</span>
+    <span class="k">range</span><span class="v" id="range">-</span>
+    <span class="k">angles</span><span class="v" id="angles">-</span>
+    <span class="k">detector</span><span class="v" id="detector">-</span>
+  </div>
+
+  <div class="row">
+    <span class="k">pace</span>
+    <select id="pace"></select>
+    <button id="reset-range">reset range</button>
+  </div>
+
+  <div class="labels" id="labels"></div>
+  <div class="v" id="prompt">-</div>
+
+  <div class="row">
+    <button id="save">save to laptop</button>
+    <button id="json">download JSON</button>
+    <button id="csv">download CSV</button>
+    <button id="undo">delete last take</button>
+  </div>
+
+  <div id="scroll">
+    <pre id="analysis"></pre>
+    <table id="takes"></table>
+    <pre id="log"></pre>
+  </div>
+  <script type="module" src="/src/imu/main.ts"></script>
+</body>
+</html>

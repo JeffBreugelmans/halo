@@ -90,6 +90,19 @@ restart `npm run dev`.
 - [ ] Revise by voice: on a chat card, hold and say "shorter", then nod.
 - [ ] Ring only: tick "ring only" in the side panel (or cover the webcam).
       Swipe the ring through the list, tap to open, swipe to "back".
+- [ ] **IMU probe, before trusting glasses-only gestures:** `npm run dev`,
+      `npm run imu`, scan the QR. Note the samples per second at P100 and
+      P1000 (which is faster?). Record each label 2 or 3 times (nod down,
+      chin up, quick shake, slow look, tilt, look down, walking, still),
+      press **save to laptop**, and paste the suggested line into
+      `IMU_GESTURE` (src/tracker/imuGesture.ts). If x/y/z never move with
+      pitch, glasses-only gestures can't work: untick "glasses IMU gestures"
+      and the ring does it all. Send me the recordings/ file if anything
+      looks odd.
+- [ ] Glasses-only gestures: tick "ring only", pin a chat card, nod down:
+      "sending... tap to cancel", and it goes after 1.5 s. Chin up:
+      "dismissed · tap to undo", tap brings it back. A slow look left or
+      right and a head tilt should do nothing.
 
 ## 7. Film
 
@@ -165,7 +178,8 @@ stills to the store.
       before the hackathon"). Check it still matches.
 - [ ] Short description, and pick Track 4 (AI Assistants & Work).
 - [ ] Demo video link.
-- [ ] Optional: up to 5 Even Hub API feature requests (no yaw from the IMU, a
+- [ ] Optional: up to 5 Even Hub API feature requests (no yaw from the IMU,
+      documented IMU units, axes and pace codes, a
       way to know the touch source on text events, and others from the
       device run).
 - [ ] Optional: an `.ehpk` package. Install the Even Hub CLI

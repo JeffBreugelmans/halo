@@ -17,8 +17,10 @@ import { WebSocketServer, WebSocket } from 'ws'
 import { HALO_ASK_PATH, HALO_ASSIST_PATH, HALO_ITEMS_PATH, HALO_OUTCOME_PATH, HALO_STT_PATH, NOTIFY_PATH, RELAY_PATH, type Notify, type Role } from '../src/shared/protocol.ts'
 import { assistHandler, sttHandler } from './halo.ts'
 import { HaloHub, askHandler, hookFileHandler, itemsHandler, outcomeHandler, takeHandler } from './hub.ts'
-import { HALO_ACTIVITY_PATH, HALO_HOOK_PATH, HALO_LINK_PATH, HALO_TAKE_PATH } from '../src/shared/protocol.ts'
+import { HALO_ACTIVITY_PATH, HALO_HOOK_PATH, HALO_LINK_PATH, HALO_TAKE_PATH, IMU_RECORDING_PATH } from '../src/shared/protocol.ts'
+import { imuRecordingHandler } from './imuLog.ts'
 import { networkInterfaces } from 'node:os'
+import { join } from 'node:path'
 import { discordRunning, startDiscord } from './discord.ts'
 import { Links, activityHandler, linkHandler } from './link.ts'
 import { startTelegram, telegramRunning } from './telegram.ts'
@@ -177,6 +179,7 @@ function mount(m: { use(path: string, fn: (req: IncomingMessage, res: ServerResp
   m.use(HALO_HOOK_PATH, seen(hookFileHandler()))
   m.use(HALO_LINK_PATH, linkHandler(links, SLOTS.map(s => s.id), lanIp))
   m.use(HALO_ACTIVITY_PATH, activityHandler(msg => relay.sendTo('tracker', msg)))
+  m.use(IMU_RECORDING_PATH, imuRecordingHandler(join(process.cwd(), 'recordings'), log))
   m.use(HALO_TAKE_PATH, takeHandler(msg => relay.sendTo('tracker', msg)))
   hub.markLive(process.env.HALO_LIVE_SLOTS, SLOTS.map(s => s.id))
   startDiscord(hub, process.env, log)

@@ -43,6 +43,7 @@ export default defineConfig(({ mode }): UserConfig => {
           tracker: page('tracker'),
           glasses: page('glasses'),
           capture: page('capture'),
+          imu: page('imu'),
         },
       },
     },

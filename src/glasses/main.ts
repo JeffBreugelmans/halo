@@ -2,7 +2,7 @@
  * GLASSES — the thin client. Runs in the Even App WebView on the phone, loaded
  * from the laptop's dev server via the EvenHub QR (`npm run glasses`).
  *
- * It does three things and nothing else:
+ * It does these things and nothing else:
  *  1. pushes whatever frame text the tracker sends to the G2 (latest wins:
  *     a frame that arrives mid-push replaces any older pending one, so the
  *     glasses never work through a backlog of stale poses),
@@ -10,7 +10,9 @@
  *  3. forwards touchpad input to the tracker,
  *  4. in halo mode, opens the glasses microphone while you hold the touchpad,
  *     uploads what it heard to the laptop's /halo/stt, and passes the
- *     transcript back (the tracker sends { t: 'mic', on }).
+ *     transcript back (the tracker sends { t: 'mic', on }),
+ *  5. streams the glasses' IMU to the tracker while it asks (halo without the
+ *     webcam reads nod down / chin up from it; { t: 'imu', on }).
  *
  * As a packaged Even Hub app (`npm run ehpk`) the page is not served by the
  * laptop, so it asks for the laptop's address on the phone screen (default
@@ -21,7 +23,7 @@
  * describe for older versions. The relay part still works, so a second
  * browser tab on glasses.html is a phone stand-in for testing the pipe.
  */
-import { AudioInputSource, waitForEvenAppBridge, type EvenAppBridge } from '@evenrealities/even_hub_sdk'
+import { AudioInputSource, ImuReportPace, waitForEvenAppBridge, type EvenAppBridge } from '@evenrealities/even_hub_sdk'
 import { Display } from '../g2/display'
 import { inputSource, normalize } from '../g2/input'
 import { RelayLink } from '../shared/link'
@@ -50,6 +52,14 @@ let micSince = 0
  * mic close: ~32000 B/s confirms it, ~16000 means 8 kHz.
  */
 const MIC_RATE = 16000
+
+// IMU stream (halo glasses-only gestures). Switched through pump() like the mic.
+let imuWanted: { on: boolean; pace: number } | null = null
+let imuOn = false
+let imuLastSent = 0
+let imuCount = 0
+/** At most this often to the tracker; the detector needs ~50 Hz, not every sample. */
+const IMU_MIN_GAP_MS = 15
 
 const el = (id: string) => document.getElementById(id) as HTMLElement
 const log: string[] = []
@@ -114,6 +124,10 @@ function onMessage(m: ToGlasses) {
       micWanted = m.on
       void pump()
       break
+    case 'imu':
+      imuWanted = { on: m.on, pace: m.pace ?? 500 }
+      void pump()
+      break
   }
 }
 
@@ -122,8 +136,9 @@ async function pump() {
   if (pumping || !display) return
   pumping = true
   try {
-    while (pending || micWanted !== null) {
+    while (pending || micWanted !== null || imuWanted !== null) {
       if (micWanted !== null) { const on = micWanted; micWanted = null; await setMic(on); continue }
+      if (imuWanted !== null) { const w = imuWanted; imuWanted = null; await setImu(w.on, w.pace); continue }
       const f = pending!
       pending = null
       const t0 = performance.now()
@@ -161,6 +176,17 @@ async function setMic(on: boolean) {
   note(`mic closed: ${micBytes} B in ${secs.toFixed(1)} s`)
   void uploadSpeech(concat(micChunks))
   micChunks = []
+}
+
+/** imuControl, one bridge call like any other. Its answer goes to the tracker, so a host without an IMU leaves halo on the ring. */
+async function setImu(on: boolean, pace: number) {
+  if (!bridge || on === imuOn) return
+  const p = (Object.values(ImuReportPace) as number[]).includes(pace) ? (pace as ImuReportPace) : ImuReportPace.P500
+  let ok = false, error = ''
+  try { ok = await bridge.imuControl(on, p) } catch (e) { error = String(e).slice(0, 80) }
+  imuOn = on && ok
+  note(`imu ${on ? 'on' : 'off'} pace ${p}: ${ok}${error ? ` (${error})` : ''}`)
+  link.send({ t: 'imuState', on, ok, ...(error ? { error } : {}) })
 }
 
 /** audioPcm may arrive as a Uint8Array, a number[] or a base64 string (SDK note). */
@@ -213,8 +239,15 @@ async function boot() {
     }
     const ev = normalize(raw)
     switch (ev.kind) {
-      case 'imu':
+      case 'imu': {
+        if (!imuOn) return
+        imuCount++
+        const at = performance.now()
+        if (at - imuLastSent < IMU_MIN_GAP_MS) return
+        imuLastSent = at
+        link.send({ t: 'imu', x: ev.x, y: ev.y, z: ev.z, at })
         return
+      }
       case 'double':
         forward('double')
         void bridge!.shutDownPageContainer(1)
@@ -258,7 +291,7 @@ setInterval(() => {
   el('relay').style.color = link.state === 'open' && link.peers.tracker ? '#4ade80' : '#f87171'
   el('bridge').textContent = bridge ? `ready · create ${display?.createStatus ?? '-'}` : 'waiting'
   el('bridge').style.color = bridge ? '#4ade80' : '#fbbf24'
-  el('frames').textContent = `${framesIn} in · ${display?.pushOk ?? 0} ok · ${display?.pushFail ?? 0} failed`
+  el('frames').textContent = `${framesIn} in · ${display?.pushOk ?? 0} ok · ${display?.pushFail ?? 0} failed${imuOn ? ` · imu ${imuCount}` : ''}`
   el('fps').textContent = `${(display?.fps() ?? 0).toFixed(1)} fps · last push ${lastPushMs.toFixed(0)} ms`
   el('frame').textContent = lastText
   el('log').textContent = log.join('\n')

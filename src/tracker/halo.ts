@@ -33,6 +33,10 @@
  *           selected draft; it still only goes out on a tap or nod.
  *  ring     with no face (no camera, tracking lost) the away list lists every
  *           slot: swipe moves the ◆, tap pins that card open, "back" closes it.
+ *  imu      the glasses' own IMU on that card (imuGesture.ts): a deliberate nod
+ *           down sends after "sending..." (SEND_GRACE_MS, a tap cancels), a chin
+ *           lift dismisses with "tap to undo" (UNDO_MS). Nothing is passed on
+ *           until that line runs out, so cancel and undo really take it back.
  *
  * Pure apart from its own state: time, pose and Claude are passed in, so the
  * tests drive it with a fake clock and a fake assistant.
@@ -42,6 +46,7 @@ import type { Pose, Vec3 } from '../shared/math'
 import type { AssistRequest, AssistResult } from '../shared/protocol'
 import { projectToHud, screenPoint, type HudModel, type ScreenSetup } from './geometry'
 import { SLOTS, type HaloItem, type MockFeed, type Outcome, type SlotDef } from './haloSources'
+import type { ImuGesture } from './imuGesture'
 import { FocusTracker, GAZE, indicator } from './space'
 
 export type AssistFn = (r: AssistRequest) => Promise<AssistResult | { offline: true } | { error: string }>
@@ -57,6 +62,9 @@ export const SEEN_MS = 600
 /** Gestures only count once the card has been open this long (no accidental yes). */
 export const GESTURE_AFTER_MS = 600
 const TOAST_MS = 2500
+/** Glasses-only gestures: how long "sending..." waits for a cancel, and how long a dismiss can be undone. */
+export const SEND_GRACE_MS = 1500
+export const UNDO_MS = 3000
 const TALK_MAX_MS = 15000
 export const SPLASH_MS = 2600
 /** Focus mode: no laptop activity for this long counts as a pause. */
@@ -149,6 +157,10 @@ export class Halo {
   private awaySel = 0
   private pinned: string | null = null
   private lastPose = false
+  /** A glasses-IMU answer waiting out its cancel / undo line, already off its queue. */
+  private later: { slot: string; st: ItemState; o: Outcome; until: number } | null = null
+  /** IMU gestures are coming in from the glasses, so pinned cards say "nod down · chin up". */
+  imuGestures = false
 
   constructor(private assist: AssistFn, public feed: MockFeed | null = null, readonly slots: SlotDef[] = SLOTS) {
     for (const s of slots) this.queue.set(s.id, [])
@@ -161,6 +173,7 @@ export class Halo {
     this.log.length = 0
     this.talking = this.transcribing = this.toast = this.lastOpen = null
     this.pinned = null
+    this.later = null
     this.awaySel = 0
     this.flash.clear()
     this.wasWorking = false
@@ -302,6 +315,11 @@ export class Halo {
 
   /** Take an item off (its source gave up or it was answered elsewhere). */
   remove(id: string, now: number, why = ''): boolean {
+    if (this.later?.st.item.id === id) {
+      this.note(now, this.later.slot, `gone${why ? ` (${why})` : ''}: ${this.later.st.item.from}`)
+      this.later = null
+      return true
+    }
     for (const [slot, q] of this.queue) {
       const i = q.findIndex(s => s.item.id === id)
       if (i < 0) continue
@@ -323,6 +341,7 @@ export class Halo {
     // No transcript within a while of the hold starting: stop waiting for one.
     if (this.transcribing && now - this.transcribingSince > TALK_MAX_MS + 15000) this.transcribing = null
     if (this.toast && now > this.toast.until) this.toast = null
+    if (this.later && now >= this.later.until) this.commitLater(now)
     if (this.splashUntil && now >= this.splashUntil) this.splashUntil = 0
     if (this.setup?.step === 'done' && now >= this.setup.until) this.setup = null
     for (const [slot, until] of this.flash) if (now >= until) this.flash.delete(slot)
@@ -419,6 +438,7 @@ export class Halo {
 
   /** Tap: do the selected option; in setup, the step; in the away list, pin that card open. */
   tap(now: number): boolean {
+    if (this.later) { this.cancelLater(now); return true }
     const s = this.setup
     if (s && s.step === 'aim') { if (this.onAim?.() ?? true) this.setupNext(now); return true }
     if (s && s.step === 'look') { this.setupNext(now); return true }
@@ -459,6 +479,11 @@ export class Halo {
     const def = this.open, q = def && this.queue.get(def.id)
     const st = q?.shift()
     if (!def || !st) return
+    this.finish(def, st, o, now)
+  }
+
+  /** An item is answered: log it, show what happened, tell its source. */
+  private finish(def: SlotDef, st: ItemState, o: Outcome, now: number) {
     this.seen.delete(st.item.id)
     this.sel = 0
     this.selFor = null
@@ -468,6 +493,59 @@ export class Halo {
     this.feed?.report(st.item, o, now)
     this.onResolve?.(st.item, o)
   }
+
+  // ── Glasses-only gestures (IMU) ───────────────────────────────────────────
+
+  /**
+   * Nod down / chin up from the glasses' IMU on the open card. Down sends the
+   * selected reply (or keeps a queue item), up dismisses (or skips). Neither
+   * goes out at once: the item leaves the card and waits SEND_GRACE_MS behind
+   * "sending... tap to cancel", or UNDO_MS behind "tap to undo", so a misread
+   * gesture costs one tap. A second gesture first lets the waiting one go.
+   */
+  imuGesture(g: ImuGesture, now: number): boolean {
+    const def = this.open, st = this.current()
+    if (!def || !st || this.talking || this.inSetup) return false
+    if (this.focus.heldFor(now) < GESTURE_AFTER_MS) return false
+    const opts = this.options()
+    const pick = opts[this.selected()]
+    const o: Outcome = g === 'up' ? { do: 'skip' }
+      : !pick || pick.outcome.do === 'skip' ? opts[0].outcome : pick.outcome
+    if (this.later) this.commitLater(now)
+    this.queue.get(def.id)!.shift()
+    this.sel = 0
+    this.selFor = null
+    this.later = { slot: def.id, st, o, until: now + (o.do === 'skip' ? UNDO_MS : SEND_GRACE_MS) }
+    return true
+  }
+
+  /** What the waiting answer says on the hint row. */
+  private laterLine(): string | null {
+    const l = this.later
+    if (!l) return null
+    if (l.o.do === 'send') return `sending to ${hudSafe(l.st.item.from)}... tap to cancel`
+    if (l.o.do === 'approve') return 'keeping... tap to cancel'
+    return `${this.kind(l.slot) === 'queue' ? 'skipped' : 'dismissed'} ${GLYPH.mid} tap to undo`
+  }
+
+  private commitLater(now: number) {
+    const l = this.later
+    this.later = null
+    const def = l && this.slots.find(s => s.id === l.slot)
+    if (l && def) this.finish(def, l.st, l.o, now)
+  }
+
+  /** A tap during the line: the item goes back on top of its card, nothing was passed on. */
+  private cancelLater(now: number) {
+    const l = this.later!
+    this.later = null
+    this.queue.get(l.slot)?.unshift(l.st)
+    this.toast = { text: l.o.do === 'skip' ? 'undone' : 'cancelled, nothing sent', until: now + TOAST_MS }
+    this.note(now, l.slot, `${l.o.do === 'skip' ? 'undid dismiss' : 'cancelled'} (${l.st.item.from})`)
+  }
+
+  /** The hint row's notice: a waiting answer first, then a toast. */
+  private notice(): string | null { return this.laterLine() ?? this.toast?.text ?? null }
 
   // ── Talking to Claude ─────────────────────────────────────────────────────
 
@@ -629,7 +707,8 @@ export class Halo {
       if (it) items.push(it)
     }
     const held = working ? this.held() : 0
-    if (this.toast) items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(this.toast.text, CARD_W) })
+    const notice = this.notice()
+    if (notice) items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(notice, CARD_W) })
     else if (held) items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: `focus ${GLYPH.mid} ${held} held` })
     return items
   }
@@ -726,7 +805,7 @@ export class Halo {
       const last = this.log.find(l => l.slot === def.id)
       if (last) line(3, `last: ${hudSafe(last.text)}`)
       if (this.pinned) line(5, `${GLYPH.diamond} back`)
-      items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: this.toast ? truncate(this.toast.text, CARD_W) : this.pinned ? 'tap to go back' : 'look away to close' })
+      items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(this.notice() ?? (this.pinned ? 'tap to go back' : 'look away to close'), CARD_W) })
       return items
     }
 
@@ -758,10 +837,12 @@ export class Halo {
       line(r + i, `${mark} ${hudSafe(o.label)}`)
     })
 
-    const hint = this.toast ? this.toast.text
+    const imu = this.pinned && this.imuGestures
+    const hint = this.notice()
+      ?? (imu ? (def.kind === 'queue' ? 'nod down keep · chin up skip · tap' : 'nod down send · chin up dismiss · tap')
       : this.pinned ? (def.kind === 'queue' ? 'tap choose · swipe move' : 'tap send · swipe next · hold to talk')
         : def.kind === 'queue' ? 'tap choose · swipe move · nod keep · shake skip'
-          : 'tap send · swipe next · hold to talk · nod yes'
+          : 'tap send · swipe next · hold to talk · nod yes')
     items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(hint, CARD_W) })
     return items
   }
@@ -782,7 +863,7 @@ export class Halo {
       const what = it ? `${v.pending}  ${hudSafe(`${it.from}: ${it.text}`)}` : 'nothing waiting'
       items.push({ x: LEFT, y: rowY(i + 2), text: truncate(`${mark} ${v.def.label}  ${what}`, CARD_W), align: 'left' })
     })
-    items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: this.toast ? truncate(this.toast.text, CARD_W) : 'swipe to pick · tap to open' })
+    items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(this.notice() ?? 'swipe to pick · tap to open', CARD_W) })
     return items
   }
 

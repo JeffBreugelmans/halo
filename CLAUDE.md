@@ -55,7 +55,16 @@ break through. Revise by voice: a style word ("shorter", "warmer", "more
 formal"…) on hold rewrites the selected draft (assist kind `revise`,
 `localRevise` offline); nothing sends without a nod or tap. Ring-only
 (`haloRingOnly`, or no pose): the away list lists all slots, swipe and tap
-open a pinned card with "back". The film timeline is in docs/DEMO-SCRIPT.md.
+open a pinned card with "back". Glasses-only gestures (`haloImu`, default on):
+without tracking the tracker asks the glasses for IMU samples (`imu` over the
+relay) and src/tracker/imuGesture.ts reads nod down = send / keep, chin up =
+dismiss / skip, by the first direction and size of pitch; a send waits
+`SEND_GRACE_MS` behind "sending... tap to cancel", a dismiss `UNDO_MS` behind
+"tap to undo", and nothing is passed on before that. `IMU_GESTURE` holds every
+guess (units, axes, sign, thresholds); Jeff's notes say x = pitch, y = roll,
+z = gravity, units unknown. imu.html (`npm run imu`) records labelled takes
+and suggests the config (src/imu/analyze.ts); its takes save to recordings/
+via `POST /imu/recording`. The film timeline is in docs/DEMO-SCRIPT.md.
 Listing screenshots: Even Hub's docs give no size or count, only that they
 match what the app renders on device (simulator export: 576×288 RGBA PNG).
 **K** in the tracker, **S** in capture.html and `npm run stills` (ffmpeg, from a
@@ -75,7 +84,7 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   ehpk` → dist-ehpk, app.json, `evenhub pack`). The glasses page takes the
   laptop address from `?server=`, localStorage or `HALO_SERVER` at build time.
   Untested on a phone; `/halo/stt` allows non-web origins for it.
-- **Verified here:** `npm test` (181 tests incl. halo launch/setup/focus/
+- **Verified here:** `npm test` (201 tests incl. halo launch/setup/focus/
   revise/ring-only, links, gestures, routing, server, hub, Discord with a
   fake API, the hook mapping), typecheck, build,
   and on a real dev server: assist and stt 503 offline, `/notify?slot=repo`
@@ -106,6 +115,8 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   4. Swipe moves ◆ and tap acts.
   5. Nod and shake work.
   6. Hold to talk works: speak, release, and check the B/s number.
+  7. IMU probe (`npm run imu`): which axis is pitch, the units, samples/s per
+     pace; paste its suggested line into `IMU_GESTURE`.
 
 ## Status (2026-11-18)
 
@@ -251,6 +262,8 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `src/tracker/halo.ts` | Halo mode: slot layout, look-to-open focus (KEEP box so a nod doesn't close it), head-locked chat/queue cards, edge arrows, away list, talk state, Claude briefs via an injected `AssistFn` |
 | `src/tracker/haloSources.ts` | `SLOTS`, the scripted demo `SCRIPT`, `followUp`, `MockFeed` |
 | `src/tracker/gesture.ts` | `HeadGestures`: nod / shake from yaw + pitch (out and back within 1 s) |
+| `src/tracker/imuGesture.ts` | `ImuGestures`: glasses-only nod down / chin up from the G2 IMU; `IMU_GESTURE` (every guess about the IMU), `IMU_PACE` |
+| `imu.html`, `src/imu/` | IMU probe on the glasses (`npm run imu`): live x/y/z, labelled takes, `analyze.ts` suggests `IMU_GESTURE`; server/imuLog.ts saves takes to recordings/ |
 | `server/halo.ts` | `/halo/assist` (Claude, loopback only) and `/halo/stt` (OpenAI speech to text; PCM wrapped as WAV) |
 | `server/link.ts` | `Links`: `POST /halo/link` (loopback) points a slot at a backend and pushes `haloLink`; `POST /halo/activity` (LAN) pushes focus pings |
 | `scripts/halo-activity.mjs` | `npm run activity [-- --app blender]`: OS idle time → `/halo/activity` |

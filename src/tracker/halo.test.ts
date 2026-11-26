@@ -3,7 +3,7 @@ import { normalize, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec
 import { GLYPH, composeFrame } from '../shared/hud'
 import type { AssistRequest } from '../shared/protocol'
 import { screenPoint, type HudModel, type ScreenSetup } from './geometry'
-import { DWELL_MS, GESTURE_AFTER_MS, Halo, PAUSE_MS, RELEASE_MS, SEEN_MS, SPLASH_MS, localRevise, matchChoice, reviseStyle, type AssistFn } from './halo'
+import { DWELL_MS, GESTURE_AFTER_MS, Halo, PAUSE_MS, RELEASE_MS, SEEN_MS, SEND_GRACE_MS, SPLASH_MS, UNDO_MS, localRevise, matchChoice, reviseStyle, type AssistFn } from './halo'
 import { FILM_FOCUS, FILM_SCRIPT, MockFeed, SCRIPT, SCRIPTS, SLOTS, followUp, scriptById, type HaloItem } from './haloSources'
 import { HeadGestures } from './gesture'
 
@@ -663,3 +663,90 @@ describe('halo ring-only', () => {
   })
 })
 
+
+describe('halo glasses-only gestures (IMU)', () => {
+  /** Ring-only: pin the chat card from the away list and let it settle. */
+  function pinnedChat() {
+    const h = setup()
+    const sent = vi.fn()
+    h.onResolve = sent
+    h.imuGestures = true
+    h.add(item('chat'))
+    h.tap(0) // the ◆ starts on chat
+    run(h, null, 0, GESTURE_AFTER_MS + 100)
+    return { h, sent, t: GESTURE_AFTER_MS + 100 }
+  }
+
+  it('says the gestures on a pinned card', () => {
+    const { h, t } = pinnedChat()
+    expect(run(h, null, t, t + 50)).toContain('nod down send · chin up dismiss · tap')
+  })
+
+  it('nod down sends only after "sending...", and a tap in time cancels it', () => {
+    const { h, sent, t } = pinnedChat()
+    expect(h.imuGesture('down', t)).toBe(true)
+    let text = run(h, null, t, t + 100)
+    expect(text).toContain('sending to Maya... tap to cancel')
+    expect(text).toContain('Nothing waiting.')
+    expect(sent).not.toHaveBeenCalled()
+    h.tap(t + 200)
+    text = run(h, null, t + 250, t + 300)
+    expect(text).toContain('cancelled, nothing sent')
+    expect(text).toContain('chat · Maya')
+    run(h, null, t + 300, t + SEND_GRACE_MS + 500)
+    expect(sent).not.toHaveBeenCalled()
+
+    const t2 = t + SEND_GRACE_MS + 600
+    run(h, null, t2 - 100, t2) // card open again long enough
+    h.imuGesture('down', t2)
+    run(h, null, t2, t2 + SEND_GRACE_MS + 100)
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ from: 'Maya' }), expect.objectContaining({ do: 'send' }))
+  })
+
+  it('chin up dismisses with "tap to undo", and passes nothing on until the undo line runs out', () => {
+    const { h, sent, t } = pinnedChat()
+    h.imuGesture('up', t)
+    expect(run(h, null, t, t + 100)).toContain('dismissed · tap to undo')
+    run(h, null, t + 100, t + UNDO_MS - 100)
+    expect(sent).not.toHaveBeenCalled()
+    run(h, null, t + UNDO_MS - 100, t + UNDO_MS + 100)
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ from: 'Maya' }), { do: 'skip' })
+  })
+
+  it('undo puts the item back on top of its card', () => {
+    const { h, sent, t } = pinnedChat()
+    h.imuGesture('up', t)
+    h.tap(t + 500)
+    const text = run(h, null, t + 550, t + 600)
+    expect(text).toContain('undone')
+    expect(text).toContain('chat · Maya')
+    run(h, null, t + 600, t + UNDO_MS + 500)
+    expect(sent).not.toHaveBeenCalled()
+  })
+
+  it('ignores a gesture right after the card opens, and with nothing on it', () => {
+    const h = setup()
+    h.add(item('chat'))
+    h.tap(0)
+    run(h, null, 0, 100)
+    expect(h.imuGesture('down', 100)).toBe(false)
+    const e = setup()
+    e.move(1); e.tap(0) // site: nothing waiting
+    run(e, null, 0, GESTURE_AFTER_MS + 100)
+    expect(e.imuGesture('down', GESTURE_AFTER_MS + 100)).toBe(false)
+  })
+
+  it('on a queue card, down keeps and up skips', () => {
+    const h = setup()
+    const sent = vi.fn()
+    h.onResolve = sent
+    h.add({ id: 'e1', slot: 'events', from: 'Conference Confetti', text: 'FOSDEM 2027', at: 0 })
+    h.move(1); h.tap(0) // swipes skip empty slots, so one swipe reaches events
+    run(h, null, 0, GESTURE_AFTER_MS + 100)
+    const t = GESTURE_AFTER_MS + 100
+    h.imuGesture('down', t)
+    expect(run(h, null, t, t + 50)).toContain('keeping... tap to cancel')
+    run(h, null, t + 50, t + SEND_GRACE_MS + 100)
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }), { do: 'approve' })
+  })
+})

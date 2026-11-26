@@ -109,8 +109,10 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   using the hook. Both bots are tested against fake APIs. A dev server with a
   fake Telegram token marks the chat slot live and logs the network error.
 - **Confetti reactions:** Halo's Discord bot reacts as itself. Confetti Bot
-  counts only Jeff's reaction, so it must also accept the Halo bot's user id
-  (logged at start). That change is in Jeff's Confetti Bot, not here.
+  (conferences/tools/prospects.py `poll`) counts every reactor except itself
+  (`u != me`), so a separate Halo bot counts with no change there. Halo must
+  **not** run on Confetti Bot's token: Confetti pre-adds ✅ and ❌ as itself,
+  so the same user's reaction is a no-op and is filtered out anyway.
 - **Smoke on the laptop (2026-11-25):** passes, halo checks included. Its seed
   sets `haloOnboarded` and it waits out `SPLASH_MS` after R, since splash and
   first-run setup both cover the icons.

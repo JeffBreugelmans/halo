@@ -50,10 +50,13 @@ restart `npm run dev`.
       right-click Confetti Bot → Copy User ID.
 - [ ] `.env.local`: `DISCORD_EVENTS_CHANNEL_ID=<channel>` and
       `DISCORD_FROM_USER_IDS=<Confetti Bot's user id>`.
-- [ ] **In Confetti Bot (your own app):** accept ✅ / ❌ from the Halo bot's
-      user id as well as yours. Halo reacts as its own bot (Discord has no way
-      to react as you), and Confetti Bot counts only your reaction today. The
-      dev server logs the id: `discord: keep/skip react as user id …`.
+- [ ] **The token must be a new Halo bot, not Confetti Bot's.** Confetti Bot
+      (`tools/prospects.py`) counts every ✅ / ❌ except its own, and it has
+      already added both itself, so reacting with its token changes nothing.
+      A separate bot's reaction counts with no change to Confetti. On start the
+      dev server logs `discord: signed in as …`: it must not say Confetti Bot.
+      (Nov 25: it did; `DISCORD_FROM_USER_IDS=1562871221660418259`, Confetti
+      Bot's id, is already in `.env.local`.)
 - [ ] Check a keep from the glasses lands in the Confetti catalog, and a skip
       is skipped for good.
 

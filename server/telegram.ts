@@ -196,18 +196,24 @@ export class TelegramSource {
   }
 }
 
-let running: TelegramSource | null = null
+// On globalThis, not in a module variable: when vite.config.ts or .env.local
+// changes, Vite restarts the server with a fresh copy of this module, and the
+// old poller (still running in the same process) has to be found and stopped,
+// or two readers fight over the bot (409) and messages go to the old one.
+const HANDLE = Symbol.for('spatialg2.halo.telegram')
+const g = globalThis as { [HANDLE]?: TelegramSource | null }
 
 /** The running source, if a token is set. */
-export const telegramRunning = () => running
+export const telegramRunning = () => g[HANDLE] ?? null
 
 /** Start the Telegram source if it is configured; a dev-server restart replaces the old one. */
 export function startTelegram(hub: HaloHub, env: Record<string, string | undefined>, log: (msg: string) => void): TelegramSource | null {
-  running?.stop()
-  running = null
+  g[HANDLE]?.stop()
+  g[HANDLE] = null
   const cfg = telegramConfig(env)
   if (!cfg) return null
-  running = new TelegramSource(cfg, hub, log)
-  running.start()
-  return running
+  const src = new TelegramSource(cfg, hub, log)
+  g[HANDLE] = src
+  src.start()
+  return src
 }

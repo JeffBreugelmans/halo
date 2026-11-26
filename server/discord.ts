@@ -273,18 +273,23 @@ export class DiscordSource {
   }
 }
 
-let running: DiscordSource | null = null
+// On globalThis for the same reason as telegram.ts: a Vite restart loads a fresh
+// copy of this module while the old poller keeps running in the process, and
+// two pollers would put every pick on the glasses twice.
+const HANDLE = Symbol.for('spatialg2.halo.discord')
+const g = globalThis as { [HANDLE]?: DiscordSource | null }
 
 /** The running source, if its env vars are set. */
-export const discordRunning = () => running
+export const discordRunning = () => g[HANDLE] ?? null
 
 /** Start the Discord source if it is configured; a restart of the dev server replaces the old one. */
 export function startDiscord(hub: HaloHub, env: Record<string, string | undefined>, log: (msg: string) => void): DiscordSource | null {
-  running?.stop()
-  running = null
+  g[HANDLE]?.stop()
+  g[HANDLE] = null
   const cfg = discordConfig(env)
   if (!cfg) return null
-  running = new DiscordSource(cfg, hub, log)
-  running.start()
-  return running
+  const src = new DiscordSource(cfg, hub, log)
+  g[HANDLE] = src
+  src.start()
+  return src
 }

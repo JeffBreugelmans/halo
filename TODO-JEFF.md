@@ -12,7 +12,7 @@ voice, and "it is already working really well". Next: tune on the device,
 finish the checks below, then the demo materials (section 7).
 
 - [ ] `npm run dev`, open `localhost:4173/tracker.html`, `npm run glasses`
-      (the CLI remembers the Tailscale IP; `npm run glasses -- -i 100.64.0.10 -e`
+      (the CLI remembers the Tailscale IP; `npm run glasses -- -i <tailscale-ip> -e`
       opens the QR in a window), scan, press **9**.
 - [ ] **Side panel settings to set once** (they live in the browser):
       - Setup → **monitor width**: measure the lit width of the 16" screen
@@ -52,7 +52,7 @@ restart `npm run dev`.
 
 - [x] `ANTHROPIC_API_KEY=` (summaries and drafts; a Console key, not the
       Claude subscription)
-- [x] `HALO_STT_URL=https://<your-stt-host>/voice/transcribe` (speech to
+- [x] `HALO_STT_URL=` (the Spark's Whisper address; speech to
       text for hold-to-talk, on the Spark's Whisper; confirmed with a spoken
       "keep" on Nov 25). `OPENAI_API_KEY=` is optional: a fallback if the
       Spark fails, and needed only for the laptop-mic stand-in ($5 credit).
@@ -69,7 +69,7 @@ restart `npm run dev`.
       plays "Maya", they press **Start** and send a message, then run
       `npm run telegram:check` (dev server stopped) and paste the line it
       prints, which lists both ids.
-- [x] `TELEGRAM_ALLOWED_CHAT_IDS=123456789` (Jeff's chat) is in `.env.local`.
+- [x] `TELEGRAM_ALLOWED_CHAT_IDS=` (Jeff's chat) is in `.env.local`.
 - [x] Messages arrive in the chat slot (Nov 25).
 - [ ] Answer one on the glasses and check the reply arrives in Telegram.
 

@@ -103,29 +103,34 @@ describe('halo server', () => {
   })
 
   describe('stt via HALO_STT_URL (the Spark)', () => {
-    const saved = { url: process.env.HALO_STT_URL, key: process.env.OPENAI_API_KEY }
+    const saved = { url: process.env.HALO_STT_URL, key: process.env.OPENAI_API_KEY, token: process.env.HALO_STT_TOKEN }
     afterEach(() => {
-      for (const [k, v] of [['HALO_STT_URL', saved.url], ['OPENAI_API_KEY', saved.key]] as const) {
+      for (const [k, v] of [['HALO_STT_URL', saved.url], ['OPENAI_API_KEY', saved.key], ['HALO_STT_TOKEN', saved.token]] as const) {
         if (v === undefined) delete process.env[k]; else process.env[k] = v
       }
     })
 
     it('posts raw 16 kHz PCM and returns its text; webm still needs OpenAI', async () => {
-      const got: { n: number; type?: string }[] = []
+      const got: { n: number; type?: string; auth?: string }[] = []
       const url = await serve(((req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => {
         let n = 0
         req.on('data', (c: Buffer) => (n += c.length))
         req.on('end', () => {
-          got.push({ n, type: req.headers['content-type'] })
+          got.push({ n, type: req.headers['content-type'], ...(req.headers.authorization ? { auth: req.headers.authorization } : {}) })
           res.setHeader('Content-Type', 'application/json')
           res.end(JSON.stringify({ text: ' send it ', match: null, intent: null }))
         })
       }) as never)
       process.env.HALO_STT_URL = `${url}/voice/transcribe`
       delete process.env.OPENAI_API_KEY
+      delete process.env.HALO_STT_TOKEN
       expect(await transcribe(new Uint8Array(4000), 'pcm16', 8000)).toEqual({ text: 'send it' })
       expect(got).toEqual([{ n: 8000, type: 'application/octet-stream' }])
       expect(await transcribe(new Uint8Array(4000), 'webm')).toEqual({ offline: true })
+      // With HALO_STT_TOKEN the service gets it as a bearer header.
+      process.env.HALO_STT_TOKEN = ' test-token '
+      expect(await transcribe(new Uint8Array(4000), 'pcm16')).toEqual({ text: 'send it' })
+      expect(got[1]).toEqual({ n: 4000, type: 'application/octet-stream', auth: 'Bearer test-token' })
     })
 
     it('reports a failing service when there is no OpenAI key to fall back on', async () => {

@@ -2,6 +2,9 @@ node_modules/
 dist/
 .vite/
 *.local
+.env
+.env.*
+!.env.example
 .DS_Store
 # copied/downloaded by scripts/setup-mediapipe.mjs on install
 public/mediapipe/

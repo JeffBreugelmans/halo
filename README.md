@@ -105,19 +105,21 @@ mouse onto an icon to open its card; ↑ / ↓ to choose, Space to act, Y / X fo
 nod / shake, or type in the Halo box to "speak". The side panel shows the
 exact frame the glasses would get.
 
-**2. With Claude and speech.** Put the keys in `.env.local` (git-ignored) and
-restart `npm run dev`:
+**2. With Claude and speech.** Put the keys in `.env.local` (git-ignored;
+`cp .env.example .env.local` lists every setting) and restart `npm run dev`:
 
 ```
 ANTHROPIC_API_KEY=...
 HALO_STT_URL=...          # speech to text for hold-to-talk: a Whisper service taking raw 16 kHz PCM
+HALO_STT_TOKEN=...        # optional: sent to that service as "Authorization: Bearer <token>"
 OPENAI_API_KEY=...        # or OpenAI speech to text (also the fallback, and the laptop-mic stand-in)
 ```
 
 Without them the cards use the scripted summaries and drafts.
-`HALO_STT_URL` is the faster-whisper proxy on the Spark from the conferences
-repo (`https://<your-stt-host>/voice/transcribe`): raw 16 kHz s16le mono in
-the body, `{ text }` back, no key on the client side.
+`HALO_STT_URL` points at a faster-whisper service (in this build, one on the
+DGX Spark from my conferences repo): raw 16 kHz s16le mono in the body,
+`{ text }` back. If the service checks a bearer token, put it in
+`HALO_STT_TOKEN`; without one no header is sent.
 
 **3. On the glasses.** Install the [Even Hub CLI](https://hub.evenrealities.com)
 (`npm install -g @evenrealities/evenhub-cli`), then `npm run glasses` and scan
@@ -316,12 +318,12 @@ npm run dev                         # with HALO_LIVE_SLOTS=repo in .env.local: n
 ```
 
 The Spark reaches the dev server at the laptop's LAN or Tailscale IP (for
-example `http://100.64.0.10:4173`); Vite prints the current addresses.
+example `http://100.x.y.z:4173`); Vite prints the current addresses.
 
 **On the Spark** (Node 18+; replace the address with the laptop's):
 
 ```bash
-export HALO_URL=http://100.64.0.10:4173
+export HALO_URL=http://<laptop-ip>:4173
 mkdir -p ~/.claude && curl -fo ~/.claude/halo-hook.mjs "$HALO_URL/halo/hook.mjs"
 node ~/.claude/halo-hook.mjs --test           # a fake permission prompt appears on the repo icon
 node ~/.claude/halo-hook.mjs --install        # adds the hooks to ~/.claude/settings.json (keeps a .bak)

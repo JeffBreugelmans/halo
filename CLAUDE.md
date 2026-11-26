@@ -23,9 +23,9 @@ checks, then the demo materials (TODO-JEFF.md section 7, docs/DEMO-SCRIPT.md).
 His words tonight: "already working really well"; after a few tries he finds
 the icons by muscle memory instead of chasing them.
 
-**Ran on the glasses tonight** (laptop + G2, phone over Tailscale
-100.64.0.10): Halo with the box + hold bar, voice "keep" through the Spark's
-Whisper, Telegram messages arriving (allowed chat 123456789), Confetti picks
+**Ran on the glasses tonight** (laptop + G2, phone over
+Tailscale): Halo with the box + hold bar, voice "keep" through the Spark's
+Whisper, Telegram messages arriving (from the allowed chat), Confetti picks
 kept and skipped as Halo Bot's reactions, the tracker running with its tab
 hidden, and the box corners ┌ ┐ └ ┘ rendering (Jeff saw "the boxes").
 
@@ -125,8 +125,10 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   `OPENAI_API_KEY`; optional `HALO_MODEL` (default `claude-opus-5-5`),
   `HALO_STT_MODEL` (default `whisper-1`), `HALO_STT_LANG`. Without them the
   endpoints answer 503 `{offline:true}` and the cards use the mocks' fallbacks.
-- **Speech to text on the Spark** (2026-11-25): `HALO_STT_URL=https://<your-stt-host>/voice/transcribe`
-  sends glasses audio (pcm16) to the conferences repo's faster-whisper proxy
+- **Speech to text on the Spark** (2026-11-25): `HALO_STT_URL` (address in
+  `.env.local` only, never in the repo) sends glasses audio (pcm16) to the
+  conferences repo's faster-whisper proxy; optional `HALO_STT_TOKEN` goes along
+  as a bearer header
   (`c:\git\conferences\server\voice`, large-v3 on the Spark's GPU; behind a
   Cloudflare Worker that adds its secret and falls back to Workers AI). Raw
   16 kHz s16le body, resampled first if `MIC_RATE` is 8 kHz; `{text}` back.
@@ -156,7 +158,7 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   (spoken deny), the installed Stop command run through `sh` (spoken next
   step → `decision: block`), `/halo/items` refused from the LAN.
 - **First laptop + glasses run (2026-11-25):** the phone loaded glasses.html
-  over Tailscale (`npm run glasses -- -i 100.64.0.10`), Telegram received
+  over Tailscale (`npm run glasses -- -i <tailscale-ip>`), Telegram received
   from the allowed chat, and three real Confetti picks reached the glasses;
   keep/skip landed in Discord as Halo Bot's reactions. Jeff: "working pretty
   well". Not yet: a Telegram reply sent from the glasses, hold-to-talk through
@@ -432,7 +434,7 @@ npm test / npm run typecheck / npm run build   # npm test -- <vitest args> passe
 npm run smoke        # end-to-end without glasses (~30 s): own dev server + headless Chrome; run before each device session
 ```
 
-- The QR may show the **Tailscale** IP (this laptop has 100.64.0.10) instead
+- The QR may show the **Tailscale** IP (see `tailscale ip -4` on the laptop) instead
   of the Wi-Fi one. The Wi-Fi IP changes (192.168.68.79 on 2026-10-12, .83 on
   2026-11-18); Vite prints the current one. Pass `-- -i <lan-ip>` if the phone
   can't load the page (same issue as in headgames).

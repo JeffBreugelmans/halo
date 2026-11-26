@@ -150,13 +150,18 @@ export function pcm16To16k(pcm: Uint8Array, rate: number): Uint8Array<ArrayBuffe
 
 /**
  * The faster-whisper service on the Spark (conferences repo, server/voice):
- * raw 16 kHz s16le mono in the body, `{ text }` back. Its public URL needs no
- * credential from the client (the Cloudflare edge adds its own secret).
+ * raw 16 kHz s16le mono in the body, `{ text }` back. HALO_STT_TOKEN, when set,
+ * goes along as `Authorization: Bearer <token>` so the service can refuse
+ * anyone else; without it nothing is added and the service decides.
  */
 async function transcribeLocal(url: string, pcm: Uint8Array, rate: number): Promise<SttResult> {
+  const token = process.env.HALO_STT_TOKEN?.trim()
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/octet-stream' },
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     body: pcm16To16k(pcm, rate),
     signal: AbortSignal.timeout(15_000),
   })

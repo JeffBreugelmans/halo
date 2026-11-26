@@ -207,7 +207,8 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `src/tracker/main.ts` | Tracker page: loop, sim head, overlay (head cursor, targets, footprint), map/doc stage, HUD preview, wall map, settings, input routing |
 | `src/glasses/main.ts` | Thin client; forwards taps with their source (ring / left / right) |
 | `src/g2/display.ts`, `src/g2/input.ts` | Copied from headgames (rules inside). Local changes: `push()` returns `'ok' \| 'same' \| 'busy' \| 'fail'`; `inputSource()` |
-| `server/relay.ts` | Relay, plus `GET/POST /notify` → inbox panel, e.g. `curl -d "build passed" "localhost:4173/notify?from=CI"`. No auth: LAN demo only |
+| `src/capture/` | `capture.html`: films the HUD over a camera (relay role `viewer`, waits for the glasses' `shown`, MediaRecorder). `tap.ts` lets other G2 apps feed it (role `source`). See docs/CAPTURE.md |
+| `server/relay.ts` | Relay (roles tracker, glasses, viewer, source; caches the last frame for late viewers), plus `GET/POST /notify` → inbox panel, e.g. `curl -d "build passed" "localhost:4173/notify?from=CI"`. No auth: LAN demo only |
 | `scripts/setup-mediapipe.mjs` | postinstall: copies the WASM files and downloads the model into `public/mediapipe/` (git-ignored) so it works offline |
 | `scripts/test.mjs` | `npm test` wrapper (see Findings) |
 | `scripts/smoke.mjs` | `npm run smoke`: own dev server, relay checks, then headless-Chrome checks with the sim head (screenshots to `%TEMP%/spatialg2-smoke`). Set `CHROME_PATH` if Chrome/Edge isn't found |
@@ -254,6 +255,7 @@ npm run dev          # 0.0.0.0:4173, relay included
 # laptop: open http://localhost:4173/tracker.html  (NOT the LAN IP: the webcam needs a secure context)
 npm run glasses      # QR for the Even App → glasses.html
 npm test / npm run typecheck / npm run build   # npm test -- <vitest args> passes them through
+# demo video: http://localhost:4173/capture.html (camera + HUD, records); OBS: ?bg=transparent&ui=0. docs/CAPTURE.md
 npm run smoke        # end-to-end without glasses (~30 s): own dev server + headless Chrome; run before each device session
 ```
 

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>G2 Capture</title>
+  <style>
+    html, body { height: 100%; margin: 0; overflow: hidden; background: #000; color: #e6edf3;
+      font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body.transparent, body.transparent #out { background: transparent; }
+    #cam { display: none; }
+    #out { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; touch-action: none; background: #000; cursor: grab; }
+    #ui { position: fixed; left: 0; right: 0; top: 0; padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+      background: linear-gradient(#000c, #0000); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    #ui > * { pointer-events: auto; }
+    .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    button, select, .btn { font: inherit; color: #e6edf3; background: #1b2430; border: 1px solid #334155; border-radius: 8px;
+      padding: 7px 12px; text-decoration: none; }
+    #rec { background: #7f1d1d; border-color: #b91c1c; font-weight: 600; min-width: 80px; }
+    body.recording #rec { background: #dc2626; }
+    #status { color: #94a3b8; font-size: 12px; flex: 1 1 200px; }
+    #status.bad { color: #fca5a5; }
+    #panel { display: none; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; max-width: 420px;
+      background: #0b0f14ee; border: 1px solid #334155; border-radius: 10px; padding: 10px 12px; }
+    #ui.open #panel { display: grid; }
+    #panel label { color: #94a3b8; }
+    #panel input[type=range] { width: 100%; }
+    #panel .hint { grid-column: 1 / -1; color: #64748b; font-size: 12px; }
+    #clip { position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; gap: 8px;
+      align-items: center; flex-wrap: wrap; background: #0b0f14ee; border: 1px solid #334155; border-radius: 10px; padding: 10px 12px; }
+    #clip[hidden] { display: none; }
+    #clipinfo { flex: 1 1 160px; color: #94a3b8; overflow-wrap: anywhere; }
+    body.bare #ui, body.bare #clip { display: none; }
+    /* A bare page still needs a way back: a small corner target that only shows on hover/tap. */
+    #unhide { display: none; position: fixed; top: 0; right: 0; width: 48px; height: 48px; opacity: 0; }
+    body.bare #unhide { display: block; }
+  </style>
+</head>
+<body>
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="out"></canvas>
+
+  <div id="ui">
+    <div class="bar">
+      <button id="rec">record</button>
+      <button id="gear">settings</button>
+      <button id="hide" title="hide the controls (H)">hide</button>
+      <span id="status">starting</span>
+    </div>
+    <div id="panel">
+      <label for="bg">background</label>
+      <select id="bg"><option value="camera">camera</option><option value="black">black</option><option value="transparent">transparent (OBS)</option></select>
+      <label for="facing">camera</label>
+      <select id="facing"><option value="environment">back</option><option value="user">front</option></select>
+      <label for="device">device</label>
+      <select id="device"><option value="">default</option></select>
+      <label for="res">quality</label>
+      <select id="res"><option value="1080">1080p</option><option value="720">720p</option></select>
+      <label for="sync">timing</label>
+      <select id="sync">
+        <option value="auto">auto</option>
+        <option value="shown">as shown on the glasses</option>
+        <option value="sent">as sent by the laptop</option>
+      </select>
+      <label for="size">HUD size</label><input id="size" type="range" min="8" max="150" />
+      <label for="opacity">brightness</label><input id="opacity" type="range" min="20" max="100" />
+      <label for="glow">glow</label><input id="glow" type="range" min="0" max="12" />
+      <label for="color">colour</label><input id="color" type="color" />
+      <label for="mic">record sound</label><input id="mic" type="checkbox" />
+      <label for="touches">show taps</label><input id="touches" type="checkbox" />
+      <label for="mirror">mirror camera</label><input id="mirror" type="checkbox" />
+      <label for="outline">HUD edge</label><input id="outline" type="checkbox" />
+      <span></span><button id="reset">reset look and position</button>
+      <span class="hint">Drag the HUD to move it, pinch or scroll to size it. Keys: R record, H hide, arrows nudge, + and − size.</span>
+    </div>
+  </div>
+
+  <div id="clip" hidden>
+    <span id="clipinfo"></span>
+    <a id="save" class="btn" href="#">save</a>
+    <button id="share" hidden>share</button>
+    <button id="clipclose">close</button>
+  </div>
+  <div id="unhide" onclick="document.body.classList.remove('bare')"></div>
+
+  <script type="module" src="/src/capture/main.ts"></script>
+</body>
+</html>

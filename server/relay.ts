@@ -28,9 +28,25 @@ export interface Relay {
   count(role: Role): number
 }
 
+const ROLES: readonly Role[] = ['tracker', 'glasses', 'viewer', 'source']
+
+/**
+ * Who hears a message from `from`. Tracker and glasses talk to each other as
+ * before. A viewer (capture.html) listens to both and is never heard. A source
+ * is any other app's frame tap (src/capture/tap.ts): only viewers hear it.
+ */
+export function hears(from: Role, to: Role): boolean {
+  if (to === 'viewer') return from !== 'viewer'
+  if (from === 'viewer' || from === 'source') return false
+  return to !== 'source' && to !== from
+}
+
 export function attachRelay(http: HttpServer, log: (msg: string) => void = () => {}): Relay {
   const wss = new WebSocketServer({ noServer: true })
   const roles = new Map<WebSocket, Role>()
+  // The last frame a tracker or source sent, so a viewer that joins late (or
+  // reloads) shows the HUD at once instead of waiting for the next change.
+  let lastFrame: string | null = null
 
   const sendTo = (role: Role, msg: unknown) => {
     const text = JSON.stringify(msg)
@@ -40,9 +56,8 @@ export function attachRelay(http: HttpServer, log: (msg: string) => void = () =>
   }
 
   const announce = () => {
-    let tracker = 0, glasses = 0
-    for (const r of roles.values()) r === 'tracker' ? tracker++ : glasses++
-    const msg = JSON.stringify({ t: 'peers', tracker, glasses })
+    const n = (role: Role) => [...roles.values()].filter(r => r === role).length
+    const msg = JSON.stringify({ t: 'peers', tracker: n('tracker'), glasses: n('glasses'), viewer: n('viewer') })
     for (const ws of roles.keys()) if (ws.readyState === WebSocket.OPEN) ws.send(msg)
   }
 
@@ -50,18 +65,23 @@ export function attachRelay(http: HttpServer, log: (msg: string) => void = () =>
     const url = new URL(req.url ?? '/', 'http://relay')
     if (url.pathname !== RELAY_PATH) return
     const role = url.searchParams.get('role')
-    if (role !== 'tracker' && role !== 'glasses') {
+    if (!ROLES.includes(role as Role)) {
       socket.destroy()
       return
     }
+    const from = role as Role
     wss.handleUpgrade(req, socket, head, ws => {
-      roles.set(ws, role)
-      log(`${role} connected from ${req.socket.remoteAddress}`)
+      roles.set(ws, from)
+      log(`${from} connected from ${req.socket.remoteAddress}`)
       announce()
+      if (from === 'viewer' && lastFrame) ws.send(lastFrame)
       ws.on('message', data => {
         const text = data.toString()
+        if ((from === 'tracker' || from === 'source') && text.includes('"frame"')) {
+          try { if ((JSON.parse(text) as { t?: unknown }).t === 'frame') lastFrame = text } catch { /* not JSON: still relayed */ }
+        }
         for (const [peer, r] of roles) {
-          if (r !== role && peer.readyState === WebSocket.OPEN) peer.send(text)
+          if (hears(from, r) && peer.readyState === WebSocket.OPEN) peer.send(text)
         }
       })
       ws.on('close', () => {

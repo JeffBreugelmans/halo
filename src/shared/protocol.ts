@@ -9,7 +9,12 @@
 
 export const RELAY_PATH = '/relay'
 
-export type Role = 'tracker' | 'glasses'
+/**
+ * tracker and glasses are this app's two ends. viewer is the capture page
+ * (capture.html), which listens to both and sends nothing. source is another
+ * app's frame tap (src/capture/tap.ts) that only viewers hear.
+ */
+export type Role = 'tracker' | 'glasses' | 'viewer' | 'source'
 
 export type ToGlasses =
   /** A complete text frame for the single full-screen container. */
@@ -38,7 +43,7 @@ export type ToTracker =
   | { t: 'speech'; text?: string; error?: string }
 
 /** Sent by the relay itself to everyone whenever the set of peers changes. */
-export type FromRelay = { t: 'peers'; tracker: number; glasses: number }
+export type FromRelay = { t: 'peers'; tracker: number; glasses: number; viewer?: number }
 
 /**
  * Sent by the relay to trackers when something POSTs to /notify (see

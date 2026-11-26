@@ -29,16 +29,24 @@ channel for the events slot when `DISCORD_BOT_TOKEN` and
 as `haloItem` / `haloGone` over the relay; the tracker fetches `/halo/items`
 when the link opens and POSTs `/halo/outcome` when Jeff resolves a live item.
 A slot with a live source gets no mock items. `/notify?slot=` is fire-and-forget.
+The hook is built for Claude Code on Jeff's **DGX Spark**: it fetches itself
+from `GET /halo/hook.mjs`, `--install` writes the hooks with `HALO_URL` baked
+in, `--test` sends a fake prompt. `HALO_LIVE_SLOTS=repo` keeps mocks out of
+that slot from the start (README, "Claude Code on the glasses").
 
 - **Keys** go in `.env.local` (git-ignored by `*.local`): `ANTHROPIC_API_KEY`,
   `OPENAI_API_KEY`; optional `HALO_MODEL` (default `claude-opus-5-5`),
   `HALO_STT_MODEL` (default `whisper-1`), `HALO_STT_LANG`. Without them the
   endpoints answer 503 `{offline:true}` and the cards use the mocks' fallbacks.
-- **Verified here:** `npm test` (134 tests incl. halo, gestures, routing,
+- **Verified here:** `npm test` (138 tests incl. halo, gestures, routing,
   server, hub, Discord with a fake API, the hook mapping), typecheck, build,
   and on a real dev server: assist and stt 503 offline, `/notify?slot=repo`
   delivered, and the hook end to end (hook → `/halo/ask` → a stand-in tracker
   on the relay → `/halo/outcome` → `{"behavior":"allow"}` on stdout).
+- Also verified on a dev server over a non-loopback address (as the Spark
+  would see it): fetch the hook, `--install` into a settings file, `--test`
+  (spoken deny), the installed Stop command run through `sh` (spoken next
+  step → `decision: block`), `/halo/items` refused from the LAN.
 - **Not run against the real thing:** Discord (no token here) and a real
   Claude Code session using the hook.
 - **Not run yet:** `npm run smoke` (no Chrome in the cloud session; halo

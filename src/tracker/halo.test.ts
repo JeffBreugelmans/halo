@@ -406,4 +406,16 @@ describe('halo live items', () => {
     expect(all.length).toBeGreaterThan(0)
     expect(all.some(i => i.slot === 'events')).toBe(false)
   })
+
+  it('a real agent never waits behind a scripted one', () => {
+    const feed = new MockFeed()
+    const h = new Halo(offline, feed)
+    h.layout(screen, 10)
+    h.add(item('repo', { id: 'mock-1' }))
+    h.goLive('repo')
+    h.add(ask())
+    expect(h.describe().find(d => d.id === 'repo')?.top).toContain('Allow Bash: npm test?')
+    expect(h.describe().find(d => d.id === 'repo')?.pending).toBe(1)
+    expect(feed.live.has('repo')).toBe(true)
+  })
 })

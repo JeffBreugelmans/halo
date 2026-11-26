@@ -58,6 +58,7 @@ export const HALO_STT_PATH = '/halo/stt'
 export const HALO_ASK_PATH = '/halo/ask'
 export const HALO_OUTCOME_PATH = '/halo/outcome'
 export const HALO_ITEMS_PATH = '/halo/items'
+export const HALO_HOOK_PATH = '/halo/hook.mjs'
 
 /** What Jeff did with an item. 'send' carries a reply (or the choice he picked). */
 export type Outcome =

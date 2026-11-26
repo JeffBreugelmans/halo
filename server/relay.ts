@@ -16,7 +16,8 @@ import type { Plugin } from 'vite'
 import { WebSocketServer, WebSocket } from 'ws'
 import { HALO_ASK_PATH, HALO_ASSIST_PATH, HALO_ITEMS_PATH, HALO_OUTCOME_PATH, HALO_STT_PATH, NOTIFY_PATH, RELAY_PATH, type Notify, type Role } from '../src/shared/protocol.ts'
 import { assistHandler, sttHandler } from './halo.ts'
-import { HaloHub, askHandler, itemsHandler, outcomeHandler } from './hub.ts'
+import { HaloHub, askHandler, hookFileHandler, itemsHandler, outcomeHandler } from './hub.ts'
+import { HALO_HOOK_PATH } from '../src/shared/protocol.ts'
 import { startDiscord } from './discord.ts'
 import { SLOTS } from '../src/tracker/haloSources.ts'
 
@@ -137,6 +138,8 @@ function mount(m: { use(path: string, fn: (req: IncomingMessage, res: ServerResp
   m.use(HALO_ASK_PATH, askHandler(hub, SLOTS.map(s => s.id)))
   m.use(HALO_OUTCOME_PATH, outcomeHandler(hub))
   m.use(HALO_ITEMS_PATH, itemsHandler(hub))
+  m.use(HALO_HOOK_PATH, hookFileHandler())
+  hub.markLive(process.env.HALO_LIVE_SLOTS, SLOTS.map(s => s.id))
   startDiscord(hub, process.env, log)
 }
 

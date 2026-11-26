@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { HaloPush } from '../src/shared/protocol'
-import { HaloHub, askHandler, itemsHandler, outcomeHandler, parseAsk } from './hub'
+import { HaloHub, askHandler, hookFileHandler, itemsHandler, outcomeHandler, parseAsk } from './hub'
 
 const SLOTS = ['chat', 'web', 'repo', 'spark', 'events']
 
@@ -91,5 +91,17 @@ describe('halo hub', () => {
     expect(hub.list()).toEqual({ items: [it], sources: { events: 'discord' } })
     expect(hub.outcome(it.id, { do: 'approve' })).toBe(true)
     expect(got).toEqual({ do: 'approve' })
+  })
+
+  it('marks live slots from the environment and serves the hook script', async () => {
+    const hub = new HaloHub(() => 1, () => 1)
+    hub.sources.events = 'discord'
+    hub.markLive(' repo, nope ,events', SLOTS)
+    expect(hub.sources).toEqual({ repo: 'ask', events: 'discord' })
+    http = createServer(hookFileHandler() as never)
+    await new Promise<void>(r => http!.listen(0, '127.0.0.1', r))
+    const res = await fetch(`http://127.0.0.1:${(http.address() as AddressInfo).port}/halo/hook.mjs`)
+    expect(res.headers.get('content-type')).toContain('javascript')
+    expect(await res.text()).toContain('PermissionRequest')
   })
 })

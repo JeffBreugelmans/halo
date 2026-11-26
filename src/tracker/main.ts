@@ -157,6 +157,8 @@ const halo = new Halo(assistFn, new MockFeed())
 let haloSources: Record<string, string> = {}
 
 function addLive(x: ExtItem) {
+  halo.goLive(x.slot)
+  if (!haloSources[x.slot]) haloSources = { ...haloSources, [x.slot]: x.source }
   halo.add({ id: x.id, slot: x.slot, from: x.from, text: x.text, meta: x.meta, choices: x.choices, live: x.source, at: performance.now() })
 }
 
@@ -167,7 +169,7 @@ async function fetchHaloItems() {
     if (!r.ok) return
     const j = (await r.json()) as HaloItems
     haloSources = j.sources
-    if (halo.feed) halo.feed.live = new Set(Object.keys(j.sources))
+    for (const slot of Object.keys(j.sources)) halo.goLive(slot)
     for (const x of j.items) addLive(x)
   } catch { /* preview without the dev server: mocks only */ }
 }

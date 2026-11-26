@@ -17,9 +17,17 @@
  * set). Items go to trackers over the relay as { t: 'haloItem' } and are taken
  * back with { t: 'haloGone' }.
  *
- * /halo/ask is open to the LAN, like /notify, so the Spark can reach it.
- * /halo/outcome and /halo/items answer the laptop only.
+ *   GET  /halo/hook.mjs the Claude Code hook script, so a remote machine (the
+ *                       Spark) can fetch it: curl -o halo-hook.mjs http://<laptop>:4173/halo/hook.mjs
+ *
+ * /halo/ask and /halo/hook.mjs are open to the LAN, like /notify, so the Spark
+ * can reach them. /halo/outcome and /halo/items answer the laptop only.
+ *
+ * HALO_LIVE_SLOTS=repo (comma-separated) marks slots as live from the start,
+ * so their mock items never show. Without it a slot turns live on its first
+ * live item.
  */
+import { readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ExtItem, HaloItems, HaloPush, Outcome } from '../src/shared/protocol.ts'
 import { isLoopback } from './halo.ts'
@@ -43,6 +51,13 @@ export class HaloHub {
   ) {}
 
   get trackers(): number { return this.trackerCount() }
+
+  /** Mark slots as filled by a live source (from HALO_LIVE_SLOTS). */
+  markLive(list: string | undefined, slots: string[], source = 'ask') {
+    for (const s of (list ?? '').split(',').map(x => x.trim()).filter(Boolean)) {
+      if (slots.includes(s) && !this.sources[s]) this.sources[s] = source
+    }
+  }
 
   add(it: Omit<ExtItem, 'id'>, onOutcome: OnOutcome, onGone?: (why: string) => void): ExtItem {
     const item: ExtItem = { ...it, id: `x${++this.n}` }
@@ -141,5 +156,17 @@ export function itemsHandler(hub: HaloHub) {
   return (req: IncomingMessage, res: ServerResponse) => {
     if (!isLoopback(req.socket?.remoteAddress)) return reply(res, 403, { error: 'laptop only' })
     reply(res, 200, hub.list())
+  }
+}
+
+/** Serves scripts/halo-hook.mjs as it is in this checkout. */
+export function hookFileHandler(path = new URL('../scripts/halo-hook.mjs', import.meta.url)) {
+  return (req: IncomingMessage, res: ServerResponse) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return reply(res, 405, { error: 'GET' })
+    let body: string
+    try { body = readFileSync(path, 'utf8') } catch { return reply(res, 404, { error: 'hook script missing' }) }
+    res.statusCode = 200
+    res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
+    res.end(req.method === 'HEAD' ? undefined : body)
   }
 }

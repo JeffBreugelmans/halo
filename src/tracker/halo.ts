@@ -147,6 +147,24 @@ export class Halo {
     if (this.kind(item.slot) === 'chat') void this.ask(st, 'brief')
   }
 
+  /**
+   * A live source now fills this slot: stop its mock items and drop the ones
+   * still queued, so a real agent never sits behind a scripted one.
+   */
+  goLive(slot: string) {
+    this.feed?.live.add(slot)
+    const q = this.queue.get(slot)
+    if (!q) return
+    for (let i = q.length - 1; i >= 0; i--) {
+      if (q[i].item.live) continue
+      const id = q[i].item.id
+      this.seen.delete(id)
+      if (this.talking?.id === id) this.talking = null
+      if (this.transcribing === id) this.transcribing = null
+      q.splice(i, 1)
+    }
+  }
+
   /** Take an item off (its source gave up or it was answered elsewhere). */
   remove(id: string, now: number, why = ''): boolean {
     for (const [slot, q] of this.queue) {

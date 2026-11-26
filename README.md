@@ -116,23 +116,56 @@ works: if your words pick a choice ("yes, keep going") the card selects it,
 otherwise your own words become the answer. If the asker gives up, the card
 goes away. `/notify?slot=` is the fire-and-forget version.
 
-### Claude Code on the glasses
+### Claude Code on the glasses (here: running on a DGX Spark)
 
 [scripts/halo-hook.mjs](scripts/halo-hook.mjs) is a Claude Code hook with no
-dependencies. Permission prompts land in the repo slot as **Allow / Deny**;
-saying something else denies and hands Claude your words. When Claude stops,
-its last message lands there with **Done**; say what to do next and Claude
-carries on. Skip, a timeout or a closed tracker change nothing: Claude Code
-shows its normal prompt in the terminal.
+dependencies. It runs wherever Claude Code runs, including a remote machine
+such as a DGX Spark, and talks to the laptop over the LAN or Tailscale.
 
-1. Keep `npm run dev` and the tracker open.
-2. Copy the `hooks` block from [docs/claude-code-hooks.example.json](docs/claude-code-hooks.example.json)
-   into the `.claude/settings.json` of the project you work on (or
-   `~/.claude/settings.json`), with the real path to `halo-hook.mjs`.
-   Leave out the `Stop` entry if you only want permission prompts.
-3. Optional environment: `HALO_URL` (default `http://localhost:4173`),
-   `HALO_SLOT` (default `repo`), `HALO_WAIT_SEC` (default 300; keep it under
-   the hook's `timeout`).
+- **Permission prompts** land in the repo slot as **Allow / Deny**. Saying
+  something else ("no, run only the unit tests") denies and hands Claude your
+  words.
+- **When Claude stops,** its last message lands there with **Done**. Say what
+  to do next and the same session carries on with it.
+- **It never hangs.** If you dismiss the card, don't answer within
+  `HALO_WAIT_SEC` (default 300 s, capped at 590 s, under the hook's 600 s
+  timeout), the tracker is closed or the laptop can't be reached, the hook
+  stays out of it and Claude Code shows its normal prompt in the terminal.
+
+**On the laptop:**
+
+```bash
+npm run dev                         # with HALO_LIVE_SLOTS=repo in .env.local: no mock items in the repo slot
+# open http://localhost:4173/tracker.html, press 9 for Halo
+```
+
+The Spark reaches the dev server at the laptop's LAN or Tailscale IP (for
+example `http://100.64.0.10:4173`); Vite prints the current addresses.
+
+**On the Spark** (Node 18+; replace the address with the laptop's):
+
+```bash
+export HALO_URL=http://100.64.0.10:4173
+mkdir -p ~/.claude && curl -fo ~/.claude/halo-hook.mjs "$HALO_URL/halo/hook.mjs"
+node ~/.claude/halo-hook.mjs --test           # a fake permission prompt appears on the repo icon
+node ~/.claude/halo-hook.mjs --install        # adds the hooks to ~/.claude/settings.json (keeps a .bak)
+```
+
+`--install` bakes `HALO_URL` into the hook command, replaces earlier halo
+entries and leaves your other hooks alone. Add `--no-stop` for permission
+prompts only, or pass a project's `.claude/settings.json` path to scope it to
+one repo. Then start a new `claude` session in the default permission mode (a
+mode that skips permission prompts gives the glasses nothing to answer).
+
+**Testing without the glasses:** keep the tracker open, press **M** for the
+sim head, move the mouse onto the repo icon above the screen and answer with
+↑ / ↓ and Space (or type in the Halo box to "speak"). `--test stop` tries the
+finished-message flow. Everything prints what Claude Code would receive.
+
+Other environment: `HALO_SLOT` (default `repo`), `HALO_FROM` (card title),
+`HALO_HOST_LABEL` (shown on the card, default the machine's hostname).
+[docs/claude-code-hooks.example.json](docs/claude-code-hooks.example.json) is
+the same config written by hand.
 
 ### Discord event suggestions
 

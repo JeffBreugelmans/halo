@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DiscordSource, discordConfig, itemFromMessage, plain, type DiscordMessage } from './discord'
+import { DiscordSource, confettiEvent, discordConfig, itemFromMessage, plain, type DiscordMessage } from './discord'
 import { HaloHub } from './hub'
 
 const cfg = discordConfig({ DISCORD_BOT_TOKEN: 't0k', DISCORD_EVENTS_CHANNEL_ID: '42' })!
@@ -79,6 +79,46 @@ describe('discord source', () => {
       'POST /channels/42/messages',
     ])
     expect(JSON.parse(writes[2].body!)).toEqual({ content: 'Only if there is a hackathon track', message_reference: { message_id: '203' }, allowed_mentions: { parse: [] } })
+  })
+
+  it("reads Confetti Bot's event posts: title and Why on the card, dates and city as the fact line", () => {
+    const fosdem = [
+      '[Conference Confetti] 3 events you might add this week. React ✅ to add one to the catalog, ❌ to skip it for good.',
+      '**FOSDEM 2027** · Jan 30–31, 2027 · Brussels, BE',
+      'Free two-day open source developer event at ULB with hundreds of talks.',
+      'Why: Large developer event in Europe 9 weeks out; no XR or glasses focus is stated.',
+      'Agenda: Dev room schedules due 7 Dec 2026.',
+      'https://fosdem.org/2027/',
+    ].join('\n')
+    expect(confettiEvent(fosdem, 'Confetti Bot')).toEqual({
+      from: 'Conference Confetti',
+      text: 'FOSDEM 2027. Large developer event in Europe 9 weeks out; no XR or glasses focus is stated.',
+      meta: 'Jan 30–31, 2027 · Brussels, BE',
+    })
+    // No Why line: the description stands in. No header: the author names it.
+    expect(confettiEvent('**AI EXPO KOREA 2027** · Apr 14–16, 2027 · Seoul, KR\nKorea\'s AI exhibition at COEX.\nhttps://x.io', 'Confetti Bot'))
+      .toEqual({ from: 'Confetti Bot', text: "AI EXPO KOREA 2027. Korea's AI exhibition at COEX.", meta: 'Apr 14–16, 2027 · Seoul, KR' })
+    // A header posted on its own is not an event.
+    expect(itemFromMessage(msg('9', { content: '[Conference Confetti] 3 events you might add this week.' }))).toBeNull()
+  })
+
+  it("keeps Confetti Bot's pre-added reactions apart from an answer, and can take only its posts", async () => {
+    const bot = { id: 'confetti', username: 'Confetti Bot', bot: true }
+    const ev = (id: string, reactions: DiscordMessage['reactions']) => msg(id, { author: bot, content: `**Event ${id}** · Feb 1 · Oslo\nWhy: test`, reactions })
+    const pre = [{ count: 1, emoji: { name: '✅' } }, { count: 1, emoji: { name: '❌' } }]
+    const { http } = fakeDiscord([[
+      ev('301', pre),                                                     // untouched: shows
+      ev('302', [{ count: 2, emoji: { name: '✅' } }, pre[1]]),          // Jeff kept it in Discord
+      ev('303', [pre[0], { count: 2, me: true, emoji: { name: '❌' } }]), // skipped from the glasses
+      msg('304', { content: 'anyone going to FOSDEM?' }),                 // chat in the channel
+    ]])
+    const hub = new HaloHub(() => 1, () => 1)
+    const log: string[] = []
+    const src = new DiscordSource({ ...cfg, fromIds: new Set(['confetti']) }, hub, l => log.push(l), http, () => NOW)
+    await src.poll()
+    expect(hub.list().items.map(i => [i.text, i.meta])).toEqual([['Event 301. test', 'Feb 1 · Oslo']])
+    expect(log.some(l => l.includes('user id bot'))).toBe(true)
+    expect(discordConfig({ DISCORD_BOT_TOKEN: 't', DISCORD_EVENTS_CHANNEL_ID: '1', DISCORD_FROM_USER_IDS: 'a, b' })!.fromIds).toEqual(new Set(['a', 'b']))
   })
 
   it('says what is wrong when Discord refuses', async () => {

@@ -15,7 +15,21 @@
  *   DISCORD_KEEP_EMOJI          reaction for keep (default ✅)
  *   DISCORD_SKIP_EMOJI          reaction for skip (default ❌)
  *   DISCORD_LOOKBACK_HOURS      on start, show unreviewed messages this recent (default 48)
+ *   DISCORD_FROM_USER_IDS       only take messages from these authors (e.g. Confetti
+ *                               Bot's user id), so chat in the channel stays off the glasses
  * Without the token or the channel nothing starts, and the slot keeps its mock items.
+ *
+ * Confetti Bot's format (#confetti-updates): an optional "[Conference Confetti]
+ * 3 events…" header, then one message per event: "**Title** · dates · city",
+ * a description, "Why: …", "Agenda: …" and a link, with ✅ and ❌ pre-added by
+ * Confetti Bot itself. The card shows the title and the Why line, with dates ·
+ * city as its fact line. A ✅ or ❌ count above 1 means someone already answered
+ * it, so it stays off the glasses.
+ *
+ * Keep / skip are reactions by THIS bot, not by Jeff's own account (Discord
+ * doesn't let a bot react as a person). Confetti Bot counts only Jeff's
+ * reaction today, so it has to accept this bot's user id too; the dev server
+ * logs that id when it starts.
  *
  * The bot needs View Channel, Read Message History and Add Reactions in that
  * channel (Send Messages for spoken replies), and the Message Content intent
@@ -35,6 +49,12 @@ export interface DiscordConfig {
   skipEmoji: string
   pollMs: number
   lookbackMs: number
+  fromIds: Set<string> | null
+}
+
+const ids = (v?: string) => {
+  const l = (v ?? '').split(',').map(x => x.trim()).filter(Boolean)
+  return l.length ? new Set(l) : null
 }
 
 export function discordConfig(env: Record<string, string | undefined>): DiscordConfig | null {
@@ -48,6 +68,7 @@ export function discordConfig(env: Record<string, string | undefined>): DiscordC
     skipEmoji: env.DISCORD_SKIP_EMOJI?.trim() || '❌',
     pollMs: Math.max(2, Number(env.DISCORD_POLL_SEC) || 5) * 1000,
     lookbackMs: Math.max(1, Number(env.DISCORD_LOOKBACK_HOURS) || 48) * 3600_000,
+    fromIds: ids(env.DISCORD_FROM_USER_IDS),
   }
 }
 
@@ -58,7 +79,7 @@ export interface DiscordMessage {
   content?: string
   author?: { id: string; username?: string; global_name?: string | null; bot?: boolean }
   embeds?: { title?: string; description?: string; url?: string; fields?: { name: string; value: string }[]; footer?: { text?: string } }[]
-  reactions?: { me?: boolean; emoji?: { name?: string | null } }[]
+  reactions?: { me?: boolean; count?: number; emoji?: { name?: string | null } }[]
 }
 
 /** Markdown and links → plain text for the HUD. */
@@ -71,6 +92,25 @@ export function plain(s: string): string {
     .replace(/[*_~`>|]+/g, '')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+/**
+ * A Confetti Bot event post → the card. The "**Title** · dates · city" line
+ * starts the event; anything before it (the "[Conference Confetti] …" header)
+ * only names the source. Null if the message has no event line.
+ */
+export function confettiEvent(content: string, from: string): { from: string; text: string; meta?: string } | null {
+  const lines = content.split('\n').map(l => l.trim()).filter(Boolean)
+  const at = lines.findIndex(l => /^\*\*[^*]+\*\*/.test(l))
+  if (at < 0) return null
+  const label = lines.slice(0, at).join(' ').match(/^\[([^\]]+)\]/)?.[1]
+  const head = lines[at].match(/^\*\*([^*]+)\*\*(.*)$/)!
+  const facts = head[2].split('·').map(plain).filter(Boolean)
+  const rest = lines.slice(at + 1)
+  const why = rest.find(l => /^why:/i.test(l))?.replace(/^why:\s*/i, '')
+  const about = rest.find(l => !/^(why|agenda):/i.test(l) && !/^<?https?:/.test(l))
+  const text = plain(`${head[1].trim()}. ${why ?? about ?? ''}`).replace(/\.\s*$/, '.')
+  return { from: label ?? from, text, meta: facts.join(' · ') || undefined }
 }
 
 /**
@@ -87,6 +127,10 @@ export function itemFromMessage(m: DiscordMessage): { from: string; text: string
     const facts = (e.fields ?? []).map(f => plain(f.value)).filter(v => v && v.length <= 40).slice(0, 3)
     if (text) return { from, text, meta: facts.length ? facts.join(' · ') : plain(e.footer?.text ?? '') || undefined }
   }
+  const ev = confettiEvent(m.content ?? '', from)
+  if (ev) return ev
+  // A header with no event of its own ("[Conference Confetti] 3 events…").
+  if (/^\s*\[[^\]]+\]/.test(m.content ?? '')) return null
   const lines = (m.content ?? '').split('\n').map(plain).filter(Boolean)
   if (!lines.length) return null
   return { from, text: lines[0], meta: lines.slice(1).join(' · ').slice(0, 80) || undefined }
@@ -161,7 +205,8 @@ export class DiscordSource {
     if (!this.botId) {
       const me = (await this.api('/users/@me')) as { id: string; username?: string }
       this.botId = me.id
-      this.log(`discord: signed in as ${me.username ?? me.id}, watching channel ${this.cfg.channelId} for the ${this.cfg.slot} slot`)
+      this.log(`discord: signed in as ${me.username ?? me.id} (user id ${me.id}), watching channel ${this.cfg.channelId} for the ${this.cfg.slot} slot`)
+      this.log(`discord: keep/skip react as user id ${me.id}; the bot that posts the picks has to accept reactions from it`)
     }
     const q = this.after ? `?after=${this.after}&limit=50` : '?limit=50'
     const msgs = ((await this.api(`/channels/${this.cfg.channelId}/messages${q}`)) as DiscordMessage[]) ?? []
@@ -171,14 +216,25 @@ export class DiscordSource {
     for (const m of msgs) {
       if (!this.after || newer(m.id, this.after)) this.after = m.id
       if (this.shown.has(m.id) || m.author?.id === this.botId) continue
+      if (this.cfg.fromIds && !this.cfg.fromIds.has(m.author?.id ?? '')) continue
       if (first && this.now() - Date.parse(m.timestamp) > this.cfg.lookbackMs) continue
-      // Already reviewed (the bot reacted before, from the glasses or a restart).
-      if (m.reactions?.some(r => r.me && (r.emoji?.name === this.cfg.keepEmoji || r.emoji?.name === this.cfg.skipEmoji))) continue
+      if (this.reviewed(m)) continue
       const it = itemFromMessage(m)
       if (!it) continue
       this.shown.add(m.id)
       this.hub.add({ slot: this.cfg.slot, source: 'discord', ...it }, o => void this.apply(m.id, o))
     }
+  }
+
+  /**
+   * Already answered: this bot reacted (from the glasses, before a restart), or
+   * someone added ✅ / ❌ on top of the poster's own. A bot that pre-adds both
+   * (Confetti Bot does) leaves a count of 1; a person who posts doesn't.
+   */
+  reviewed(m: DiscordMessage): boolean {
+    const own = m.author?.bot ? 1 : 0
+    return (m.reactions ?? []).some(r =>
+      (r.emoji?.name === this.cfg.keepEmoji || r.emoji?.name === this.cfg.skipEmoji) && (r.me || (r.count ?? 0) > own))
   }
 
   /** Jeff's keep / skip / reply on the glasses → Discord. */

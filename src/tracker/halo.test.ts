@@ -309,6 +309,17 @@ describe('mock feed', () => {
     expect(f.script).toBe(SCRIPTS[0])
   })
 
+  it('with Telegram on the chat slot (HALO_LIVE_SLOTS=repo,chat) the film still plays everything else', () => {
+    const f = new MockFeed()
+    f.use('film')
+    f.live.add('repo')
+    f.live.add('chat')
+    f.restart(0)
+    expect(f.due(300_000).map(i => i.slot)).toEqual(['events', 'events', 'events', 'web', 'spark'])
+    expect(FILM_SCRIPT.filter(s => s.slot === 'events').map(s => s.text.split('.')[0]))
+      .toEqual(['Factory Innovation Week Tokyo 2027, Wearable Expo', 'AI EXPO KOREA 2027', 'FOSDEM 2027'])
+  })
+
   it('follows up on the repo agent only when you asked for the PR', () => {
     const repo = { id: 'r', slot: 'repo', from: 'agent', text: 'PR?', at: 0 }
     expect(followUp(repo, { do: 'send', text: 'Open the PR' })).not.toBeNull()

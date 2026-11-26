@@ -55,7 +55,11 @@ export const SLOTS: SlotDef[] = [
 
 type Script = Omit<HaloItem, 'id' | 'at'> & { afterMs: number }
 
-/** The demo timeline, from entering halo mode. N on the laptop skips ahead. */
+/**
+ * The demo timeline, from entering halo mode. N on the laptop skips ahead.
+ * The event picks here and in FILM_SCRIPT are real ones Confetti Bot posted to
+ * Jeff's Discord (Nov 2026), shortened to fit the card.
+ */
 export const SCRIPT: Script[] = [
   {
     afterMs: 4000, slot: 'chat', from: 'Maya',
@@ -64,15 +68,15 @@ export const SCRIPT: Script[] = [
   },
   {
     afterMs: 9000, slot: 'events', from: 'Conference Confetti',
-    text: 'AWE EU 2027 in Amsterdam. XR builders and buyers, strong demo floor.', meta: 'Jun 9-11 · Amsterdam · match 92%',
+    text: 'Factory Innovation Week Tokyo 2027, Wearable Expo. AR and wearable devices at Tokyo Big Sight.', meta: 'Feb 17-19, 2027 · Tokyo',
   },
   {
     afterMs: 9500, slot: 'events', from: 'Conference Confetti',
-    text: 'Sonar+D Barcelona. Music tech and creative AI track.', meta: 'Jun 17-19 · Barcelona · match 71%',
+    text: 'AI EXPO KOREA 2027. Korea\'s AI exhibition at COEX, about 330 companies last year.', meta: 'Apr 14-16, 2027 · Seoul',
   },
   {
-    afterMs: 10000, slot: 'events', from: 'Festival Confetti',
-    text: 'Lowlands. Big crowd, little tech programme.', meta: 'Aug 20-22 · Biddinghuizen · match 38%',
+    afterMs: 10000, slot: 'events', from: 'Conference Confetti',
+    text: 'FOSDEM 2027. Free open source developer event, no XR or glasses focus.', meta: 'Jan 30-31, 2027 · Brussels',
   },
   {
     afterMs: 16000, slot: 'repo', from: 'spatialG2 agent',
@@ -106,15 +110,15 @@ export const FILM_SCRIPT: Script[] = [
   },
   {
     afterMs: 40000, slot: 'events', from: 'Conference Confetti',
-    text: 'AWE EU 2027 in Amsterdam. XR builders and buyers, strong demo floor.', meta: 'Jun 9-11 · Amsterdam · match 92%',
+    text: 'Factory Innovation Week Tokyo 2027, Wearable Expo. AR and wearable devices at Tokyo Big Sight.', meta: 'Feb 17-19, 2027 · Tokyo',
   },
   {
     afterMs: 40600, slot: 'events', from: 'Conference Confetti',
-    text: 'Sonar+D Barcelona. Music tech and creative AI track.', meta: 'Jun 17-19 · Barcelona · match 71%',
+    text: 'AI EXPO KOREA 2027. Korea\'s AI exhibition at COEX, about 330 companies last year.', meta: 'Apr 14-16, 2027 · Seoul',
   },
   {
-    afterMs: 41200, slot: 'events', from: 'Festival Confetti',
-    text: 'Lowlands. Big crowd, little tech programme.', meta: 'Aug 20-22 · Biddinghuizen · match 38%',
+    afterMs: 41200, slot: 'events', from: 'Conference Confetti',
+    text: 'FOSDEM 2027. Free open source developer event, no XR or glasses focus.', meta: 'Jan 30-31, 2027 · Brussels',
   },
   {
     afterMs: 75000, slot: 'web', from: 'jeffxr.com bot',

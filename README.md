@@ -2,6 +2,8 @@
 
 **A taskbar in the room around your laptop, on Even Realities G2 glasses.**
 
+> Setting it up or filming? **[TODO-JEFF.md](TODO-JEFF.md)** lists what is left to do, in order.
+
 Five small icons hang in the air beside and above the monitor, one for each
 thing that may need you: a chat on your phone, the visitor chat on your
 website, a cloud coding agent, a training run on a DGX Spark, and event
@@ -33,6 +35,7 @@ Hackathon track: **AI Assistants & Work** (Claude).
   - Hold-to-talk with the glasses microphone ([src/glasses/main.ts](src/glasses/main.ts)).
   - Live sources whose answers go back where they came from ([server/hub.ts](server/hub.ts)):
     a blocking `/halo/ask` endpoint, a Claude Code hook ([scripts/halo-hook.mjs](scripts/halo-hook.mjs))
+    a Telegram bot for the chat slot ([server/telegram.ts](server/telegram.ts))
     and a Discord bot for event suggestions ([server/discord.ts](server/discord.ts)).
 
 ## How it works
@@ -45,6 +48,7 @@ webcam → head pose → which icon you face ──relay──▶ thin client: p
 laptop dev server: /halo/assist → Claude      (API keys stay here, never on the phone)
                    /halo/stt    → speech to text
                    /halo/ask    ← live sources wait here for your answer (Claude Code hook, Spark job)
+                   Telegram     ← long-polls the bot; your reply goes back to that chat
                    Discord      ← polls a channel; keep / skip / reply go back as reactions and replies
 ```
 
@@ -185,12 +189,63 @@ Other environment: `HALO_SLOT` (default `repo`), `HALO_FROM` (card title),
 [docs/claude-code-hooks.example.json](docs/claude-code-hooks.example.json) is
 the same config written by hand.
 
+### Telegram chat
+
+The chat slot can be a real Telegram bot (here `@halo_g2_bot`). Whatever
+someone sends the bot becomes a chat card: Claude sums it up and drafts
+replies, and the reply you pick, nod or speak is sent back to that chat as a
+reply to their message. Dismissing sends nothing. It uses long polling, so it
+works on a laptop with no public address.
+
+1. Create the bot with [@BotFather](https://t.me/BotFather) (`/newbot`) and
+   copy its token.
+2. Add it to `.env.local` (git-ignored; never commit it):
+
+   ```
+   TELEGRAM_BOT_TOKEN=...
+   # recommended: TELEGRAM_ALLOWED_CHAT_IDS=123456789,987654321
+   # optional:    TELEGRAM_LOOKBACK_MIN=10   TELEGRAM_SLOT=chat
+   ```
+
+3. The person who will message you opens the bot, presses **Start** and sends
+   it something. A bot only sees messages sent to it, never your own chats.
+4. With the dev server stopped, `npm run telegram:check` says whether the token
+   works and lists the chats that messaged the bot with their ids. Put the ids
+   you want in `TELEGRAM_ALLOWED_CHAT_IDS`, so a stranger who finds the bot
+   can't reach your glasses.
+5. `npm run dev`. The log says `telegram: listening as @halo_g2_bot …`, or
+   what is wrong. Messages from the last 10 minutes show up at once.
+
+With the token set, the chat slot plays no scripted items (the demo-video
+timeline keeps everything else). `HALO_LIVE_SLOTS=repo,chat` does the same and
+also keeps the chat slot free while the token is missing. Without either, the
+scripted Maya messages play as before.
+
+Only one program can read a bot at a time: a second dev server (or a webhook
+set on the bot) makes Telegram answer 409, and the log says so.
+
 ### Discord event suggestions
 
 The events slot can read a Discord channel instead of the mock list. Each new
-message (or embed) becomes a card; keep and skip add a ✅ or ❌ reaction to
-that message, and a spoken reply posts a reply to it. Messages the bot has
-already reacted to are not shown again.
+message becomes a card; keep and skip add a ✅ or ❌ reaction to that message,
+and a spoken reply posts a reply to it.
+
+It reads Confetti Bot's posts in `#confetti-updates` as they are: one message
+per event, `**Title** · dates · city`, a description, `Why: …`, `Agenda: …`
+and a link. The card shows the title and the Why line, with dates and city
+under it; the `[Conference Confetti] …` header is not a card. Other bots'
+messages and embeds work too (title and first line, or the embed's title,
+description and short fields).
+
+A message is treated as answered, and stays off the glasses, when this bot has
+reacted to it or when ✅ or ❌ has a count above the poster's own (Confetti Bot
+pre-adds one of each, so a count of 2 means you answered in Discord).
+
+**Who reacts.** Keep and skip are reactions by the Halo bot, not by your own
+account: Discord has no way for a bot to react as a person. Confetti Bot says
+only your reaction counts, so it has to accept the Halo bot's reactions too.
+The dev server logs the Halo bot's user id when it starts; add that id to
+the users Confetti Bot listens to.
 
 1. In the [Discord Developer Portal](https://discord.com/developers/applications),
    create an application and add a bot to it.
@@ -205,12 +260,13 @@ already reacted to are not shown again.
    ```
    DISCORD_BOT_TOKEN=...
    DISCORD_EVENTS_CHANNEL_ID=...
+   # recommended: DISCORD_FROM_USER_IDS=<Confetti Bot's user id>  (only its posts become cards)
    # optional: DISCORD_KEEP_EMOJI=✅  DISCORD_SKIP_EMOJI=❌  DISCORD_LOOKBACK_HOURS=48
    #           DISCORD_POLL_SEC=5    DISCORD_SLOT=events
    ```
 
-The dev server log says `discord: signed in as …` when it works, or what is
-wrong (token, channel, permissions). Without these variables the slot keeps
+The dev server log says `discord: signed in as … (user id …)` when it works,
+or what is wrong (token, channel, permissions). Without these variables the slot keeps
 its mock suggestions.
 
 ## Without glasses
@@ -230,6 +286,8 @@ side panel shows the exact frame the glasses would get. `npm test` and
 - The Claude Code hook can only answer a prompt you answered on the glasses.
   Anything else leaves Claude Code's own prompt in place.
 - Discord replies are posted with mentions switched off.
+- Telegram: set `TELEGRAM_ALLOWED_CHAT_IDS`, or anyone who finds the bot can
+  put a card on your glasses (the log names every new chat).
 - The dev server is for a network you trust: `/notify`, `/halo/ask` and
   `/halo/stt` accept requests from the LAN, so that the phone and the Spark
   can reach them. `/halo/assist`, `/halo/outcome` and `/halo/items` answer

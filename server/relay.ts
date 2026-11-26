@@ -19,6 +19,7 @@ import { assistHandler, sttHandler } from './halo.ts'
 import { HaloHub, askHandler, hookFileHandler, itemsHandler, outcomeHandler, takeHandler } from './hub.ts'
 import { HALO_HOOK_PATH, HALO_TAKE_PATH } from '../src/shared/protocol.ts'
 import { startDiscord } from './discord.ts'
+import { startTelegram } from './telegram.ts'
 import { SLOTS } from '../src/tracker/haloSources.ts'
 
 export interface Relay {
@@ -142,6 +143,7 @@ function mount(m: { use(path: string, fn: (req: IncomingMessage, res: ServerResp
   m.use(HALO_TAKE_PATH, takeHandler(msg => relay.sendTo('tracker', msg)))
   hub.markLive(process.env.HALO_LIVE_SLOTS, SLOTS.map(s => s.id))
   startDiscord(hub, process.env, log)
+  startTelegram(hub, process.env, log)
 }
 
 export function relayPlugin(): Plugin {

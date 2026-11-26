@@ -25,7 +25,11 @@ scripted mocks (haloSources.ts) plus live ones through server/hub.ts:
 `POST /halo/ask` holds the request until Jeff answers (used by
 scripts/halo-hook.mjs, the Claude Code hook), and server/discord.ts polls a
 channel for the events slot when `DISCORD_BOT_TOKEN` and
-`DISCORD_EVENTS_CHANNEL_ID` are set (setup in README). Items reach the tracker
+`DISCORD_EVENTS_CHANNEL_ID` are set (setup in README; it reads Confetti Bot's
+one-message-per-event format), and server/telegram.ts long-polls Jeff's bot
+`@halo_g2_bot` for the chat slot when `TELEGRAM_BOT_TOKEN` is set (replies go
+back with sendMessage; `TELEGRAM_ALLOWED_CHAT_IDS` limits who can reach the
+glasses; `npm run telegram:check` lists chat ids). Items reach the tracker
 as `haloItem` / `haloGone` over the relay; the tracker fetches `/halo/items`
 when the link opens and POSTs `/halo/outcome` when Jeff resolves a live item.
 A slot with a live source gets no mock items. `/notify?slot=` is fire-and-forget.
@@ -42,7 +46,9 @@ filming take (halo mode, film script, T0).
   `OPENAI_API_KEY`; optional `HALO_MODEL` (default `claude-opus-5-5`),
   `HALO_STT_MODEL` (default `whisper-1`), `HALO_STT_LANG`. Without them the
   endpoints answer 503 `{offline:true}` and the cards use the mocks' fallbacks.
-- **Verified here:** `npm test` (140 tests incl. halo, gestures, routing,
+- **Jeff's to-do list** is [TODO-JEFF.md](TODO-JEFF.md). Keep it current when
+  you add something only he can do (keys, accounts, device checks, filming).
+- **Verified here:** `npm test` (148 tests incl. halo, gestures, routing,
   server, hub, Discord with a fake API, the hook mapping), typecheck, build,
   and on a real dev server: assist and stt 503 offline, `/notify?slot=repo`
   delivered, and the hook end to end (hook → `/halo/ask` → a stand-in tracker
@@ -51,8 +57,13 @@ filming take (halo mode, film script, T0).
   would see it): fetch the hook, `--install` into a settings file, `--test`
   (spoken deny), the installed Stop command run through `sh` (spoken next
   step → `decision: block`), `/halo/items` refused from the LAN.
-- **Not run against the real thing:** Discord (no token here) and a real
-  Claude Code session using the hook.
+- **Not run against the real thing:** Discord and Telegram (no tokens here; the
+  cloud session can't reach api.telegram.org), and a real Claude Code session
+  using the hook. Both bots are tested against fake APIs. A dev server with a
+  fake Telegram token marks the chat slot live and logs the network error.
+- **Confetti reactions:** Halo's Discord bot reacts as itself. Confetti Bot
+  counts only Jeff's reaction, so it must also accept the Halo bot's user id
+  (logged at start). That change is in Jeff's Confetti Bot, not here.
 - **Not run yet:** `npm run smoke` (no Chrome in the cloud session; halo
   checks were added to it), any browser run of halo, and anything on the glasses.
 - **Unverified on device:**
@@ -214,7 +225,9 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `src/tracker/gesture.ts` | `HeadGestures`: nod / shake from yaw + pitch (out and back within 1 s) |
 | `server/halo.ts` | `/halo/assist` (Claude, loopback only) and `/halo/stt` (OpenAI speech to text; PCM wrapped as WAV) |
 | `server/hub.ts` | `HaloHub` for live items; `/halo/ask` (blocking, LAN), `/halo/outcome` and `/halo/items` (loopback) |
-| `server/discord.ts` | Discord REST polling source for the events slot; keep/skip → reactions, spoken reply → reply |
+| `server/discord.ts` | Discord REST polling source for the events slot (Confetti Bot's format); keep/skip → reactions, spoken reply → reply |
+| `server/telegram.ts` | Telegram long-polling source for the chat slot; the reply he picks or speaks → sendMessage to that chat |
+| `scripts/telegram-check.mjs` | `npm run telegram:check`: token check and chat ids, read-only (stop the dev server first) |
 | `scripts/halo-hook.mjs` | Claude Code PermissionRequest / Stop hook that asks on the glasses; example config in docs/claude-code-hooks.example.json |
 | `src/tracker/main.ts` | Tracker page: loop, sim head, overlay (head cursor, targets, footprint), map/doc stage, HUD preview, wall map, settings, input routing |
 | `src/glasses/main.ts` | Thin client; forwards taps with their source (ring / left / right) |

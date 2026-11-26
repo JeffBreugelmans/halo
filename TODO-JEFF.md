@@ -1,0 +1,107 @@
+# What's left for Jeff
+
+Things only you can do: keys, accounts, the glasses, filming and submitting.
+In order. Deadline: **Sun Nov 29, 11:59 AM PT** (Heads Up, Track 4: AI
+Assistants & Work). Tick boxes as you go; Claude keeps this list current.
+
+## 1. Get the code on the laptop
+
+- [ ] `git fetch origin && git checkout claude/project-thread-c19pm7` (Halo).
+- [ ] Merge the capture page in: `git merge origin/claude/project-thread-ojivfk`
+      (it merged cleanly with this branch at the last push).
+- [ ] `npm install` (also fetches the MediaPipe model once).
+- [ ] `npm test` and `npm run smoke` pass on the laptop. Smoke has never run
+      with Halo in it (no Chrome in the cloud session).
+
+## 2. Keys in `.env.local`
+
+The file is git-ignored; never commit it. One `NAME=value` per line, then
+restart `npm run dev`.
+
+- [ ] `ANTHROPIC_API_KEY=` (summaries and drafts)
+- [ ] `OPENAI_API_KEY=` (speech to text for hold-to-talk)
+- [ ] `TELEGRAM_BOT_TOKEN=` (the token for `@halo_g2_bot` from BotFather)
+- [ ] `DISCORD_BOT_TOKEN=` and `DISCORD_EVENTS_CHANNEL_ID=` (step 4)
+- [ ] `HALO_LIVE_SLOTS=repo,chat` (the Spark agent and Telegram own those
+      slots; the scripts fill the rest)
+- [ ] Optional: try `HALO_MODEL=` set to a Haiku model and keep whichever
+      makes drafts appear fast enough on camera (default `claude-opus-5-5`).
+
+## 3. Telegram (chat slot)
+
+- [ ] Whoever plays "Maya" opens `@halo_g2_bot`, presses **Start** and sends a
+      message.
+- [ ] With the dev server stopped: `npm run telegram:check`. It confirms the
+      token and prints the chat ids.
+- [ ] Add `TELEGRAM_ALLOWED_CHAT_IDS=<those ids>` to `.env.local`.
+- [ ] `npm run dev`, send the bot a message, answer it on the glasses, and
+      check the reply arrives in Telegram.
+
+## 4. Discord (events slot, Confetti picks)
+
+- [ ] Developer Portal: new application → bot → copy the token, switch on
+      **Message Content Intent**.
+- [ ] Invite it to the server with View Channel, Read Message History, Add
+      Reactions and Send Messages, at least in `#confetti-updates`.
+- [ ] Developer Mode → right-click `#confetti-updates` → Copy Channel ID; and
+      right-click Confetti Bot → Copy User ID.
+- [ ] `.env.local`: `DISCORD_EVENTS_CHANNEL_ID=<channel>` and
+      `DISCORD_FROM_USER_IDS=<Confetti Bot's user id>`.
+- [ ] **In Confetti Bot (your own app):** accept ✅ / ❌ from the Halo bot's
+      user id as well as yours. Halo reacts as its own bot (Discord has no way
+      to react as you), and Confetti Bot counts only your reaction today. The
+      dev server logs the id: `discord: keep/skip react as user id …`.
+- [ ] Check a keep from the glasses lands in the Confetti catalog, and a skip
+      is skipped for good.
+
+## 5. Claude Code on the Spark (repo slot)
+
+- [ ] On the Spark: `export HALO_URL=http://<laptop's tailnet name>:4173`,
+      then `mkdir -p ~/.claude && curl -fo ~/.claude/halo-hook.mjs "$HALO_URL/halo/hook.mjs"`.
+- [ ] `node ~/.claude/halo-hook.mjs --test`: answer the fake prompt on the
+      tracker or glasses.
+- [ ] `node ~/.claude/halo-hook.mjs --install`, then start a new Claude Code
+      session. The hooks are global on the Spark while installed.
+- [ ] One real session end to end: a permission ask and a "finished" card,
+      answered from the glasses. Only a stand-in has been tested so far.
+
+## 6. First run on the glasses
+
+- [ ] The device checklist in [CLAUDE.md](CLAUDE.md) ("NOT verified yet"):
+      sign conventions, distance, head cursor, glasses test pattern, latency,
+      calibration (write the fitted FOV and rms into CLAUDE.md), world dots.
+- [ ] The Halo glasses checklist in CLAUDE.md: icons, arrows, cards that stay
+      open through a nod, swipe and tap, nod and shake, hold to talk.
+- [ ] Mic sample rate: after a hold-to-talk, the tracker logs B/s when the
+      mic closes. About 32000 is right; about 16000 means 8 kHz, so set
+      `MIC_RATE` in `src/glasses/main.ts`.
+- [ ] Capture page: open `capture.html` (docs/CAPTURE.md on the capture
+      branch) and check its HUD matches the tracker's HUD preview.
+
+## 7. Film
+
+- [ ] Review the [demo video script](https://claude.ai/artifact/J8EnkLtFvJPZ53MyqDTnza)
+      and fix any placeholder conference dates left in it. The built-in film
+      timeline uses the three real Confetti picks: Tokyo Wearable Expo (keep),
+      AI EXPO KOREA (keep), FOSDEM (skip).
+- [ ] Pick "demo video (4 min)" under Halo in the side panel; press **G**
+      (or `curl -X POST $HALO_URL/halo/take` from the Spark) to start each take.
+- [ ] Shoot, edit to 3 minutes or less, and upload.
+
+## 8. Submit (DoraHacks, before Sun Nov 29, 11:59 AM PT)
+
+- [ ] Make the repo public, with the Halo work on the branch you submit.
+- [ ] The README says what existed before Nov 23 (it does: "What existed
+      before the hackathon"). Check it still matches.
+- [ ] Short description, and pick Track 4 (AI Assistants & Work).
+- [ ] Demo video link.
+- [ ] Optional: up to 5 Even Hub API feature requests (no yaw from the IMU, a
+      way to know the touch source on text events, and others from the
+      device run).
+- [ ] Optional: an `.ehpk` package.
+
+## Outside this repo
+
+- [ ] Deploy the Halo page from the resume repo's branch
+      `claude/project-thread-p7ngmq` with wrangler, so it reaches
+      jeffxr.pages.dev/halo.

@@ -19,9 +19,10 @@ import {
 } from '../shared/math'
 import { LINE_H, ROWS, SCREEN_H, SCREEN_W, byteLength, composeFrame, layoutFrame, type HudItem } from '../shared/hud'
 import { RelayLink } from '../shared/link'
-import { HALO_ASSIST_PATH, HALO_ITEMS_PATH, HALO_LINK_PATH, HALO_OUTCOME_PATH, HALO_STT_PATH, LINK_SOURCES, type ExtItem, type LinkSource, type LinkState, type GlassesInput, type HaloItems, type HaloPush, type InputSource, type Notify, type ToGlasses, type ToTracker } from '../shared/protocol'
+import { HALO_ASSIST_PATH, HALO_ITEMS_PATH, HALO_LINK_PATH, HALO_OUTCOME_PATH, HALO_STT_PATH, LINK_SOURCES, type ExtItem, type Gaze, type LinkSource, type LinkState, type GlassesInput, type HaloItems, type HaloPush, type InputSource, type Notify, type ToGlasses, type ToTracker } from '../shared/protocol'
 import {
-  aimAt, displayForward, eyePosition, focalPx, hitScreenPlane, hudFootprint, projectToHud, screenPixel, screenPoint,
+  aimAt,
+  hudRay, displayForward, eyePosition, focalPx, hitScreenPlane, hudFootprint, projectToHud, screenPixel, screenPoint,
   type HudModel, type ScreenSetup,
 } from './geometry'
 import { MODES, frameItems, type Mode } from './frames'
@@ -36,6 +37,7 @@ import { DWELL_MS, HIT_DEG, Halo, sightPoint, type AssistFn } from './halo'
 import { MockFeed, SCRIPTS, scriptById } from './haloSources'
 import { HeadGestures } from './gesture'
 import { NOD_MEASURE, NodDetector, nodConfig, tuneFromNod, type NodTune } from './nod'
+import { Grab, type GrabCard, type GrabDo } from './grab'
 import { IMU_PACE, ImuGestures } from './imuGesture'
 import planMd from '../../docs/PLAN.md?raw'
 import readmeMd from '../../README.md?raw'
@@ -360,7 +362,7 @@ function loadNotes(): string {
 
 // ── Relay ───────────────────────────────────────────────────────────────────
 
-const link = new RelayLink<ToTracker | Notify | HaloPush, ToGlasses>('tracker', onGlassesMessage, s => { if (s === 'open') void fetchHaloItems() })
+const link = new RelayLink<ToTracker | Notify | HaloPush, ToGlasses | Gaze>('tracker', onGlassesMessage, s => { if (s === 'open') void fetchHaloItems() })
 
 const ema = (prev: number, v: number, k = 0.2) => (prev === 0 ? v : prev + k * (v - prev))
 
@@ -597,6 +599,7 @@ function startTake(script = 'film') {
 }
 
 async function haloSpeech(text: string | null, error?: string) {
+  if (grab.hearing) { await grab.speech(text, performance.now(), error); return }
   await halo.speech(text, performance.now(), error)
   const st = halo.current()
   lastAssist = st ? `${st.brief.by}${st.brief.error ? ` (${st.brief.error})` : ''}` : lastAssist
@@ -612,6 +615,75 @@ async function checkVoice() {
 }
 void checkVoice()
 setInterval(() => void checkVoice(), 30_000)
+
+// ── Look and grab ───────────────────────────────────────────────────────────
+// Hold with no card open while looking at the laptop: the gaze dot goes to the
+// Chrome extension (relay role 'pointer'), which outlines the image under it
+// and posts it on release; the transcript says where it goes (server/grab.ts).
+
+const postJson = async (path: string, body: unknown) => {
+  const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  return res.json()
+}
+let gazeSeq = 0
+let lastGazeAt = 0
+const grabDo: GrabDo = (id, cancel) => postJson('/halo/grab/do', { id, cancel })
+const grab = new Grab(
+  async said => {
+    note(`grab: heard "${said}"`)
+    const r = (await postJson('/halo/grab/plan', { said, seq: gazeSeq })) as GrabCard | { error: string }
+    note('error' in r ? `grab: ${r.error}` : `grab: ${r.what} → ${r.where}`)
+    return r
+  },
+  async (id, cancel) => {
+    const r = await grabDo(id, cancel)
+    if (!cancel) note('error' in r ? `grab failed: ${r.error}` : `grab: ${r.line}`)
+    return r
+  },
+)
+
+/** A hold can point when Halo shows no card or setup and the webcam sees him. */
+function canPoint() {
+  return settings.mode === 'halo' && !halo.open && !halo.inSetup && !settings.haloRingOnly && !!pose && grab.state === 'idle'
+}
+
+/** Where his line of sight meets the laptop screen, as fractions of the screen, or null when it misses. */
+function gazeOnScreen(): { u: number; v: number } | null {
+  if (!pose) return null
+  const ray = hudRay(pose, hudModel(), halo.sight.x, halo.sight.y)
+  const hit = hitScreenPlane(ray.origin, ray.dir)
+  if (!hit) return null
+  const s = screenSetup()
+  const p = screenPixel(s, hit)
+  return { u: p.sx / s.pxW, v: p.sy / s.pxH }
+}
+
+/** While pointing, about 30 times a second; nothing otherwise. */
+function sendGaze(now: number) {
+  if (!grab.pointing || now - lastGazeAt < 33) return
+  const g = gazeOnScreen()
+  if (!g) return
+  lastGazeAt = now
+  link.send({ t: 'gaze', u: g.u, v: g.v, holding: true, seq: gazeSeq })
+}
+
+function haloPoint(on: boolean, laptop = false) {
+  const now = performance.now()
+  if (on) {
+    if (!grab.start(now)) return
+    gazeSeq++
+    const via = laptop || link.peers.glasses === 0 ? 'laptop' : 'glasses'
+    micVia = via
+    if (via === 'glasses') link.send({ t: 'mic', on: true })
+    else void laptopMic.start()
+    note(`grab: pointing (${via} mic)${(link.peers.pointer ?? 0) ? '' : ', no browser extension connected'}`)
+  } else {
+    const g = gazeOnScreen()
+    link.send({ t: 'gaze', u: g?.u ?? -1, v: g?.v ?? -1, holding: false, seq: gazeSeq })
+    grab.release(now)
+    closeMic()
+  }
+}
 
 /** Which mic is open for the current hold, if any. */
 let micVia: 'glasses' | 'laptop' | null = null
@@ -656,7 +728,7 @@ const laptopMic = {
   async start() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      if (!halo.isTalking) { stream.getTracks().forEach(t => t.stop()); void haloSpeech(null, 'too short'); return }
+      if (!halo.isTalking && !grab.pointing) { stream.getTracks().forEach(t => t.stop()); void haloSpeech(null, 'too short'); return }
       this.chunks = []
       this.rec = new MediaRecorder(stream)
       this.rec.ondataavailable = e => { if (e.data.size) this.chunks.push(e.data) }
@@ -688,9 +760,16 @@ async function uploadSpeech(blob: Blob) {
   }
 }
 
-/** Head nod and shake, fed every frame while a halo card is open. */
+/** Head nod and shake, fed every frame while a halo card (or a grab card) is open. */
 function feedGestures(now: number) {
   measureNod(now)
+  if (settings.mode === 'halo' && settings.gestures && pose && grab.deciding) {
+    const e = eulerFromRotation(pose.R)
+    const r = rawPose ? eulerFromRotation(rawPose.R) : undefined
+    const g = gestures.push(now, e.yaw, e.pitch, r)
+    if (g && grab.gesture(g, now)) note(`grab: ${g}`)
+    return
+  }
   if (settings.mode !== 'halo' || !settings.gestures || !pose || !halo.current()) { gestures.reset(); return }
   const e = eulerFromRotation(pose.R)
   const r = rawPose ? eulerFromRotation(rawPose.R) : undefined
@@ -735,7 +814,10 @@ function onInput(kind: GlassesInput, source: InputSource = 'unknown') {
     mode: settings.mode,
     focused: settings.mode === 'panels' ? focus.focused : null,
     calibSamples: calibSamples.length,
-    halo: { open: halo.open !== null, canTalk: halo.canTalk, talking: halo.isTalking, setup: halo.inSetup, away: halo.away },
+    halo: {
+      open: halo.open !== null, canTalk: halo.canTalk, talking: halo.isTalking, setup: halo.inSetup, away: halo.away,
+      canPoint: canPoint(), pointing: grab.pointing, grab: grab.deciding,
+    },
   })
   switch (a.do) {
     case 'none': return
@@ -755,6 +837,8 @@ function onInput(kind: GlassesInput, source: InputSource = 'unknown') {
     case 'haloMove': { halo.move(a.dir); return }
     case 'haloTalk': return haloTalk(a.on, source === 'unknown' && kindFromKeyboard)
     case 'haloSkipSetup': { halo.skipSetup(performance.now()); return }
+    case 'haloPoint': return haloPoint(a.on, source === 'unknown' && kindFromKeyboard)
+    case 'grabTap': { grab.tap(performance.now()); return }
   }
 }
 
@@ -1060,6 +1144,8 @@ function updateLayer() {
     halo.focus.dwellMs = settings.haloHoldMs >= 0 ? settings.haloHoldMs : DWELL_MS
     halo.sight = sightPoint(hud, settings.haloSight)
     layer = halo.frame(settings.haloRingOnly ? null : pose, hud, now)
+    grab.extension = (link.peers.pointer ?? 0) > 0
+    if (grab.active(now)) layer = grab.frame(now)
     return
   }
   if (!pose) return
@@ -1473,6 +1559,7 @@ document.addEventListener('keydown', e => {
     // Without tracking, Y / X stand in for the glasses' nod down / chin up (with their cancel and undo lines).
     const now = performance.now()
     if (settings.haloRingOnly || !pose) { if (halo.imuGesture(e.key === 'y' ? 'down' : 'up', now)) note(`halo: ${e.key === 'y' ? 'nod down' : 'chin up'} (key)`) }
+    else if (grab.gesture(e.key === 'y' ? 'nod' : 'shake', now, true)) note(`grab: ${e.key === 'y' ? 'nod' : 'shake'} (key)`)
     else if (halo.gesture(e.key === 'y' ? 'nod' : 'shake', now, true)) note(`halo: ${e.key === 'y' ? 'nod' : 'shake'} (key)`)
   }
   else if (mode === 'halo' && e.key === 'n') { const it = halo.feed?.skip(performance.now()); if (it) halo.add(it) }
@@ -1526,7 +1613,8 @@ function tick(now: number, bgFrame?: VideoFrame) {
   feedGestures(now)
   updateLayer()
   // Halo ended a hold by itself (15 s limit): close the mic too.
-  if (micVia && !halo.isTalking) closeMic()
+  if (micVia && !halo.isTalking && !grab.pointing) closeMic()
+  sendGaze(now)
   sendFrame(now)
 }
 

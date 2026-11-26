@@ -24,6 +24,7 @@ import { join } from 'node:path'
 import { discordRunning, startDiscord } from './discord.ts'
 import { Links, activityHandler, linkHandler } from './link.ts'
 import { startTelegram, telegramRunning } from './telegram.ts'
+import { GRAB_DO_PATH, GRAB_PICK_PATH, GRAB_PLAN_PATH, Grabber, grabEnv, grabHandlers } from './grab.ts'
 import { SLOTS } from '../src/tracker/haloSources.ts'
 
 export interface Relay {
@@ -34,7 +35,7 @@ export interface Relay {
   count(role: Role): number
 }
 
-const ROLES: readonly Role[] = ['tracker', 'glasses', 'viewer', 'source']
+const ROLES: readonly Role[] = ['tracker', 'glasses', 'viewer', 'source', 'pointer']
 
 /**
  * Who hears a message from `from`. Tracker and glasses talk to each other as
@@ -42,6 +43,9 @@ const ROLES: readonly Role[] = ['tracker', 'glasses', 'viewer', 'source']
  * is any other app's frame tap (src/capture/tap.ts): only viewers hear it.
  */
 export function hears(from: Role, to: Role): boolean {
+  // The Chrome extension (look and grab) only hears the tracker, and only its gaze.
+  if (to === 'pointer') return from === 'tracker'
+  if (from === 'pointer') return false
   if (to === 'viewer') return from !== 'viewer'
   if (from === 'viewer' || from === 'source') return false
   return to !== 'source' && to !== from
@@ -63,7 +67,7 @@ export function attachRelay(http: HttpServer, log: (msg: string) => void = () =>
 
   const announce = () => {
     const n = (role: Role) => [...roles.values()].filter(r => r === role).length
-    const msg = JSON.stringify({ t: 'peers', tracker: n('tracker'), glasses: n('glasses'), viewer: n('viewer') })
+    const msg = JSON.stringify({ t: 'peers', tracker: n('tracker'), glasses: n('glasses'), viewer: n('viewer'), pointer: n('pointer') })
     for (const ws of roles.keys()) if (ws.readyState === WebSocket.OPEN) ws.send(msg)
   }
 
@@ -86,8 +90,10 @@ export function attachRelay(http: HttpServer, log: (msg: string) => void = () =>
         if ((from === 'tracker' || from === 'source') && text.includes('"frame"')) {
           try { if ((JSON.parse(text) as { t?: unknown }).t === 'frame') lastFrame = text } catch { /* not JSON: still relayed */ }
         }
+        // The gaze stream goes to the extension only, not over Wi-Fi to the phone.
+        const gaze = from === 'tracker' && text.startsWith('{"t":"gaze"')
         for (const [peer, r] of roles) {
-          if (hears(from, r) && peer.readyState === WebSocket.OPEN) peer.send(text)
+          if ((gaze ? r === 'pointer' : r !== 'pointer' && hears(from, r)) && peer.readyState === WebSocket.OPEN) peer.send(text)
         }
       })
       ws.on('close', () => {
@@ -181,6 +187,13 @@ function mount(m: { use(path: string, fn: (req: IncomingMessage, res: ServerResp
   m.use(HALO_ACTIVITY_PATH, activityHandler(msg => relay.sendTo('tracker', msg)))
   m.use(IMU_RECORDING_PATH, imuRecordingHandler(join(process.cwd(), 'recordings'), log))
   m.use(HALO_TAKE_PATH, takeHandler(msg => relay.sendTo('tracker', msg)))
+  const grab = grabHandlers(new Grabber(grabEnv(process.env, () => {
+    const t = telegramRunning()
+    return t?.owner ? (bytes, mime, name, caption) => t.sendImage(bytes, mime, name, caption) : null
+  }, () => (telegramRunning() ? 'set TELEGRAM_OWNER_CHAT_ID' : 'set TELEGRAM_BOT_TOKEN'))), fetch)
+  m.use(GRAB_PICK_PATH, grab.pick)
+  m.use(GRAB_PLAN_PATH, grab.plan)
+  m.use(GRAB_DO_PATH, grab.do)
   hub.markLive(process.env.HALO_LIVE_SLOTS, SLOTS.map(s => s.id))
   startDiscord(hub, process.env, log)
   startTelegram(hub, process.env, log)

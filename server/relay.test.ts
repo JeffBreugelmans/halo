@@ -22,6 +22,28 @@ const until = async (cond: () => boolean) => {
 }
 
 describe('relay', () => {
+  it('the browser extension (pointer) hears only the tracker\'s gaze, and the glasses never do', async () => {
+    http = createServer()
+    attachRelay(http)
+    await new Promise<void>(r => http!.listen(0, '127.0.0.1', r))
+    const port = (http.address() as AddressInfo).port
+    const tracker = await connect(port, 'tracker')
+    const glasses = await connect(port, 'glasses')
+    const pointer = await connect(port, 'pointer')
+    await until(() => tracker.inbox.some(m => (m as { pointer?: number }).pointer === 1))
+    const gaze = { t: 'gaze', u: 0.4, v: 0.3, holding: true, seq: 1 }
+    tracker.ws.send(JSON.stringify({ t: 'frame', seq: 1, text: 'hi' }))
+    tracker.ws.send(JSON.stringify(gaze))
+    pointer.ws.send(JSON.stringify({ t: 'input', kind: 'click' }))
+    await until(() => pointer.inbox.some(m => (m as { t: string }).t === 'gaze') && glasses.inbox.some(m => (m as { t: string }).t === 'frame'))
+    await new Promise(r => setTimeout(r, 50))
+    expect(pointer.inbox).toContainEqual(gaze)
+    expect(pointer.inbox.some(m => (m as { t: string }).t === 'frame')).toBe(false)
+    expect(glasses.inbox.some(m => (m as { t: string }).t === 'gaze')).toBe(false)
+    expect(tracker.inbox).not.toContainEqual({ t: 'input', kind: 'click' })
+    tracker.ws.close(); glasses.ws.close(); pointer.ws.close()
+  })
+
   it('forwards between roles, not within, and announces peers', async () => {
     http = createServer()
     attachRelay(http)
@@ -31,7 +53,7 @@ describe('relay', () => {
     const tracker = await connect(port, 'tracker')
     const glasses = await connect(port, 'glasses')
     await until(() => tracker.inbox.some(m => (m as { glasses?: number }).glasses === 1))
-    expect(tracker.inbox).toContainEqual({ t: 'peers', tracker: 1, glasses: 1, viewer: 0 })
+    expect(tracker.inbox).toContainEqual({ t: 'peers', tracker: 1, glasses: 1, viewer: 0, pointer: 0 })
 
     tracker.ws.send(JSON.stringify({ t: 'frame', seq: 1, text: 'hi' }))
     glasses.ws.send(JSON.stringify({ t: 'input', kind: 'click' }))
@@ -62,7 +84,7 @@ describe('relay', () => {
     expect(viewer.inbox).toContainEqual({ t: 'frame', seq: 1, text: 'early' })
     expect(viewer.inbox).not.toContainEqual({ t: 'ping', id: 1, sentAt: 0 })
     await until(() => tracker.inbox.some(m => (m as { viewer?: number }).viewer === 1))
-    expect(tracker.inbox).toContainEqual({ t: 'peers', tracker: 1, glasses: 1, viewer: 1 })
+    expect(tracker.inbox).toContainEqual({ t: 'peers', tracker: 1, glasses: 1, viewer: 1, pointer: 0 })
 
     glasses.ws.send(JSON.stringify({ t: 'shown', seq: 1, ok: true, pushMs: 9, fps: 6 }))
     viewer.ws.send(JSON.stringify({ t: 'input', kind: 'click' }))

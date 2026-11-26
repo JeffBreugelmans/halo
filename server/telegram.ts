@@ -11,6 +11,8 @@
  *   TELEGRAM_BOT_TOKEN          from @BotFather (/newbot)
  *   TELEGRAM_ALLOWED_CHAT_IDS   comma-separated chat ids allowed onto the glasses
  *                               (recommended; without it anyone who finds the bot can)
+ *   TELEGRAM_OWNER_CHAT_ID      Jeff's own chat, for images sent with look and grab
+ *                               (default: the only id in TELEGRAM_ALLOWED_CHAT_IDS)
  *   TELEGRAM_SLOT               halo slot to fill (default chat)
  *   TELEGRAM_LOOKBACK_MIN       on start, show messages this recent (default 10)
  *   HALO_LIVE_SLOTS             list chat here (repo,chat) to hand the slot to Telegram:
@@ -30,6 +32,8 @@ const API = 'https://api.telegram.org'
 export interface TelegramConfig {
   token: string
   allowed: Set<string> | null
+  /** Jeff's own chat, where look-and-grab sends images: TELEGRAM_OWNER_CHAT_ID, or the only allowed id. */
+  owner: string | null
   slot: string
   lookbackMs: number
   pollSec: number
@@ -47,6 +51,7 @@ export function telegramConfig(env: Record<string, string | undefined>): Telegra
   return {
     token,
     allowed: ids.length ? new Set(ids) : null,
+    owner: env.TELEGRAM_OWNER_CHAT_ID?.trim() || (ids.length === 1 ? ids[0] : null),
     slot,
     lookbackMs: Math.max(1, Number(env.TELEGRAM_LOOKBACK_MIN) || 10) * 60_000,
     pollSec: 25,
@@ -179,6 +184,26 @@ export class TelegramSource {
       this.told.add(chat)
     }
     this.hub.add({ slot: this.cfg.slot, source: 'telegram', from: senderName(m), text: text.slice(0, 400) }, o => void this.apply(m.chat.id, m.message_id, o))
+  }
+
+  /** Jeff's own chat id, if known (look and grab sends there only). */
+  get owner() { return this.cfg.owner }
+
+  /**
+   * Look and grab: post an image in Jeff's own chat. Photos go as sendPhoto;
+   * SVG and anything Telegram can't show as a photo go as a document.
+   */
+  async sendImage(bytes: Uint8Array, mime: string, filename: string, caption: string) {
+    const chat = this.cfg.owner
+    if (!chat) throw new Error('no TELEGRAM_OWNER_CHAT_ID')
+    const photo = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(mime) && bytes.length < 10_000_000
+    const form = new FormData()
+    form.append('chat_id', chat)
+    if (caption) form.append('caption', caption.slice(0, 1000))
+    form.append(photo ? 'photo' : 'document', new Blob([new Uint8Array(bytes)], { type: mime }), filename)
+    const res = await this.http(`${API}/bot${this.cfg.token}/${photo ? 'sendPhoto' : 'sendDocument'}`, { method: 'POST', body: form, signal: AbortSignal.timeout(30_000) })
+    const j = (await res.json().catch(() => ({}))) as { ok?: boolean; description?: string }
+    if (!j.ok) throw new Error(j.description ?? `Telegram ${res.status}`)
   }
 
   /** Jeff's reply on the glasses → that Telegram chat. Dismiss sends nothing. */

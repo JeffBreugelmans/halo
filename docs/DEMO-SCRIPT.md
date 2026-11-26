@@ -87,6 +87,22 @@ The honest line adds "focus mode's busy stretch" to the scripted list (it is
 a timed window in the film, not real input detection), and "speech to text on
 my DGX Spark" to the live list.
 
+## Possible closing shot: look and grab (optional, if it works on the day)
+
+A 6 to 8 s beat after the tally, before the end card. POV over the laptop with
+the UnitedXR site open in Chrome (tracker tab hidden, extension loaded).
+
+| Camera | HUD | Jeff does | VO or on screen |
+| --- | --- | --- | --- |
+| SCR + POV split | "grab / Look at an image on the laptop," and a green dot on the page; the logo gets an outline | Holds the temple, looks at the logo, says "use this logo for UnitedXR" | His live voice |
+| POV | "UnitedXR logo / to conferences · data/logos/... / nod to save" | Nods | GFX: "nothing saves without a nod" |
+| SCR | "★ saved on branch halo/unitedxr"; a terminal shows `git log halo/unitedxr -1` | None | VO: "And anything I'm looking at can go where I say." |
+
+Needs `HALO_CONFERENCES_REPO` set. The Telegram version ("send this to
+halobot", then the photo arriving on the phone) works the same way and may
+film better. Leave it out of the film if it isn't solid; it isn't in
+`FILM_SCRIPT`.
+
 ## Staged timeline (raw take)
 
 T0 is **G** on the laptop or `POST /halo/take`. A raw take runs about 4

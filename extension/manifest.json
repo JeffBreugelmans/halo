@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Halo look and grab",
+  "version": "0.1.0",
+  "description": "Shows your head-gaze dot from Halo (spatialG2) on the page and picks the image under it while you hold the G2 touchpad.",
+  "permissions": ["scripting", "storage", "alarms"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_idle" }],
+  "action": { "default_popup": "popup.html", "default_title": "Halo look and grab" }
+}

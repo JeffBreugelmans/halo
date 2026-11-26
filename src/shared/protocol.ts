@@ -14,7 +14,20 @@ export const RELAY_PATH = '/relay'
  * (capture.html), which listens to both and sends nothing. source is another
  * app's frame tap (src/capture/tap.ts) that only viewers hear.
  */
-export type Role = 'tracker' | 'glasses' | 'viewer' | 'source'
+export type Role = 'tracker' | 'glasses' | 'viewer' | 'source' | 'pointer'
+
+/**
+ * Look and grab: while Jeff holds the touchpad with no card open, the tracker
+ * streams where his line of sight meets the screen, as fractions of the screen
+ * (0..1 from the top-left), to the Chrome extension (relay role 'pointer'). On
+ * release it sends one last message with holding false, and the extension
+ * posts the image under the dot to /halo/grab/pick.
+ */
+export interface Gaze {
+  t: 'gaze'; u: number; v: number; holding: boolean
+  /** Which hold this is; the extension posts its pick with the same number, and the plan asks for it. */
+  seq: number
+}
 
 export type ToGlasses =
   /** A complete text frame for the single full-screen container. */
@@ -52,7 +65,7 @@ export type ToTracker =
   | { t: 'imuState'; on: boolean; ok: boolean; error?: string }
 
 /** Sent by the relay itself to everyone whenever the set of peers changes. */
-export type FromRelay = { t: 'peers'; tracker: number; glasses: number; viewer?: number }
+export type FromRelay = { t: 'peers'; tracker: number; glasses: number; viewer?: number; pointer?: number }
 
 /**
  * Sent by the relay to trackers when something POSTs to /notify (see

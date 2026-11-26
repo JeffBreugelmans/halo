@@ -211,6 +211,9 @@ laptop dev server: /halo/assist → Claude      (API keys stay here, never on th
 - **Nothing hangs.** A Claude Code permission waits at most 300 s by default
   (590 s cap); after that, or if the laptop can't be reached, Claude Code shows
   its own prompt as usual. The hook can only answer a prompt you answered.
+- **Look and grab** saves or sends one image only after a nod or tap on its
+  card: to your own Telegram chat, or as a commit on a new local branch in
+  the conferences clone (never pushed, never your current branch).
 - **Who can reach you.** `TELEGRAM_ALLOWED_CHAT_IDS` and
   `DISCORD_FROM_USER_IDS` limit whose messages reach the glasses; Discord
   replies go out with mentions switched off.
@@ -453,6 +456,37 @@ or what is wrong (token, channel, permissions). `HALO_LIVE_SLOTS=…,events`
 hands the slot to Discord; otherwise its posts arrive between the scripted
 picks. Without these variables the slot keeps its scripted picks.
 
+
+### Look and grab (Chrome extension)
+
+Point at an image on any web page with your head, hold the touchpad, say where
+it goes, and nod. With no card open, a hold on the glasses opens the mic and
+the tracker streams the gaze dot (the same point that opens cards) to a small
+Chrome extension in `extension/`. The extension draws the dot on the tab in
+front and outlines the nearest image (img, picture, svg, canvas or CSS
+background, largest within 60 px). On release it posts that image to the dev
+server, and the server reads the sentence:
+
+- "Send this logo to halobot": the Halo Telegram bot posts it in your own
+  chat (`TELEGRAM_OWNER_CHAT_ID`, or the single id in
+  `TELEGRAM_ALLOWED_CHAT_IDS`), as a photo, or as a file for SVG.
+- "Use this logo for UnitedXR": Claude reads the image paths in
+  `HALO_CONFERENCES_REPO` (a local clone), picks the folder and a file name in
+  the style already there, and the server commits it on a new local branch
+  `halo/<name>` with git plumbing. Your checkout, its current branch and any
+  uncommitted work are untouched, and nothing is pushed.
+
+The glasses show "UnitedXR logo / to conferences · data/logos/unitedxr.png /
+nod to save". Nod or tap, then 1.5 s of "saving... tap to cancel"; a shake
+cancels. Without a Claude key a local parser handles "for <name>" and "to
+halobot / telegram". If the repo or the owner chat isn't set, the card says
+which variable to set.
+
+Load the extension unpacked from `chrome://extensions` (steps in
+[extension/README.md](extension/README.md)). The three endpoints
+(`/halo/grab/pick`, `/plan`, `/do`) answer the laptop only, take JSON only and
+check the Origin, so another web page open on the laptop can't post a pick or
+confirm one.
 
 ### Packaged app (`.ehpk`)
 

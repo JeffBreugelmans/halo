@@ -61,6 +61,18 @@ describe('input routing', () => {
 })
 
 describe('halo routing', () => {
+  it('look and grab: a hold with no card open points, release and a tap end it, a tap answers a grab card', () => {
+    const st = (h: object) => ({ mode: 'halo' as const, focused: null, calibSamples: 0, halo: { open: false, canTalk: false, talking: false, ...h } })
+    expect(route('hold', 'unknown', st({ canPoint: true }))).toEqual({ do: 'haloPoint', on: true })
+    expect(route('holdRelease', 'unknown', st({ pointing: true }))).toEqual({ do: 'haloPoint', on: false })
+    expect(route('click', 'unknown', st({ pointing: true }))).toEqual({ do: 'haloPoint', on: false })
+    expect(route('click', 'unknown', st({ grab: true }))).toEqual({ do: 'grabTap' })
+    // An open card still talks; setup still skips; nowhere to point still toggles the status row.
+    expect(route('hold', 'unknown', st({ open: true, canTalk: true, canPoint: true }))).toEqual({ do: 'haloTalk', on: true })
+    expect(route('hold', 'unknown', st({ setup: true, canPoint: true }))).toEqual({ do: 'haloSkipSetup' })
+    expect(route('hold', 'unknown', st({}))).toEqual({ do: 'toggleStatus' })
+  })
+
   const halo = (open: boolean, canTalk = false, talking = false) =>
     ({ mode: 'halo' as const, focused: null, calibSamples: 0, halo: { open, canTalk, talking } })
 

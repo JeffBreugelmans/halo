@@ -103,3 +103,41 @@ describe('telegram source', () => {
     await expect(src.poll()).rejects.toThrow(/TELEGRAM_BOT_TOKEN/)
   })
 })
+
+describe('telegram image send (look and grab)', () => {
+  const formHttp = () => {
+    const calls: { method: string; form: FormData }[] = []
+    const http = (async (url: string, init: RequestInit = {}) => {
+      calls.push({ method: url.split('/').pop()!, form: init.body as FormData })
+      return new Response(JSON.stringify({ ok: true, result: { message_id: 1 } }), { status: 200 })
+    }) as typeof fetch
+    return { http, calls }
+  }
+
+  it("goes to Jeff's own chat only: the owner id, or the one allowed id", () => {
+    expect(telegramConfig({ TELEGRAM_BOT_TOKEN: 't', TELEGRAM_ALLOWED_CHAT_IDS: '77' })!.owner).toBe('77')
+    expect(telegramConfig({ TELEGRAM_BOT_TOKEN: 't', TELEGRAM_ALLOWED_CHAT_IDS: '77,88' })!.owner).toBeNull()
+    expect(telegramConfig({ TELEGRAM_BOT_TOKEN: 't', TELEGRAM_ALLOWED_CHAT_IDS: '77,88', TELEGRAM_OWNER_CHAT_ID: '88' })!.owner).toBe('88')
+    expect(telegramConfig({ TELEGRAM_BOT_TOKEN: 't' })!.owner).toBeNull()
+  })
+
+  it('posts a PNG with sendPhoto and an SVG with sendDocument, to the owner chat', async () => {
+    const { http, calls } = formHttp()
+    const src = new TelegramSource(telegramConfig({ TELEGRAM_BOT_TOKEN: 'T', TELEGRAM_ALLOWED_CHAT_IDS: '77' })!, new HaloHub(() => 1, () => 1), () => {}, http, () => NOW)
+    await src.sendImage(new Uint8Array([137, 80, 78, 71]), 'image/png', 'logo.png', 'UnitedXR')
+    await src.sendImage(new TextEncoder().encode('<svg/>'), 'image/svg+xml', 'logo.svg', '')
+    expect(calls.map(c => c.method)).toEqual(['sendPhoto', 'sendDocument'])
+    expect(calls[0].form.get('chat_id')).toBe('77')
+    expect(calls[0].form.get('caption')).toBe('UnitedXR')
+    expect((calls[0].form.get('photo') as File).name).toBe('logo.png')
+    expect(calls[1].form.get('document')).toBeTruthy()
+    expect(calls[1].form.get('caption')).toBeNull()
+  })
+
+  it('refuses without an owner chat', async () => {
+    const { http, calls } = formHttp()
+    const src = new TelegramSource(telegramConfig({ TELEGRAM_BOT_TOKEN: 'T' })!, new HaloHub(() => 1, () => 1), () => {}, http, () => NOW)
+    await expect(src.sendImage(new Uint8Array([1]), 'image/png', 'a.png', '')).rejects.toThrow(/OWNER/)
+    expect(calls).toEqual([])
+  })
+})

@@ -32,6 +32,13 @@ finish the checks below, then the demo materials (section 7).
       calibrated aim): the open box moves down to where you naturally look.
       (U used to overwrite the aim; since Nov 25 it keeps a calibrated one.)
 - [ ] Re-tune the panel gap after that, then try the whole loop.
+- [ ] **Look and grab (optional, branch `claude/halo-pointer`):** load
+      `extension/` unpacked in Chrome (extension/README.md), set
+      `HALO_CONFERENCES_REPO` (a local clone of conferences) and, if you allow
+      more than one Telegram chat, `TELEGRAM_OWNER_CHAT_ID` in `.env.local`.
+      With no card open: hold, look at a logo on a page, say "send this to
+      halobot", release, nod. Check the dot sits where you look (window on the
+      primary screen, page zoom 100%).
 - [ ] Still-open device checks: Telegram reply from the glasses arrives in
       Telegram (step 3); the mic **B/s** number after a hold (side panel, about
       32000 = right); a real Claude Code session from the Spark (step 5).

@@ -383,6 +383,9 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `scripts/halo-activity.mjs` | `npm run activity [-- --app blender]`: OS idle time → `/halo/activity` |
 | `docs/DEMO-SCRIPT.md` | Demo video beats and the staged timeline (`FILM_SCRIPT`, `FILM_FOCUS`) |
 | `server/hub.ts` | `HaloHub` for live items; `/halo/ask` (blocking, LAN), `/halo/outcome` and `/halo/items` (loopback) |
+| `server/grab.ts` | Look and grab: `/halo/grab/pick` (extension's image), `/plan` (sentence → card; Claude or `parseLocal`), `/do` (after the nod: Telegram sendPhoto to the owner chat, or `commitOnBranch` in `HALO_CONFERENCES_REPO`). Loopback, JSON and Origin-checked |
+| `src/tracker/grab.ts` | `Grab`: the glasses side of look and grab (point → hear → plan → confirm → later → busy), head-locked card |
+| `extension/` | Chrome MV3 extension, relay role `pointer` (hears only the tracker's `gaze`): draws the dot, outlines the image, posts the pick. Load unpacked (extension/README.md) |
 | `server/discord.ts` | Discord REST polling source for the events slot (Confetti Bot's format); keep/skip → reactions, spoken reply → reply |
 | `server/telegram.ts` | Telegram long-polling source for the chat slot; the reply he picks or speaks → sendMessage to that chat |
 | `scripts/pack-ehpk.mjs`, `app.json` | `npm run ehpk`: the glasses client as an Even Hub package (needs the evenhub CLI) |

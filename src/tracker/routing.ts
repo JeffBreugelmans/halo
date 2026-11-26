@@ -39,6 +39,8 @@ export type Action =
   | { do: 'haloMove'; dir: 1 | -1 }
   | { do: 'haloTalk'; on: boolean }
   | { do: 'haloSkipSetup' }
+  | { do: 'haloPoint'; on: boolean }
+  | { do: 'grabTap' }
 
 export interface RouteState {
   mode: Mode
@@ -47,7 +49,11 @@ export interface RouteState {
   /** Calibration taps collected so far. */
   calibSamples: number
   /** Halo mode: is a card open, can it take speech, is the mic open. */
-  halo?: { open: boolean; canTalk: boolean; talking: boolean; setup?: boolean; away?: boolean }
+  halo?: {
+    open: boolean; canTalk: boolean; talking: boolean; setup?: boolean; away?: boolean
+    /** Look and grab: a hold with no card open points at the laptop; pointing = held now; grab = a grab card waits for a tap. */
+    canPoint?: boolean; pointing?: boolean; grab?: boolean
+  }
 }
 
 export function route(kind: GlassesInput, source: InputSource, s: RouteState): Action {
@@ -55,14 +61,20 @@ export function route(kind: GlassesInput, source: InputSource, s: RouteState): A
     case 'double':
       return { do: 'none' }
     case 'holdRelease':
+      if (s.mode === 'halo' && s.halo?.pointing) return { do: 'haloPoint', on: false }
       return s.mode === 'halo' && s.halo?.talking ? { do: 'haloTalk', on: false } : { do: 'none' }
     case 'hold':
       // Halo: hold skips first-run setup, and is push-to-talk on an open card (release ends it).
       if (s.mode === 'halo' && s.halo?.setup) return { do: 'haloSkipSetup' }
       if (s.mode === 'halo' && s.halo?.canTalk) return { do: 'haloTalk', on: !s.halo.talking }
+      if (s.mode === 'halo' && (s.halo?.canPoint || s.halo?.pointing)) return { do: 'haloPoint', on: !s.halo.pointing }
       return { do: 'toggleStatus' }
     case 'click':
-      if (s.mode === 'halo') return s.halo?.talking ? { do: 'haloTalk', on: false } : { do: 'haloTap' }
+      if (s.mode === 'halo') {
+        if (s.halo?.talking) return { do: 'haloTalk', on: false }
+        if (s.halo?.pointing) return { do: 'haloPoint', on: false }
+        return s.halo?.grab ? { do: 'grabTap' } : { do: 'haloTap' }
+      }
       if (s.mode === 'aim') return { do: 'captureAim' }
       if (s.mode === 'calib') return { do: 'captureCalib' }
       if (s.mode === 'panels') return s.focused ? { do: 'panelAction', id: s.focused } : { do: 'dropPin' }

@@ -134,6 +134,11 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   is within 2.5× of it, and `• • · · ·` under the icon fills during the hold.
   Before this it was an invisible ±70 × ±40 px box and 250 ms, and Jeff
   couldn't tell where to put the icon.
+- **Voice on the events card (2026-11-25):** hold works on every card now. On
+  the queue card the transcript is matched locally (`queueWord`: keep / yes /
+  add / save vs skip / no / pass / next; no Claude call) and waits behind
+  "keeping... tap to cancel" or "skipped · tap to undo" (`decideLater`, shared
+  with the IMU gestures). Anything else: "say keep or skip", nothing decided.
 - **Glasses checklist for halo:**
   1. Icons visible when you turn to each; the brackets and hold bar readable,
      and the bar's steps not too jumpy at the real push rate.

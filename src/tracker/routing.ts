@@ -57,7 +57,7 @@ export function route(kind: GlassesInput, source: InputSource, s: RouteState): A
     case 'holdRelease':
       return s.mode === 'halo' && s.halo?.talking ? { do: 'haloTalk', on: false } : { do: 'none' }
     case 'hold':
-      // Halo: hold skips first-run setup, and is push-to-talk on a chat card (release ends it).
+      // Halo: hold skips first-run setup, and is push-to-talk on an open card (release ends it).
       if (s.mode === 'halo' && s.halo?.setup) return { do: 'haloSkipSetup' }
       if (s.mode === 'halo' && s.halo?.canTalk) return { do: 'haloTalk', on: !s.halo.talking }
       return { do: 'toggleStatus' }

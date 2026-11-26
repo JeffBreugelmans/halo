@@ -408,8 +408,8 @@ export class Halo {
 
   get isTalking() { return this.talking !== null }
 
-  /** Hold-to-talk is possible: a chat card with an item is open. */
-  get canTalk() { return this.open?.kind === 'chat' && this.current() !== null }
+  /** Hold-to-talk is possible: a card with an item is open (on a queue card, "keep" / "skip"). */
+  get canTalk() { return this.open !== null && this.current() !== null }
 
   private kind(slot: string) { return this.slots.find(s => s.id === slot)?.kind ?? 'chat' }
 
@@ -541,12 +541,24 @@ export class Halo {
     const pick = opts[this.selected()]
     const o: Outcome = g === 'up' ? { do: 'skip' }
       : !pick || pick.outcome.do === 'skip' ? opts[0].outcome : pick.outcome
+    this.decideLater(st, o, now)
+    return true
+  }
+
+  /**
+   * Take `st` off its card and pass `o` on only after SEND_GRACE_MS ("sending...
+   * / keeping... tap to cancel") or UNDO_MS for a skip ("tap to undo"). Used for
+   * answers that could be misread: IMU gestures and spoken keep / skip.
+   */
+  private decideLater(st: ItemState, o: Outcome, now: number) {
     if (this.later) this.commitLater(now)
-    this.queue.get(def.id)!.shift()
+    const q = this.queue.get(st.item.slot)
+    const i = q ? q.indexOf(st) : -1
+    if (!q || i < 0) return
+    q.splice(i, 1)
     this.sel = 0
     this.selFor = null
-    this.later = { slot: def.id, st, o, until: now + (o.do === 'skip' ? UNDO_MS : SEND_GRACE_MS) }
-    return true
+    this.later = { slot: st.item.slot, st, o, until: now + (o.do === 'skip' ? UNDO_MS : SEND_GRACE_MS) }
   }
 
   /** What the waiting answer says on the hint row. */
@@ -606,6 +618,14 @@ export class Halo {
     const said = hudSafe(text ?? '')
     if (!said) {
       this.toast = { text: error ? `no speech: ${error}` : "didn't catch that", until: now + TOAST_MS }
+      return
+    }
+    // A queue card takes a word, not a conversation: no Claude, and it waits
+    // behind "keeping... tap to cancel" / "tap to undo" in case it was misheard.
+    if (this.kind(st.item.slot) === 'queue') {
+      const d = queueWord(said)
+      if (d) this.decideLater(st, { do: d }, now)
+      else this.toast = { text: `heard "${firstWords(said)}": say keep or skip`, until: now + TOAST_MS }
       return
     }
     st.lastYou = said
@@ -888,11 +908,14 @@ export class Halo {
     })
 
     const imu = this.pinned && this.imuGestures
+    const queue = def.kind === 'queue'
     const hint = this.notice()
-      ?? (imu ? (def.kind === 'queue' ? 'nod down keep · chin up skip · tap' : 'nod down send · chin up dismiss · tap')
-      : this.pinned ? (def.kind === 'queue' ? 'tap choose · swipe move' : 'tap send · swipe next · hold to talk')
-        : def.kind === 'queue' ? 'tap choose · swipe move · nod keep · shake skip'
-          : 'tap send · swipe next · hold to talk · nod yes')
+      ?? (queue && this.talking ? `${GLYPH.dot} listening... say keep or skip`
+        : queue && this.transcribing === st.item.id ? `${GLYPH.mid} hearing you...`
+          : imu ? (queue ? 'nod down keep · chin up skip · tap' : 'nod down send · chin up dismiss · tap')
+            : this.pinned ? (queue ? 'tap choose · hold, say keep or skip' : 'tap send · swipe next · hold to talk')
+              : queue ? 'tap · nod keep · shake skip · hold to say it'
+                : 'tap send · swipe next · hold to talk · nod yes')
     items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(hint, CARD_W) })
     return items
   }
@@ -942,6 +965,19 @@ export function matchChoice(words: string, choices: string[]): string | null {
   if (exact) return exact
   const named = choices.filter(c => new RegExp(`\\b${c.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(w))
   return named.length === 1 ? named[0] : null
+}
+
+/**
+ * A spoken answer on a keep/skip card: "keep" (yes, add, save) or "skip" (no,
+ * pass, next), or null when neither or both are said, or it is not a short
+ * answer. Whisper adds punctuation and capitals ("Keep."), which are ignored.
+ */
+export function queueWord(said: string): 'approve' | 'skip' | null {
+  const w = said.toLowerCase().replace(/[^a-z' ]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!w || w.split(' ').length > 4) return null
+  const keep = /\b(keep|keeper|yes|yeah|yep|add|save|sure)\b/.test(w)
+  const skip = /\b(skip|no|nope|pass|next|drop|don't|nah)\b/.test(w)
+  return keep === skip ? null : keep ? 'approve' : 'skip'
 }
 
 function firstWords(text: string, n = 4): string {

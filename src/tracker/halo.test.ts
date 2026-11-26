@@ -3,7 +3,7 @@ import { normalize, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec
 import { GLYPH, composeFrame } from '../shared/hud'
 import type { AssistRequest } from '../shared/protocol'
 import { screenPoint, type HudModel, type ScreenSetup } from './geometry'
-import { DWELL_MS, GESTURE_AFTER_MS, HIT_DEG, Halo, PAUSE_MS, hitBox, holdBar, RELEASE_MS, SEEN_MS, SEND_GRACE_MS, SPLASH_MS, UNDO_MS, localRevise, matchChoice, reviseStyle, type AssistFn } from './halo'
+import { DWELL_MS, GESTURE_AFTER_MS, HIT_DEG, Halo, PAUSE_MS, hitBox, holdBar, queueWord, RELEASE_MS, SEEN_MS, SEND_GRACE_MS, SPLASH_MS, UNDO_MS, localRevise, matchChoice, reviseStyle, type AssistFn } from './halo'
 import { FILM_FOCUS, FILM_SCRIPT, MockFeed, SCRIPT, SCRIPTS, SLOTS, followUp, scriptById, type HaloItem } from './haloSources'
 import { HeadGestures } from './gesture'
 
@@ -290,12 +290,12 @@ describe('halo queue card', () => {
     expect(h.gesture('nod', DWELL_MS + 60 + GESTURE_AFTER_MS)).toBe(true)
   })
 
-  it('cannot be talked to', () => {
+  it('can be talked to (keep / skip by voice; see "halo voice on a queue card")', () => {
     const h = setup()
     h.add(ev(1))
     const t = open(h, 'events')
-    expect(h.canTalk).toBe(false)
-    expect(h.talkStart(t)).toBe(false)
+    expect(h.canTalk).toBe(true)
+    expect(h.talkStart(t)).toBe(true)
   })
 })
 
@@ -799,5 +799,64 @@ describe('halo glasses-only gestures (IMU)', () => {
     expect(run(h, null, t, t + 50)).toContain('keeping... tap to cancel')
     run(h, null, t + 50, t + SEND_GRACE_MS + 100)
     expect(sent).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }), { do: 'approve' })
+  })
+})
+
+describe('halo voice on a queue card', () => {
+  function eventsCard() {
+    const h = setup()
+    const sent = vi.fn()
+    const assist = vi.fn(offline)
+    const v = new Halo(assist, null)
+    v.layout(screen, 10)
+    for (const x of [h, v]) {
+      x.onResolve = sent
+      x.add({ id: 'e1', slot: 'events', from: 'Conference Confetti', text: 'FOSDEM 2027', at: 0 })
+      x.add({ id: 'e2', slot: 'events', from: 'Conference Confetti', text: 'AI EXPO KOREA 2027', at: 0 })
+    }
+    const t = open(v, 'events')
+    return { h: v, sent, assist, t }
+  }
+
+  it('hears "keep" / "skip" (Whisper punctuation and synonyms too), and nothing else', () => {
+    expect(queueWord('Keep.')).toBe('approve')
+    expect(queueWord('yes, add it')).toBe('approve')
+    expect(queueWord('Skip!')).toBe('skip')
+    expect(queueWord('nope, pass')).toBe('skip')
+    expect(queueWord('keep or skip')).toBeNull()
+    expect(queueWord('what is this event about anyway')).toBeNull()
+    expect(queueWord('')).toBeNull()
+  })
+
+  it('holds open the mic, says "listening", and a spoken keep waits behind "keeping... tap to cancel"', async () => {
+    const { h, sent, assist, t } = eventsCard()
+    expect(h.canTalk).toBe(true)
+    expect(h.talkStart(t)).toBe(true)
+    expect(run(h, lookAt(h.anchor('events')), t, t + 50)).toContain('listening... say keep or skip')
+    h.talkEnd()
+    expect(run(h, lookAt(h.anchor('events')), t + 100, t + 150)).toContain('hearing you...')
+    await h.speech('Keep.', t + 200)
+    const text = run(h, lookAt(h.anchor('events')), t + 200, t + 250)
+    expect(text).toContain('keeping... tap to cancel')
+    expect(text).toContain('AI EXPO KOREA') // the next pick is up
+    expect(sent).not.toHaveBeenCalled()
+    run(h, lookAt(h.anchor('events')), t + 250, t + 200 + SEND_GRACE_MS + 100)
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }), { do: 'approve' })
+    expect(assist).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'talk' }))
+  })
+
+  it('a spoken skip can be undone, and an unclear word asks again without deciding', async () => {
+    const { h, sent, t } = eventsCard()
+    h.talkStart(t); h.talkEnd()
+    await h.speech('what was that', t + 100)
+    expect(run(h, lookAt(h.anchor('events')), t + 100, t + 150)).toContain('say keep or skip')
+    expect(sent).not.toHaveBeenCalled()
+    h.talkStart(t + 200); h.talkEnd()
+    await h.speech('Skip.', t + 300)
+    expect(run(h, lookAt(h.anchor('events')), t + 300, t + 350)).toContain('skipped · tap to undo')
+    h.tap(t + 400)
+    expect(run(h, lookAt(h.anchor('events')), t + 450, t + 500)).toContain('FOSDEM')
+    run(h, lookAt(h.anchor('events')), t + 500, t + 300 + UNDO_MS + 200)
+    expect(sent).not.toHaveBeenCalled()
   })
 })

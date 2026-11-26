@@ -10,7 +10,32 @@ This is the repo copy of the script. The longer page (shot list for every
 beat, camera setup, the Spark prompt, filming-day checklist) is the
 [demo video script](https://claude.ai/artifact/J8EnkLtFvJPZ53MyqDTnza); where
 the two differ on beats or timing, this file is current. Nothing here has been
-filmed or run on the glasses yet.
+filmed yet. Halo first ran on the glasses on Nov 25 (live Telegram, Discord
+and voice).
+
+## What changed in the build since this script (Nov 25)
+
+The code is the reference; the beats below still work, with these
+differences on camera:
+- **Opening a card takes a held look**, not a glance: the icon has to sit
+  inside a small box (four corners ┌ ┐ └ ┘, about ±4° sideways) for 0.8 s
+  while a bar under it fills (• • · · ·). Every "glances at" beat holds the
+  look for about a second; the cold open still fits in two.
+- **The box sits where he naturally looks**, not at the display centre, once
+  he has calibrated and run Halo setup (U) at the filming position.
+- **Icon layout is a rectangle** like the app icon: chat and site at mid
+  height beside the screen, repo straight above chat, events straight above
+  site, spark top centre. The over-the-shoulder GFX labels follow that.
+- **Speech goes to Whisper on his DGX Spark**, not OpenAI (OpenAI is only the
+  fallback). That is one more live part for the how-it-works beat and the
+  honest line.
+- **Keep or skip by voice:** on an events card he can hold and say "keep" or
+  "skip" instead of nodding. Optional in beat 3: one pick by voice would show
+  voice on a second kind of card.
+- **The tracker keeps running behind Blender** (tab hidden or covered), so
+  the take no longer needs the tracker window visible.
+- **Discord keep/skip are Halo Bot's own reactions** (a separate bot), which
+  Confetti counts without any change on its side.
 
 ## Beats
 
@@ -26,7 +51,7 @@ filmed or run on the glasses yet.
 | 8 | 1:38-2:04 | Live Claude Code agent on the Spark | A real remote agent waits for a nod, then takes spoken orders |
 | 9 | 2:04-2:20 | Step away, come back, clear two | Away list, nothing lost |
 | 10 | 2:20-2:30 | The render finishes; tally | Focus kept |
-| 11 | 2:30-2:48 | How it works | Webcam head pose, relay, Claude, hooks |
+| 11 | 2:30-2:48 | How it works | Webcam head pose, relay, Claude, Whisper on the Spark, hooks |
 | 12 | 2:48-2:58 | Honest line, safety line, end card | What is live and what is scripted |
 
 Beats 1, 3, 4, 6 and 8 to 12 are as on the long page, trimmed to fit.
@@ -54,7 +79,8 @@ a Claude key the summaries and rewrites are Claude's words and vary per take.
 
 The tally in beat 10 becomes "12 answered · 3 spoken · 0 windows switched".
 The honest line adds "focus mode's busy stretch" to the scripted list (it is
-a timed window in the film, not real input detection).
+a timed window in the film, not real input detection), and "speech to text on
+my DGX Spark" to the live list.
 
 ## Staged timeline (raw take)
 
@@ -88,6 +114,12 @@ Setup for this timeline (TODO-JEFF.md, "Film"):
 - For the "waiting" state to show on camera, restart `npm run dev` before the
   take, so the server has not seen the hook yet. If it has (a rehearsal), the
   link turns connected the moment he clicks it, which also reads fine.
+- **Keep live Discord picks out of the take.** With `DISCORD_BOT_TOKEN` set,
+  every Confetti pick from the last 48 hours that has no ✅ / ❌ yet (and any
+  new one) lands on the events icon between the staged three. React to the
+  open picks first, or comment the token out of `.env.local` for filming
+  (Vite restarts the server when the file changes). The same for Telegram:
+  messages from the last 10 minutes reappear on a restart.
 - Don't run `npm run activity` during a take: real input would hold items
   every time he touches Blender and break the cues. The film uses the timed
   stretch instead.
@@ -102,6 +134,9 @@ Add, in order, to the long page's full read:
   No keys on the glasses. The laptop holds them."
 - Beat 10: "Twelve decisions, three of them spoken, and I never switched a
   window."
+- Beat 11: name the Spark's Whisper in the how-it-works read, e.g. "...Claude
+  writes the summaries and drafts, my DGX Spark turns my voice into text, and
+  my phone pushes each frame to the glasses."
 
 ## LinkedIn short cut
 

@@ -176,6 +176,10 @@ restart `npm run dev`.
 - [ ] Focus mode for filming: leave "focus mode" ticked (the default) and
       **don't** run `npm run activity`; the film has a timed busy stretch from
       88 s to 108 s, and real input would hold items whenever you model.
+- [ ] Before each take, clear the live backlog: Discord shows every pick from
+      the last 48 hours without a ✅ / ❌ (react to them first, or comment
+      `DISCORD_BOT_TOKEN` out of `.env.local`; Vite restarts on the change),
+      and Telegram messages from the last 10 minutes come back on a restart.
 - [ ] Pickups for the new beats: POV of the launch screen (open Halo with
       glasses on), the side panel as you link repo (SCR), and a close-up of
       the temple hold while you say "warmer".

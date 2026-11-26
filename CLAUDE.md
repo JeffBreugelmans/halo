@@ -104,7 +104,11 @@ scripts/halo-activity.mjs, OS idle time, unverified on Windows/macOS), the B
 key, or a script's `focus` windows (film: 88–108 s); `urgent` items and asks
 break through. Revise by voice: a style word ("shorter", "warmer", "more
 formal"…) on hold rewrites the selected draft (assist kind `revise`,
-`localRevise` offline); nothing sends without a nod or tap. Ring-only
+`localRevise` offline); nothing sends without a nod or tap. Numbered
+replies (2026-11-26): a chat card numbers its first `MAX_NUMBERED` (3)
+replies; a spoken "three" / "number 2" / "the first one" / "#3" moves the ◆
+there (`pickNumber`, local, no Claude) and "2, shorter" picks and revises;
+"to" / "too" / "for" count only alone or after "number". Ring-only
 (`haloRingOnly`, or no pose): the away list lists all slots, swipe and tap
 open a pinned card with "back". Glasses-only gestures (`haloImu`, default on):
 without tracking the tracker asks the glasses for IMU samples (`imu` over the

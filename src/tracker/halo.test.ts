@@ -3,7 +3,7 @@ import { normalize, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec
 import { GLYPH, composeFrame, layoutFrame } from '../shared/hud'
 import type { AssistRequest } from '../shared/protocol'
 import { screenPoint, type HudModel, type ScreenSetup } from './geometry'
-import { DWELL_MS, GESTURE_AFTER_MS, HIT_DEG, Halo, PAUSE_MS, hitBox, holdBar, queueWord, sightPoint, RELEASE_MS, SEEN_MS, SEND_GRACE_MS, SPLASH_MS, UNDO_MS, localRevise, matchChoice, reviseStyle, type AssistFn } from './halo'
+import { DWELL_MS, GESTURE_AFTER_MS, HIT_DEG, Halo, PAUSE_MS, hitBox, holdBar, queueWord, sightPoint, RELEASE_MS, SEEN_MS, SEND_GRACE_MS, SPLASH_MS, UNDO_MS, localRevise, matchChoice, pickNumber, reviseStyle, type AssistFn } from './halo'
 import { FILM_FOCUS, FILM_SCRIPT, MockFeed, SCRIPT, SCRIPTS, SLOTS, followUp, scriptById, type HaloItem } from './haloSources'
 import { HeadGestures } from './gesture'
 
@@ -898,5 +898,113 @@ describe('halo voice on a queue card', () => {
     expect(run(h, lookAt(h.anchor('events')), t + 450, t + 500)).toContain('FOSDEM')
     run(h, lookAt(h.anchor('events')), t + 500, t + 300 + UNDO_MS + 200)
     expect(sent).not.toHaveBeenCalled()
+  })
+})
+
+describe('numbered replies', () => {
+  it('reads a spoken pick, with the usual ways of saying a number', () => {
+    for (const said of ['3', 'Three.', 'number three', 'Number 3', 'the third one', '#3', 'option 3', 'pick three', 'go with the third', 'tree', 'number tree', '3rd'])
+      expect(pickNumber(said), said).toEqual({ n: 3, style: null })
+    expect(pickNumber('Two!')).toEqual({ n: 2, style: null })
+    expect(pickNumber('the first one please')).toEqual({ n: 1, style: null })
+  })
+
+  it('takes "to", "too" and "for" as numbers only alone or after "number"', () => {
+    expect(pickNumber('to')).toEqual({ n: 2, style: null })
+    expect(pickNumber('Too.')).toEqual({ n: 2, style: null })
+    expect(pickNumber('number to')).toEqual({ n: 2, style: null })
+    expect(pickNumber('for')).toEqual({ n: 4, style: null })
+    expect(pickNumber('to the office')).toBeNull()
+    expect(pickNumber('for sure')).toBeNull()
+    expect(pickNumber('too late')).toBeNull()
+  })
+
+  it('a number with a style word picks that reply and rewrites it', () => {
+    expect(pickNumber('3, shorter')).toEqual({ n: 3, style: 'shorter' })
+    expect(pickNumber('two warmer')).toEqual({ n: 2, style: 'warmer' })
+    expect(pickNumber('number one but more formal')).toEqual({ n: 1, style: 'more formal' })
+    expect(pickNumber('the second one, make it a bit shorter')).toEqual({ n: 2, style: 'shorter' })
+  })
+
+  it('a reply that starts with a number is still a reply', () => {
+    for (const said of ['3 pm works for me', 'one more thing', 'two of us are coming', 'third time lucky', 'tell her 3', '13', 'shorter', ''])
+      expect(pickNumber(said), said).toBeNull()
+  })
+
+  it('numbers the replies on a chat card, not dismiss, and not keep / skip', () => {
+    const h = setup()
+    h.add(item('chat'))
+    open(h, 'chat')
+    const text = composeFrame(h.card())
+    expect(text).toContain(`1 ${GLYPH.diamond} Yes, 3 pm works`)
+    expect(text).toContain(`2 ${GLYPH.bullet} 5 pm is better`)
+    expect(text).not.toMatch(/\d [•◆] dismiss/)
+    const q = setup()
+    q.add(item('events', { text: 'FOSDEM 2027, Brussels' }))
+    open(q, 'events')
+    expect(composeFrame(q.card())).not.toMatch(/\d [•◆] (keep|skip)/)
+  })
+
+  it('numbers three at most; the rest come after by swiping', () => {
+    const h = setup()
+    h.add(item('chat', { fallback: { summary: 's', drafts: ['a one', 'b two', 'c three', 'd four'] } }))
+    open(h, 'chat')
+    h.move(1); h.move(1); h.move(1)
+    const text = composeFrame(h.card())
+    expect(text).toContain(`${GLYPH.diamond} d four`)
+    expect(text).not.toMatch(/4 [•◆] d four/)
+  })
+
+  it('saying a number moves the diamond and sends nothing until a tap', async () => {
+    const feed = new MockFeed()
+    const report = vi.spyOn(feed, 'report')
+    const calls: AssistRequest[] = []
+    const h = new Halo(async r => { calls.push(r); return { offline: true } }, feed)
+    h.layout(screen, 10)
+    h.add(item('chat'))
+    await flush()
+    const t = open(h, 'chat')
+    h.talkStart(t); h.talkEnd()
+    await h.speech('number two', t + 500)
+    expect(calls.filter(c => c.kind === 'talk')).toHaveLength(0)
+    expect(report).not.toHaveBeenCalled()
+    const text = composeFrame(h.card())
+    expect(text).toContain(`2 ${GLYPH.diamond} 5 pm is better`)
+    expect(text).toContain('2 selected')
+    h.tap(t + 600)
+    expect(report).toHaveBeenCalledWith(expect.objectContaining({ id: 'chat-1' }), { do: 'send', text: '5 pm is better' }, t + 600)
+  })
+
+  it('a number past the list says how many there are', async () => {
+    const h = setup()
+    h.add(item('chat'))
+    const t = open(h, 'chat')
+    h.talkStart(t); h.talkEnd()
+    await h.speech('three', t + 500)
+    expect(composeFrame(h.card())).toContain('only 2 replies')
+    expect(composeFrame(h.card())).toContain(`1 ${GLYPH.diamond} Yes, 3 pm works`)
+  })
+
+  it('"2, shorter" rewrites the second reply and puts it first, still unsent', async () => {
+    const calls: AssistRequest[] = []
+    const h = setup(async r => { calls.push(r); return { offline: true } })
+    h.add(item('chat', { fallback: { summary: 's', drafts: ['Yes, 3 pm works', 'Sorry, 5 pm is better for me, if that works for you'] } }))
+    await flush()
+    const t = open(h, 'chat')
+    h.talkStart(t); h.talkEnd()
+    await h.speech('2, shorter', t + 500)
+    expect(calls.at(-1)).toMatchObject({ kind: 'revise', draft: 'Sorry, 5 pm is better for me, if that works for you' })
+    expect(h.options()[0].outcome).toMatchObject({ do: 'send' })
+    expect(h.options()[0].label).not.toBe('Yes, 3 pm works')
+    expect(h.current()?.item.id).toBe('chat-1')
+  })
+
+  it('keep and skip still decide an events card', async () => {
+    const h = setup()
+    h.add(item('events', { text: 'FOSDEM 2027, Brussels' }))
+    const t = open(h, 'events')
+    h.talkStart(t); h.talkEnd()
+    await h.speech('keep', t + 500)
+    expect(composeFrame(h.card())).toContain('keeping')
   })
 })

@@ -102,6 +102,10 @@ Add, in order, to the long page's full read:
   No keys on the glasses. The laptop holds them."
 - Beat 10: "Twelve decisions, three of them spoken, and I never switched a
   window."
+- Optional, beat 4 or 5: the replies on a chat card are numbered 1 to 3.
+  Instead of the ring swipe, hold and say "two" (the ◆ moves, nothing sends),
+  then nod. Or "two, warmer" in beat 5 to pick and rewrite in one go. VO:
+  "I don't read a reply out. I say its number."
 
 ## LinkedIn short cut
 

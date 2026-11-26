@@ -58,6 +58,10 @@ reaction, a Claude Code permission decision.
   formal", "more casual", "firmer" or "longer". Claude rewrites the selected
   draft (a simple local rewrite without a key) and puts it first; it still
   goes out only on your nod or tap.
+- **Pick a reply by number:** a chat card numbers its first three replies.
+  Hold and say "three", "number two", "the first one" or "#3" to move the ◆
+  there, or "2, shorter" to pick and rewrite it. Picking never sends: a nod
+  or tap does. Keep / skip cards are unchanged.
 - **Ring only:** with no webcam, or when tracking is lost, the room turns
   into a list of all five icons. The ring swipes through it (past empty
   slots) and a tap opens one; "back" returns to the list.
@@ -86,7 +90,7 @@ the monitor, and draws HUD text that stays put in the room. That is what makes
 | Nod down / chin up | head gesture, from the glasses' IMU, only without the webcam | yes after a cancellable "sending..." / no with "tap to undo" |
 | Swipe | ring or temple | move between drafts and answers |
 | Tap | ring or temple | do the selected one |
-| Hold | press and hold the touchpad, speak, release | talk to Claude about the item; a matching choice is picked, a style word ("shorter") rewrites the draft, otherwise your words are the reply. During setup, hold skips it |
+| Hold | press and hold the touchpad, speak, release | talk to Claude about the item; a number ("three") selects that reply, a matching choice is picked, a style word ("shorter") rewrites the draft, otherwise your words are the reply. During setup, hold skips it |
 | Double-tap | | exit |
 
 ## Try it

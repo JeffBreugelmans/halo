@@ -656,6 +656,11 @@ export class Halo {
     return true
   }
 
+  /** A hold with no speech service: say so, and point at what still works. */
+  voiceOff(now: number) {
+    this.toast = { text: `voice off ${GLYPH.mid} nod, swipe or tap`, until: now + TOAST_MS }
+  }
+
   /** Hold released. True if the mic was open (so a transcript is coming). */
   talkEnd(): boolean {
     if (!this.talking) return false

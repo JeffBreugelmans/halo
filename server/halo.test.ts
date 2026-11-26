@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
-import { assistHandler, assistPrompt, cleanResult, isLoopback, pcm16To16k, pcm16ToWav, sttHandler, transcribe } from './halo'
+import { assistHandler, assistPrompt, cleanResult, isLoopback, pcm16To16k, pcm16ToWav, sttHandler, transcribe, voiceAvailable } from './halo'
 
 let http: Server | null = null
 afterEach(() => new Promise<void>(r => (http ? http.close(() => r()) : r())))
@@ -89,6 +89,26 @@ describe('halo server', () => {
     res = await fetch(`${url}/halo/stt?format=webm`, { method: 'POST', body: new Uint8Array(10) })
     expect(res.status).toBe(503)
     expect(seen).toEqual([{ n: 2000, format: 'pcm16', rate: 8000 }, { n: 10, format: 'webm', rate: 16000 }])
+  })
+
+  it('stt GET says which mics have a speech service', async () => {
+    const url = await serve(sttHandler(undefined, () => ({ pcm16: true, webm: false })) as never)
+    const res = await fetch(`${url}/halo/stt`)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ pcm16: true, webm: false })
+    const saved = { url: process.env.HALO_STT_URL, key: process.env.OPENAI_API_KEY }
+    try {
+      delete process.env.HALO_STT_URL; delete process.env.OPENAI_API_KEY
+      expect(voiceAvailable()).toEqual({ pcm16: false, webm: false })
+      process.env.HALO_STT_URL = 'http://spark/voice'
+      expect(voiceAvailable()).toEqual({ pcm16: true, webm: false })
+      process.env.OPENAI_API_KEY = 'sk-test'
+      expect(voiceAvailable()).toEqual({ pcm16: true, webm: true })
+    } finally {
+      for (const [k, v] of [['HALO_STT_URL', saved.url], ['OPENAI_API_KEY', saved.key]] as const) {
+        if (v === undefined) delete process.env[k]; else process.env[k] = v
+      }
+    }
   })
 
   it('resamples 8 kHz PCM to 16 kHz, linearly', () => {

@@ -594,6 +594,17 @@ async function haloSpeech(text: string | null, error?: string) {
   lastAssist = st ? `${st.brief.by}${st.brief.error ? ` (${st.brief.error})` : ''}` : lastAssist
 }
 
+/** Which mics the server can transcribe (GET /halo/stt); null until known, and then a hold just tries. */
+let voice: { pcm16: boolean; webm: boolean } | null = null
+async function checkVoice() {
+  try {
+    const res = await fetch(HALO_STT_PATH)
+    if (res.ok) voice = (await res.json()) as typeof voice
+  } catch { /* keep the last answer */ }
+}
+void checkVoice()
+setInterval(() => void checkVoice(), 30_000)
+
 /** Which mic is open for the current hold, if any. */
 let micVia: 'glasses' | 'laptop' | null = null
 
@@ -604,8 +615,16 @@ let micVia: 'glasses' | 'laptop' | null = null
 function haloTalk(on: boolean, laptop = false) {
   const now = performance.now()
   if (on) {
+    const via = laptop || link.peers.glasses === 0 ? 'laptop' : 'glasses'
+    void checkVoice()
+    // No speech service for this mic: say "voice off" now instead of recording for nothing.
+    if (halo.canTalk && voice && !voice[via === 'laptop' ? 'webm' : 'pcm16']) {
+      halo.voiceOff(now)
+      note(`halo: voice off (${via === 'laptop' ? 'laptop mic needs OPENAI_API_KEY' : 'no HALO_STT_URL or OPENAI_API_KEY'})`)
+      return
+    }
     if (!halo.talkStart(now)) return
-    micVia = laptop || link.peers.glasses === 0 ? 'laptop' : 'glasses'
+    micVia = via
     if (micVia === 'glasses') link.send({ t: 'mic', on: true })
     else void laptopMic.start()
     note(`halo: talking (${micVia} mic)`)

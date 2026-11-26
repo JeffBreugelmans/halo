@@ -12,8 +12,9 @@ back at your work and the card folds away.
 Hackathon: Heads Up (Even Realities × DoraHacks), **Track 4: AI Assistants &
 Work** (Claude, Claude Code).
 
-> **Status, Nov 26:** the laptop side, the relay, Claude, the live sources and
-> 159 tests run. **Nothing has run on the real glasses yet**; see
+> **Status, Nov 26:** Halo has run on the G2 glasses with live Telegram
+> messages, real Conference Confetti picks from Discord and a spoken "keep"
+> through the speech service; 218 tests pass. See
 > [What is verified](#what-is-verified). Jeff's remaining steps:
 > [TODO-JEFF.md](TODO-JEFF.md).
 
@@ -89,45 +90,55 @@ the monitor, and draws HUD text that stays put in the room. That is what makes
 | Hold | press and hold the touchpad, speak, release | talk to Claude about the item; a matching choice is picked, a style word ("shorter") rewrites the draft, otherwise your words are the reply. During setup, hold skips it |
 | Double-tap | | exit |
 
-## Try it
+## Try it in 2 minutes
 
-**1. Without glasses (2 minutes).** Node 20+.
+Three levels. The first needs no keys, no accounts and no glasses; each next
+level only adds settings to `.env.local` (git-ignored; `cp .env.example
+.env.local` lists every one). Node 20.19+ or 22.12+, and Chrome or Edge.
+
+**1. No keys.** Clone, install, run:
 
 ```bash
-npm install
+git clone https://github.com/JeffBreugelmans/spatialG2.git
+cd spatialG2
+npm install          # about 5 s; also downloads the face-tracking model into public/mediapipe/
 npm run dev
 ```
 
 Open **http://localhost:4173/tracker.html** (localhost, because the webcam
-needs a secure context). Press **M** for the simulated head (the mouse is
-where you look), **9** for Halo and **N** to bring in the next item. Move the
-mouse onto an icon to open its card; ↑ / ↓ to choose, Space to act, Y / X for
-nod / shake, or type in the Halo box to "speak". The side panel shows the
-exact frame the glasses would get.
+needs a secure context). Press **9** for Halo. Allow the webcam and turn your
+head, or press **M** to look with the mouse instead (no camera needed). The
+first run asks you to look at the middle of the screen and press **Space**,
+then at each icon; hold **T** skips it. **N** brings in the next scripted
+item, **R** restarts the demo. Face an icon to open its card, ↑ / ↓ to pick a
+draft, **Space** to send, **Y** / **X** for nod / shake, or type in the Halo
+box to "speak". The side panel shows the exact frame the glasses would get.
 
-**2. With Claude and speech.** Put the keys in `.env.local` (git-ignored;
-`cp .env.example .env.local` lists every setting) and restart `npm run dev`:
+With no keys every card uses its scripted summary and drafts, "shorter" or
+"warmer" rewrites a draft locally, and a hold to talk says "voice off · nod,
+swipe or tap" while everything else keeps working. Nothing calls Claude or
+any other paid service.
 
-```
-ANTHROPIC_API_KEY=...
-HALO_STT_URL=...          # speech to text for hold-to-talk: a Whisper service taking raw 16 kHz PCM
-HALO_STT_TOKEN=...        # optional: sent to that service as "Authorization: Bearer <token>"
-OPENAI_API_KEY=...        # or OpenAI speech to text (also the fallback, and the laptop-mic stand-in)
-```
+**2. One key: Claude.** Add `ANTHROPIC_API_KEY=` (a Console key) and restart
+`npm run dev`. Claude now writes each card's one-line summary and drafts,
+rewrites a draft by style, and answers what you type in the Halo box. The
+model is `HALO_MODEL` (default `claude-opus-5-5`).
 
-Without them the cards use the scripted summaries and drafts.
-`HALO_STT_URL` points at a faster-whisper service (in this build, one on the
-DGX Spark from my conferences repo): raw 16 kHz s16le mono in the body,
-`{ text }` back. If the service checks a bearer token, put it in
-`HALO_STT_TOKEN`; without one no header is sent.
-
-**3. On the glasses.** Install the [Even Hub CLI](https://hub.evenrealities.com)
-(`npm install -g @evenrealities/evenhub-cli`), then `npm run glasses` and scan
-the QR with the Even App. Sit at the laptop, enter the monitor width under
-Setup, optionally calibrate (mode 4), and press 9.
-
-**4. Live sources.** Telegram, Discord and Claude Code each take a few
-environment variables; see [Setup reference](#setup-reference).
+**3. Full.**
+- **Voice:** `OPENAI_API_KEY=` turns on speech to text through OpenAI for the
+  glasses mic and the laptop mic (hold **T**). Or point `HALO_STT_URL=` at your
+  own Whisper service that takes raw 16 kHz s16le mono and answers
+  `{ "text": … }` (in this build, faster-whisper on a DGX Spark); OpenAI is
+  then the fallback, and `HALO_STT_TOKEN=` is sent to it as a bearer token if
+  set.
+- **Glasses:** install the [Even Hub CLI](https://hub.evenrealities.com)
+  (`npm install -g @evenrealities/evenhub-cli`), run `npm run glasses` and
+  scan the QR with the Even App. Enter the monitor width under Setup,
+  optionally calibrate (mode 4), and press 9.
+- **Live sources:** your own Telegram bot (chat icon), a Discord channel
+  (events icon) and the Claude Code hook on any machine that can reach the
+  laptop (repo icon). Each takes a few variables; see
+  [Setup reference](#setup-reference).
 
 ## How it fits together
 
@@ -203,17 +214,26 @@ laptop dev server: /halo/assist → Claude      (API keys stay here, never on th
 
 ## What is verified
 
-- **Runs:** `npm test` (201 tests: Halo state and cards, launch, setup,
+- **Fresh clone, no keys (Nov 26):** `npm install` from a clean clone (the
+  model download included), tests, typecheck and build pass; on the dev
+  server every page loads, Claude and speech answer 503 `offline` instead of
+  failing, and `/notify` and the hook download work. The tracker page itself
+  is covered by `npm run smoke` (headless Chrome with the simulated head).
+- **On the glasses (Nov 25):** Halo with the open box and hold bar, Telegram
+  messages from the allowed chat, three real Confetti picks kept and skipped
+  as Halo Bot's reactions in Discord, a spoken "keep" through the speech
+  service, and the tracker running with its tab hidden.
+- **Runs:** `npm test` (218 tests: Halo state and cards, launch, setup,
   focus mode, revise, ring-only, linking, gestures, the IMU detector and the
   probe's analysis, input routing, the server
   endpoints, the hub, Telegram and Discord against fake APIs, the hook,
   calibration, projection), typecheck and build. The Claude
   Code hook end to end on a real dev server, also from another machine's
   address.
-- **Not yet:** anything on the real G2 glasses (frame rate, nod and shake
-  thresholds, what the IMU's x/y/z mean, the microphone format, ring vs temple input), the Telegram and
-  Discord bots against the real services, a real Claude Code session through
-  the hook, the packaged `.ehpk` on a phone, and `npm run activity` on
+- **Not yet:** on the glasses, the nod and shake thresholds, what the IMU's
+  x/y/z mean, the microphone's sample rate, ring vs temple input and a
+  Telegram reply sent from a card; a real Claude Code session through the
+  hook, the packaged `.ehpk` on a phone, and `npm run activity` on
   Windows or macOS (written and syntax-checked only). The base spatialG2 tracking
   has run in Chrome with a real face, but its calibration hasn't run on the
   glasses either.
@@ -240,7 +260,7 @@ items and live items arrive between them.
 | save the HUD as a 576 × 288 PNG (listing screenshots) | - | K |
 | focus mode on / off; "I'm busy" | - | W; B |
 | run first-run setup again | - | U, or "run setup" in the panel |
-| skip setup | hold | - |
+| skip setup | hold | hold T |
 | link an icon to a backend | - | side panel, Halo: pick icon and source, link |
 | no head tracking (ring-only list) | swipe, tap | "ring only" checkbox |
 | glasses IMU gestures without tracking | nod down / chin up | "glasses IMU gestures" checkbox (on by default) |

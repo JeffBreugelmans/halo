@@ -287,6 +287,17 @@ describe('halo chat card', () => {
     expect(again).toContain(`${GLYPH.diamond} Make it Friday`)
   })
 
+  it('says voice is off and keeps the card when there is no speech service', () => {
+    const h = setup()
+    h.add(item('chat'))
+    const t = open(h, 'chat')
+    h.voiceOff(t)
+    const text = composeFrame(h.card())
+    expect(text).toContain('voice off')
+    expect(text).toContain('nod, swipe or tap')
+    expect(h.isTalking).toBe(false)
+  })
+
   it('says so when nothing was heard', async () => {
     const h = setup()
     h.add(item('chat'))

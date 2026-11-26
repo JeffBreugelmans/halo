@@ -260,9 +260,21 @@ function appCors(req: IncomingMessage, res: ServerResponse) {
   if (o && (o === 'null' || !/^https?:\/\//.test(o))) res.setHeader('Access-Control-Allow-Origin', o)
 }
 
-export function sttHandler(run: typeof transcribe = transcribe) {
+/**
+ * Which audio formats have a speech service right now: glasses audio (pcm16)
+ * needs HALO_STT_URL or OPENAI_API_KEY, the laptop mic (webm) needs OpenAI.
+ * Read on every call, so a key added to .env.local counts after Vite restarts.
+ */
+export function voiceAvailable(): { pcm16: boolean; webm: boolean } {
+  const key = !!process.env.OPENAI_API_KEY?.trim()
+  return { pcm16: key || !!process.env.HALO_STT_URL?.trim(), webm: key }
+}
+
+export function sttHandler(run: typeof transcribe = transcribe, voice: typeof voiceAvailable = voiceAvailable) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     appCors(req, res)
+    // GET: which mics can be transcribed, so a hold can say "voice off" up front.
+    if (req.method === 'GET') return reply(res, 200, voice())
     if (req.method !== 'POST') return reply(res, 405, { error: 'POST' })
     const url = new URL(req.url ?? '/', 'http://halo')
     const format = url.searchParams.get('format') === 'webm' ? 'webm' : 'pcm16'

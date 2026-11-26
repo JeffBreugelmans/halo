@@ -235,12 +235,14 @@ export class Halo {
 
   get inSetup() { return this.setup !== null && this.setup.step !== 'done' }
 
+  /** Hold during setup: jump to "All set." and tell the tracker it was skipped (it still marks onboarding done). */
   skipSetup(now: number) {
     if (!this.setup || this.setup.step === 'done') return
     this.setup = { step: 'done', until: now + SETUP_DONE_MS, skipped: true }
     this.onSetupDone?.(true)
   }
 
+  /** Next setup step: aim → look at slot 0 → … → the last slot → done. A tap skips the current icon. */
   private setupNext(now: number) {
     const s = this.setup
     if (!s) return
@@ -431,6 +433,7 @@ export class Halo {
     return true
   }
 
+  /** "back" on a pinned card: close it and leave the away list's ◆ on that slot. */
   private unpin(now: number) {
     const id = this.pinned
     this.pinned = null
@@ -451,6 +454,7 @@ export class Halo {
     return true
   }
 
+  /** Take the open card's first item off its queue with outcome `o`; the mock feed and any live source hear about it. */
   private resolve(o: Outcome, now: number) {
     const def = this.open, q = def && this.queue.get(def.id)
     const st = q?.shift()

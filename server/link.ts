@@ -91,6 +91,7 @@ export class Links {
     return st
   }
 
+  /** Keep the slot's state for /halo/items and push it to every tracker. */
   private publish(st: LinkState) {
     this.d.hub.links[st.slot] = st
     this.d.push({ t: 'haloLink', link: st })
@@ -119,6 +120,10 @@ export function lanHost(host: string | undefined, lanIp: string | undefined): st
   return h
 }
 
+/**
+ * POST /halo/link {slot, source}: laptop only, because it changes where items
+ * come from. Commands in the answer use the LAN address so they work on the Spark.
+ */
 export function linkHandler(links: Links, slots: string[], lanIp?: () => string | undefined) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     if (req.method !== 'POST') return reply(res, 405, { error: 'POST' })
@@ -131,6 +136,11 @@ export function linkHandler(links: Links, slots: string[], lanIp?: () => string 
   }
 }
 
+/**
+ * POST /halo/activity[?focus=on|off]: a busy ping (or the focus switch) for
+ * every tracker. Open to the LAN so another machine can report activity; it
+ * only delays non-urgent items, so a stray ping costs nothing.
+ */
 export function activityHandler(push: (m: HaloPush) => number) {
   return (req: IncomingMessage, res: ServerResponse) => {
     if (req.method !== 'POST') return reply(res, 405, { error: 'POST' })

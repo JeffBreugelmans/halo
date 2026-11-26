@@ -592,7 +592,9 @@ accepts its calls.
 **Preview.** If no relay answers, the page offers **Preview**
 (`tracker.html?preview`): Halo with the scripted tour, the HUD drawn large on
 the page, the webcam (or the mouse, if there is no camera) as your head. It
-calls no paid service, needs no keys and changes no saved settings.
+calls no paid service, needs no keys and changes no saved settings. It starts
+with the mouse as your head and loads the face model only after **use my
+webcam**. `?mode=halo` (any mode name) opens the page in that mode.
 
 ### Without glasses
 

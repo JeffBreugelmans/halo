@@ -51,7 +51,9 @@ import './tracker.css'
 // or the build's default (VITE_HALO_RELAY). ?preview runs it with no relay
 // and no keys at all: sample cards, the HUD on screen, nothing leaves the page.
 
-const PREVIEW = new URLSearchParams(location.search).has('preview')
+const QUERY = new URLSearchParams(location.search)
+/** ?preview, ?preview=1 (jeffxr.com/halo's button); ?preview=0 is off. */
+const PREVIEW = QUERY.has('preview') && !/^(0|false|no)$/i.test(QUERY.get('preview') ?? '')
 const RELAY_KEY = 'spatialg2.relay'
 
 /** "localhost:4173" / "https://x.ts.net/" → "http(s)://host[:port]", or '' if unusable. */
@@ -497,7 +499,13 @@ function startPreview() {
   document.body.appendChild(el('hud'))
   settings.haloOnboarded = true
   settings.haloScript = 'tour'
+  setBool('sim', true)
   if (settings.mode !== 'halo') setMode('halo')
+  el('btn-preview-cam').addEventListener('click', () => {
+    setBool('sim', false)
+    wantCamera()
+    el('btn-preview-cam').hidden = true
+  })
   note('preview: no relay, no keys; sample cards only')
 }
 
@@ -1038,6 +1046,16 @@ async function startCamera() {
     note(`camera failed: ${e} — open via http://localhost:4173 (a LAN IP is not a secure context)`)
     if (PREVIEW && !settings.sim) { setBool('sim', true); note('preview: no camera, the mouse is your head') }
   }
+}
+
+let cameraStarted = false
+/** The webcam and the face model, once. Preview starts without them (no prompt, no 13 MB download) until asked. */
+function wantCamera() {
+  if (cameraStarted) return
+  cameraStarted = true
+  note('starting camera + face landmarker…')
+  void startCamera()
+  void startFace()
 }
 
 async function startFace() {
@@ -1622,7 +1640,7 @@ function bindSettings() {
     setMode('calib')
   })
   el('btn-full').addEventListener('click', toggleFullscreen)
-  el('btn-cam').addEventListener('click', () => void startCamera())
+  el('btn-cam').addEventListener('click', () => { if (cameraStarted) void startCamera(); else wantCamera() })
   el('btn-hide').addEventListener('click', togglePanel)
 
   const notesBox = el<HTMLTextAreaElement>('notes')
@@ -1724,7 +1742,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'o') setBool('outline', !settings.outline)
   else if (e.key === 's') setBool('status', !settings.status)
   else if (e.key === 'v') setBool('footprint', !settings.footprint)
-  else if (e.key === 'm') setBool('sim', !settings.sim)
+  else if (e.key === 'm') { setBool('sim', !settings.sim); if (!settings.sim) wantCamera() }
   else if (e.key === 'p') dropPin()
   else if (e.key === 'c') clearPins()
   else if (e.key === 'n') inbox.pushDemo(Date.now())
@@ -1819,12 +1837,15 @@ function frame() {
 }
 
 bindSettings()
+{ // ?mode=halo (jeffxr.com/halo's Pair button): open in that mode
+  const m = QUERY.get('mode') as Mode | null
+  if (m && MODES.includes(m) && m !== settings.mode) setMode(m)
+}
 bindPairing()
 bindMap()
 renderDoc()
 showStage()
 watchVideoFrames()
-note('starting camera + face landmarker…')
-void startCamera()
-void startFace()
+if (PREVIEW) note('preview: the mouse is your head; "use my webcam" or M for the camera')
+else wantCamera()
 requestAnimationFrame(frame)

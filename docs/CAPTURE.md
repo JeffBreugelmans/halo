@@ -61,6 +61,27 @@ For simulator-only footage, the Even Hub simulator also serves the current
 glasses framebuffer at `GET /api/screenshot/glasses` when started with
 `--automation-port` (simulator README).
 
+## Future: standalone passthrough simulator (parked, Nov 26)
+
+Jeff's idea, parked for after the hackathon: a phone passthrough view of the
+glasses as its own project, sitting between the VS Code simulator and
+QR-code runs on real glasses. You hold the phone up, see the room through its
+camera, and any Even Hub app's HUD floats where the lens would be, so you can
+test layout, legibility and timing against a real background without the
+glasses on.
+
+- **v1 can be a web page.** A phone page over HTTPS (like capture.html with
+  `tailscale serve`) already gets the rear camera and a relay connection, so it
+  may cover the first version before any iPhone app is needed. A native app
+  only earns its place for things a page can't do well: ARKit head or device
+  pose to world-lock the HUD, steady background recording, or living inside the
+  Even App flow.
+- **Works for every app only with an SDK mirror.** Today each app has to send
+  its frames itself (`src/capture/tap.ts`). A HUD mirror stream from the Even
+  Hub SDK or Even App (what is on the lens right now, all containers including
+  images, timestamped) would make it work for any app with no code changes.
+  Candidate for one of the hackathon's API feature requests.
+
 ## Not verified yet
 
 Written and unit-tested; the relay part runs in `npm run smoke`. It has not been

@@ -13,6 +13,38 @@ no yaw"). The camera supplies the heading the glasses can't.
 
 ---
 
+## Halo (hackathon build, 2026-11-26)
+
+For the Even Realities "Heads Up" hackathon (deadline Sun Nov 29, 11:59 AM PT;
+Track 4, AI Assistants & Work). Mode 9 `halo`: five world-locked icons around
+the monitor (chat left, site right, repo / spark / events above). Facing one
+opens a head-locked card; an unseen item draws an edge arrow toward its icon.
+Chat cards get a Claude summary and drafts; hold to talk sends speech to Claude.
+The events card is a keep/skip queue. Nod = yes, shake = no. All sources are
+scripted mocks (haloSources.ts); `/notify?slot=` is the plug for real ones.
+
+- **Keys** go in `.env.local` (git-ignored by `*.local`): `ANTHROPIC_API_KEY`,
+  `OPENAI_API_KEY`; optional `HALO_MODEL` (default `claude-opus-5-5`),
+  `HALO_STT_MODEL` (default `whisper-1`), `HALO_STT_LANG`. Without them the
+  endpoints answer 503 `{offline:true}` and the cards use the mocks' fallbacks.
+- **Verified here:** `npm test` (113 tests incl. halo, gestures, routing, server),
+  typecheck, build, and the endpoints on a real dev server (assist and stt 503
+  offline, `/notify?slot=repo` delivered).
+- **Not run yet:** `npm run smoke` (no Chrome in the cloud session; halo
+  checks were added to it), any browser run of halo, and anything on the glasses.
+- **Unverified on device:**
+  - The mic PCM format. Assumed 16 kHz s16le mono. The tracker logs B/s on mic close: ~32000 confirms it, ~16000 means 8 kHz (set `MIC_RATE` in glasses/main.ts).
+  - Whether hold sends LONG_PRESS then LONG_PRESS_RELEASE. If no release arrives, a tap ends the talk, and so does the 15 s limit.
+  - `audioControl` is called from pump(), so it never overlaps a push.
+  - Nod and shake thresholds (gesture.ts: 7°, back within 3°, 1 s window).
+- **Glasses checklist for halo:**
+  1. Icons visible when you turn to each.
+  2. An arrow appears when an item arrives (N on the laptop).
+  3. The card opens and stays open through a nod, and closes when you look back at the laptop.
+  4. Swipe moves ◆ and tap acts.
+  5. Nod and shake work.
+  6. Hold to talk works: speak, release, and check the B/s number.
+
 ## Status (2026-11-18)
 
 All phases in docs/PLAN.md are **written** but only phases 1–2 have run on a
@@ -154,6 +186,10 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `src/tracker/doc.ts` | Doc scene (README + PLAN shown on the laptop): world-locked scroll bar, headings above/below the monitor, glossary notes |
 | `src/tracker/face.ts` | MediaPipe wrapper (GPU, falls back to CPU) |
 | `src/tracker/filter.ts` | One Euro filter; constant-velocity `Predictor` (lead ms) |
+| `src/tracker/halo.ts` | Halo mode: slot layout, look-to-open focus (KEEP box so a nod doesn't close it), head-locked chat/queue cards, edge arrows, away list, talk state, Claude briefs via an injected `AssistFn` |
+| `src/tracker/haloSources.ts` | `SLOTS`, the scripted demo `SCRIPT`, `followUp`, `MockFeed` |
+| `src/tracker/gesture.ts` | `HeadGestures`: nod / shake from yaw + pitch (out and back within 1 s) |
+| `server/halo.ts` | `/halo/assist` (Claude, loopback only) and `/halo/stt` (OpenAI speech to text; PCM wrapped as WAV) |
 | `src/tracker/main.ts` | Tracker page: loop, sim head, overlay (head cursor, targets, footprint), map/doc stage, HUD preview, wall map, settings, input routing |
 | `src/glasses/main.ts` | Thin client; forwards taps with their source (ring / left / right) |
 | `src/g2/display.ts`, `src/g2/input.ts` | Copied from headgames (rules inside). Local changes: `push()` returns `'ok' \| 'same' \| 'busy' \| 'fail'`; `inputSource()` |
@@ -173,9 +209,9 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 
 ### Modes
 
-Keys 1–8, in this order: `test`, `readout`, `aim` (1-point), `calib`
+Keys 1–9, in this order: `test`, `readout`, `aim` (1-point), `calib`
 (multi-point), `world` (corner dots + pins), `panels` (clock left, notes
-right, inbox above the monitor), `map`, `doc`. Settings persist in
+right, inbox above the monitor), `map`, `doc`, `halo`. Settings persist in
 localStorage (`spatialg2.settings`).
 
 ### Controls

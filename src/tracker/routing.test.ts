@@ -59,3 +59,28 @@ describe('input routing', () => {
     expect(route('scrollDown', 'left', st('calib', { calibSamples: 2 }))).toEqual({ do: 'cycleMode', dir: 1 })
   })
 })
+
+describe('halo routing', () => {
+  const halo = (open: boolean, canTalk = false, talking = false) =>
+    ({ mode: 'halo' as const, focused: null, calibSamples: 0, halo: { open, canTalk, talking } })
+
+  it('tap acts on the card; a tap while talking ends the talk', () => {
+    expect(route('click', 'unknown', halo(true))).toEqual({ do: 'haloTap' })
+    expect(route('click', 'unknown', halo(false))).toEqual({ do: 'haloTap' })
+    expect(route('click', 'unknown', halo(true, true, true))).toEqual({ do: 'haloTalk', on: false })
+  })
+
+  it('any swipe moves on an open card, and still changes mode with none open', () => {
+    for (const src of ['ring', 'left', 'right', 'unknown'] as InputSource[]) {
+      expect(route('scrollDown', src, halo(true))).toEqual({ do: 'haloMove', dir: 1 })
+      expect(route('scrollUp', src, halo(false))).toEqual({ do: 'cycleMode', dir: -1 })
+    }
+  })
+
+  it('hold is push-to-talk on a chat card, else the status row', () => {
+    expect(route('hold', 'unknown', halo(true, true))).toEqual({ do: 'haloTalk', on: true })
+    expect(route('holdRelease', 'unknown', halo(true, true, true))).toEqual({ do: 'haloTalk', on: false })
+    expect(route('hold', 'unknown', halo(true, false))).toEqual({ do: 'toggleStatus' })
+    expect(route('holdRelease', 'unknown', halo(true, true, false))).toEqual({ do: 'none' })
+  })
+})

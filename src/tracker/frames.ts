@@ -23,7 +23,7 @@ import { type Pose, eulerFromRotation } from '../shared/math'
 import { GLYPH, LINE_H, ROWS, SCREEN_H, SCREEN_W, rowY, type HudItem } from '../shared/hud'
 import { cornerAnchors, outlinePoints, projectToHud, type HudModel, type ScreenSetup } from './geometry'
 
-export const MODES = ['test', 'readout', 'aim', 'calib', 'world', 'panels', 'map', 'doc'] as const
+export const MODES = ['test', 'readout', 'aim', 'calib', 'world', 'panels', 'map', 'doc', 'halo'] as const
 export type Mode = (typeof MODES)[number]
 
 export interface FrameInput {
@@ -93,6 +93,10 @@ export function frameItems(inp: FrameInput): HudItem[] {
       items.push(...(inp.layer ?? []))
       break
     }
+    case 'halo':
+      // Halo draws its own away list when there is no face.
+      items.push(...(inp.layer ?? []))
+      break
     case 'world': {
       if (!inp.pose) { line(4, 'no face'); break }
       if (inp.outline) {

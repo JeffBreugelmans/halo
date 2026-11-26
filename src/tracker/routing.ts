@@ -10,6 +10,11 @@
  *   as textEvents, so on device most touches may well be 'unknown'. Treating
  *   'unknown' as the ring would leave map mode with no way out.
  *
+ * Halo mode: tap acts on the open card, any swipe moves through its options
+ * (with no card open a swipe still changes mode, so there is always a way
+ * out), and hold is push-to-talk on a chat card. A hold whose release never
+ * arrives is ended by a tap, or by Halo's 15 s limit.
+ *
  * Double-tap is never routed here: the glasses page exits on it before
  * anything else (headgames rule), so the tracker only notes it.
  */
@@ -30,6 +35,9 @@ export type Action =
   | { do: 'panelScroll'; id: string; dir: 1 | -1 }
   | { do: 'scrollDoc'; dir: 1 | -1 }
   | { do: 'zoomMap'; dz: number }
+  | { do: 'haloTap' }
+  | { do: 'haloMove'; dir: 1 | -1 }
+  | { do: 'haloTalk'; on: boolean }
 
 export interface RouteState {
   mode: Mode
@@ -37,16 +45,22 @@ export interface RouteState {
   focused: string | null
   /** Calibration taps collected so far. */
   calibSamples: number
+  /** Halo mode: is a card open, can it take speech, is the mic open. */
+  halo?: { open: boolean; canTalk: boolean; talking: boolean }
 }
 
 export function route(kind: GlassesInput, source: InputSource, s: RouteState): Action {
   switch (kind) {
     case 'double':
-    case 'holdRelease':
       return { do: 'none' }
+    case 'holdRelease':
+      return s.mode === 'halo' && s.halo?.talking ? { do: 'haloTalk', on: false } : { do: 'none' }
     case 'hold':
+      // Halo: hold is push-to-talk on a chat card (release ends it).
+      if (s.mode === 'halo' && s.halo?.canTalk) return { do: 'haloTalk', on: !s.halo.talking }
       return { do: 'toggleStatus' }
     case 'click':
+      if (s.mode === 'halo') return s.halo?.talking ? { do: 'haloTalk', on: false } : { do: 'haloTap' }
       if (s.mode === 'aim') return { do: 'captureAim' }
       if (s.mode === 'calib') return { do: 'captureCalib' }
       if (s.mode === 'panels') return s.focused ? { do: 'panelAction', id: s.focused } : { do: 'dropPin' }
@@ -56,6 +70,8 @@ export function route(kind: GlassesInput, source: InputSource, s: RouteState): A
     case 'scrollDown': {
       const dir = kind === 'scrollUp' ? -1 : 1
       if (s.mode === 'panels' && s.focused) return { do: 'panelScroll', id: s.focused, dir }
+      // Halo: any swipe (ring or temple) moves through the open card's options.
+      if (s.mode === 'halo' && s.halo?.open) return { do: 'haloMove', dir }
       // In calibration a swipe up undoes the last tap. Leaving with a swipe
       // down keeps the taps, so a slip of the finger costs nothing.
       if (s.mode === 'calib' && dir === -1 && s.calibSamples > 0) return { do: 'undoCalib' }

@@ -19,7 +19,7 @@ import {
 } from '../shared/math'
 import { LINE_H, ROWS, SCREEN_H, SCREEN_W, byteLength, composeFrame, layoutFrame, type HudItem } from '../shared/hud'
 import { RelayLink } from '../shared/link'
-import type { GlassesInput, InputSource, Notify, ToGlasses, ToTracker } from '../shared/protocol'
+import { HALO_ASSIST_PATH, HALO_STT_PATH, type GlassesInput, type InputSource, type Notify, type ToGlasses, type ToTracker } from '../shared/protocol'
 import {
   aimAt, displayForward, eyePosition, focalPx, hitScreenPlane, hudFootprint, projectToHud, screenPixel, screenPoint,
   type HudModel, type ScreenSetup,
@@ -32,6 +32,9 @@ import type { City } from './cities'
 import { docHudItems, markdownToHtml, noteLines, termsIn, type DocGeom } from './doc'
 import { CALIB_POINTS, PoseHistory, glyphCentre, judgeCalibration, solveCalibration, type CalibSample } from './calib'
 import { route } from './routing'
+import { Halo, type AssistFn } from './halo'
+import { MockFeed } from './haloSources'
+import { HeadGestures } from './gesture'
 import planMd from '../../docs/PLAN.md?raw'
 import readmeMd from '../../README.md?raw'
 import './tracker.css'
@@ -51,6 +54,8 @@ interface Settings {
   smooth: boolean
   footprint: boolean
   sim: boolean
+  /** Halo: nod = yes, shake = no on an open card. */
+  gestures: boolean
   mode: Mode
   aim: HudModel['aim']
   pins: Vec3[]
@@ -71,6 +76,7 @@ const DEFAULTS: Settings = {
   smooth: true,
   footprint: true,
   sim: false,
+  gestures: true,
   mode: 'test',
   aim: { yaw: 0, pitch: 0, roll: 0 },
   pins: [],
@@ -140,6 +146,20 @@ const notes = new Notes(loadNotes())
 let layer: HudItem[] = []
 let panels: Panel[] = []
 let gazeCity: City | null = null
+
+// Halo. Claude is reached through the dev server, which holds the key.
+const assistFn: AssistFn = async r => {
+  const res = await fetch(HALO_ASSIST_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r) })
+  return res.json()
+}
+const halo = new Halo(assistFn, new MockFeed())
+let haloStarted = false
+const gestures = new HeadGestures()
+let haloNotifyN = 0
+/** Where the glasses mic stands, for the side panel. */
+let micState = '-'
+/** Last Claude answer: where it came from. */
+let lastAssist = '-'
 let gazeClient: { x: number; y: number } | null = null
 /** Mouse position in screen px, for the simulated head. */
 let mouseScreen: { sx: number; sy: number } | null = null
@@ -190,8 +210,22 @@ function onGlassesMessage(m: ToTracker | Notify) {
       onInput(m.kind, m.source ?? 'unknown')
       break
     case 'notify':
+      if (m.slot && halo.slots.some(s => s.id === m.slot)) {
+        halo.add({ id: `n${++haloNotifyN}`, slot: m.slot, from: m.from, text: m.text, at: now })
+        note(`notify to halo ${m.slot} from ${m.from}: ${m.text}`)
+        break
+      }
       inbox.push({ from: m.from, text: m.text, at: Date.now() })
       note(`notify from ${m.from}: ${m.text}`)
+      break
+    case 'mic':
+      micState = m.on ? (m.ok ? 'listening (glasses)' : 'failed to open') : `closed · ${m.bytes ?? 0} B${m.bytesPerSec ? ` · ${Math.round(m.bytesPerSec)} B/s` : ''}`
+      note(`glasses mic ${micState}`)
+      if (m.on && !m.ok) { halo.talkEnd(); void halo.speech(null, now, 'mic failed') }
+      break
+    case 'speech':
+      note(m.text ? `heard: ${m.text}` : `speech failed: ${m.error ?? '?'}`)
+      void haloSpeech(m.text ?? null, m.error)
       break
   }
 }
@@ -201,6 +235,7 @@ setInterval(() => link.send({ t: 'ping', id: Date.now(), sentAt: performance.now
 // ── Interaction ─────────────────────────────────────────────────────────────
 
 function setMode(mode: Mode) {
+  if (mode === 'halo' && !haloStarted) restartHalo()
   settings.mode = mode
   saveSettings()
   showStage()
@@ -302,6 +337,98 @@ function panelScroll(id: string, dir: 1 | -1) {
   else if (id === 'inbox') inbox.scrollBy(dir)
 }
 
+// ── Halo ────────────────────────────────────────────────────────────────────
+
+function restartHalo() {
+  haloStarted = true
+  halo.reset(performance.now())
+  note('halo: demo timeline started')
+}
+
+async function haloSpeech(text: string | null, error?: string) {
+  await halo.speech(text, performance.now(), error)
+  const st = halo.current()
+  lastAssist = st ? `${st.brief.by}${st.brief.error ? ` (${st.brief.error})` : ''}` : lastAssist
+}
+
+/** Which mic is open for the current hold, if any. */
+let micVia: 'glasses' | 'laptop' | null = null
+
+/**
+ * Hold to talk. `laptop` forces the laptop mic (the T key); a glasses hold uses
+ * the glasses mic when the phone is connected, and the laptop mic otherwise.
+ */
+function haloTalk(on: boolean, laptop = false) {
+  const now = performance.now()
+  if (on) {
+    if (!halo.talkStart(now)) return
+    micVia = laptop || link.peers.glasses === 0 ? 'laptop' : 'glasses'
+    if (micVia === 'glasses') link.send({ t: 'mic', on: true })
+    else void laptopMic.start()
+    note(`halo: talking (${micVia} mic)`)
+  } else {
+    halo.talkEnd()
+    closeMic()
+  }
+}
+
+function closeMic() {
+  if (micVia === 'laptop') laptopMic.stop()
+  else if (micVia === 'glasses') link.send({ t: 'mic', on: false })
+  micVia = null
+}
+
+/** Laptop microphone stand-in for the glasses mic (hold T in halo mode). */
+const laptopMic = {
+  rec: null as MediaRecorder | null,
+  chunks: [] as Blob[],
+  get active() { return this.rec?.state === 'recording' },
+  async start() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      if (!halo.isTalking) { stream.getTracks().forEach(t => t.stop()); void haloSpeech(null, 'too short'); return }
+      this.chunks = []
+      this.rec = new MediaRecorder(stream)
+      this.rec.ondataavailable = e => { if (e.data.size) this.chunks.push(e.data) }
+      this.rec.onstop = () => {
+        stream.getTracks().forEach(t => t.stop())
+        void uploadSpeech(new Blob(this.chunks, { type: this.rec?.mimeType || 'audio/webm' }))
+      }
+      this.rec.start()
+      micState = 'listening (laptop)'
+    } catch (e) {
+      micState = 'laptop mic failed'
+      note(`laptop mic failed: ${e}`)
+      halo.talkEnd()
+      void haloSpeech(null, 'mic failed')
+    }
+  },
+  stop() { if (this.active) this.rec!.stop(); micState = 'closed (laptop)' },
+}
+
+async function uploadSpeech(blob: Blob) {
+  try {
+    const res = await fetch(`${HALO_STT_PATH}?format=webm`, { method: 'POST', body: blob })
+    const j = (await res.json()) as { text?: string; error?: string; offline?: boolean }
+    const err = j.offline ? 'no OPENAI_API_KEY' : j.error
+    note(j.text ? `heard: ${j.text}` : `speech failed: ${err}`)
+    await haloSpeech(j.text ?? null, err)
+  } catch (e) {
+    await haloSpeech(null, String(e))
+  }
+}
+
+/** Head nod and shake, fed every frame while a halo card is open. */
+function feedGestures(now: number) {
+  if (settings.mode !== 'halo' || !settings.gestures || !pose || !halo.current()) { gestures.reset(); return }
+  const e = eulerFromRotation(pose.R)
+  const g = gestures.push(now, e.yaw, e.pitch)
+  if (g && halo.gesture(g, now)) note(`halo: ${g}`)
+}
+
+/** True while onInput runs for a laptop key, so hold-to-talk uses the laptop mic. */
+let kindFromKeyboard = false
+
 /** Glasses input (and Space as a tap). The rules live in routing.ts. */
 function onInput(kind: GlassesInput, source: InputSource = 'unknown') {
   if (kind === 'double') note('glasses: double-tap (exit)')
@@ -309,6 +436,7 @@ function onInput(kind: GlassesInput, source: InputSource = 'unknown') {
     mode: settings.mode,
     focused: settings.mode === 'panels' ? focus.focused : null,
     calibSamples: calibSamples.length,
+    halo: { open: halo.open !== null, canTalk: halo.canTalk, talking: halo.isTalking },
   })
   switch (a.do) {
     case 'none': return
@@ -324,6 +452,9 @@ function onInput(kind: GlassesInput, source: InputSource = 'unknown') {
     case 'panelScroll': return panelScroll(a.id, a.dir)
     case 'scrollDoc': return scrollDoc(a.dir)
     case 'zoomMap': return zoomMap(a.dz)
+    case 'haloTap': { halo.tap(performance.now()); return }
+    case 'haloMove': { halo.move(a.dir); return }
+    case 'haloTalk': return haloTalk(a.on, source === 'unknown' && kindFromKeyboard)
   }
 }
 
@@ -612,9 +743,15 @@ function updateLayer() {
   const cur = headCursor()
   gazeClient = cur ? screenToClient(cur.sx, cur.sy) : null
   if (settings.mode !== 'doc') for (const b of docBody.querySelectorAll('.gazed')) b.classList.remove('gazed')
-  if (!pose) return
   const hud = hudModel()
   const s = screenSetup()
+  if (settings.mode === 'halo') {
+    // Halo also draws without a face: the away list.
+    halo.layout(s, settings.panelGapCm)
+    layer = halo.frame(pose, hud, performance.now())
+    return
+  }
+  if (!pose) return
 
   if (settings.mode === 'panels') {
     panels = buildPanels()
@@ -819,7 +956,13 @@ function drawWall() {
   wctx.font = '11px ui-monospace, Consolas, monospace'
   wctx.textAlign = 'center'
   wctx.textBaseline = 'middle'
-  const ps = panels.length ? panels : buildPanels()
+  if (settings.mode === 'halo') {
+    for (const v of halo.views()) {
+      wctx.fillStyle = v.def.id === halo.focus.focused ? '#4ade80' : v.unseen ? '#fbbf24' : v.pending ? '#e2e8f0' : '#64748b'
+      wctx.fillText(v.pending ? `● ${v.def.label} ${v.pending}` : `· ${v.def.label}`, X(v.anchor[0]), Y(v.anchor[1]))
+    }
+  }
+  const ps = settings.mode === 'halo' ? [] : panels.length ? panels : buildPanels()
   for (const p of ps) {
     const focused = p.id === focus.focused && settings.mode === 'panels'
     wctx.fillStyle = focused ? '#4ade80' : '#94a3b8'
@@ -888,6 +1031,11 @@ function renderPanel(now: number) {
   el('focus').textContent = settings.mode === 'panels' ? (focus.focused ?? 'none') : '-'
   el('inboxcount').textContent = `${inbox.messages.length} messages · ${inbox.unread} unread`
   el('pincount').textContent = `${settings.pins.length} pins`
+  el('halo-open').textContent = halo.open ? `${halo.open.label}${halo.isTalking ? ' · talking' : ''}` : 'none'
+  el('halo-slots').textContent = halo.describe().map(d => `${d.label} ${d.pending}${d.unseen ? ` (${d.unseen} new)` : ''}`).join(' · ')
+  el('halo-claude').textContent = lastAssist
+  el('halo-mic').textContent = micState
+  el('halo-log').textContent = halo.log.slice(0, 8).map(l => `${l.slot}: ${l.text}`).join('\n')
   for (const m of MODES) el(`mode-${m}`).classList.toggle('active', settings.mode === m)
   el('log').textContent = log.join('\n')
 }
@@ -895,7 +1043,7 @@ function renderPanel(now: number) {
 // ── Settings form ───────────────────────────────────────────────────────────
 
 const NUMERIC: (keyof Settings)[] = ['widthCm', 'cameraAboveTopCm', 'depthScale', 'hfovDeg', 'outsetCm', 'panelGapCm', 'leadMs']
-const BOOLEAN: (keyof Settings)[] = ['outline', 'status', 'smooth', 'footprint', 'sim']
+const BOOLEAN: (keyof Settings)[] = ['outline', 'status', 'smooth', 'footprint', 'sim', 'gestures']
 
 function setBool(k: (typeof BOOLEAN)[number], v: boolean) {
   (settings[k] as boolean) = v
@@ -950,6 +1098,14 @@ function bindSettings() {
   el('btn-demo').addEventListener('click', () => inbox.pushDemo(Date.now()))
   el('btn-pins').addEventListener('click', clearPins)
   el('notify-url').textContent = `curl -d "build passed" "http://${location.host}/notify?from=CI"`
+  el('halo-url').textContent = `curl -d "tests pass, open a PR?" "http://${location.host}/notify?from=Claude%20Code&slot=repo"`
+  el('btn-halo-restart').addEventListener('click', restartHalo)
+  const say = el<HTMLInputElement>('halo-say')
+  say.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !say.value.trim()) return
+    void haloSpeech(say.value.trim())
+    say.value = ''
+  })
 }
 
 function toggleFullscreen() {
@@ -975,10 +1131,15 @@ document.addEventListener('keydown', e => {
   if (typingInto(e.target)) return
   const mode = settings.mode
   if (e.code === 'Space') { e.preventDefault(); onInput('click', 'unknown') }
+  else if (mode === 'halo' && e.key === 't') { if (!e.repeat) keyInput('hold') }
+  else if (mode === 'halo' && (e.key === 'y' || e.key === 'x')) { if (halo.gesture(e.key === 'y' ? 'nod' : 'shake', performance.now(), true)) note(`halo: ${e.key === 'y' ? 'nod' : 'shake'} (key)`) }
+  else if (mode === 'halo' && e.key === 'n') { const it = halo.feed?.skip(performance.now()); if (it) halo.add(it) }
+  else if (mode === 'halo' && e.key === 'r') restartHalo()
   else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault()
     const dir = e.key === 'ArrowUp' ? -1 : 1
-    if (mode === 'panels' && focus.focused) panelScroll(focus.focused, dir)
+    if (mode === 'halo') onInput(dir === -1 ? 'scrollUp' : 'scrollDown', 'unknown')
+    else if (mode === 'panels' && focus.focused) panelScroll(focus.focused, dir)
     else if (mode === 'doc') doc.scrollBy({ top: dir * 120, behavior: 'smooth' })
     else if (mode === 'map') settings.map = panBy(settings.map, 0, -dir * 80)
   }
@@ -997,6 +1158,15 @@ document.addEventListener('keydown', e => {
   else if (e.key >= '1' && e.key <= String(MODES.length)) setMode(MODES[Number(e.key) - 1])
 })
 
+function keyInput(kind: GlassesInput) {
+  kindFromKeyboard = true
+  try { onInput(kind, 'unknown') } finally { kindFromKeyboard = false }
+}
+
+document.addEventListener('keyup', e => {
+  if (settings.mode === 'halo' && e.key === 't') keyInput('holdRelease')
+})
+
 document.addEventListener('pointermove', e => {
   mouseScreen = clientToScreen(e.clientX, e.clientY)
 })
@@ -1007,7 +1177,10 @@ let lastPanel = 0
 function frame() {
   const now = performance.now()
   track(now)
+  feedGestures(now)
   updateLayer()
+  // Halo ended a hold by itself (15 s limit): close the mic too.
+  if (micVia && !halo.isTalking) closeMic()
   sendFrame(now)
   drawStage()
   drawOverlay()

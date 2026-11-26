@@ -14,7 +14,8 @@
 import type { IncomingMessage, Server as HttpServer, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { WebSocketServer, WebSocket } from 'ws'
-import { NOTIFY_PATH, RELAY_PATH, type Notify, type Role } from '../src/shared/protocol.ts'
+import { HALO_ASSIST_PATH, HALO_STT_PATH, NOTIFY_PATH, RELAY_PATH, type Notify, type Role } from '../src/shared/protocol.ts'
+import { assistHandler, sttHandler } from './halo.ts'
 
 export interface Relay {
   wss: WebSocketServer
@@ -74,8 +75,11 @@ const MAX_TEXT = 300
  * /notify handler. Accepts
  *   GET  /notify?text=hello&from=me
  *   POST /notify?from=CI   with a plain-text body
- *   POST /notify           with JSON {"from": "...", "text": "..."}
- * and answers {"delivered": <number of trackers>}.
+ *   POST /notify           with JSON {"from": "...", "text": "...", "slot": "..."}
+ * and answers {"delivered": <number of trackers>}. With a slot (chat, web,
+ * repo, spark, events) the item goes to that halo slot instead of the inbox,
+ * which is how a real source plugs in, e.g. a Claude Code hook:
+ *   curl -d "tests pass, open a PR?" "localhost:4173/notify?from=Claude%20Code&slot=repo"
  */
 export function notifyHandler(relay: Relay) {
   return (req: IncomingMessage, res: ServerResponse) => {
@@ -86,10 +90,12 @@ export function notifyHandler(relay: Relay) {
       res.setHeader('Access-Control-Allow-Origin', '*')
       res.end(JSON.stringify(body))
     }
-    const deliver = (from: unknown, text: unknown) => {
+    const deliver = (from: unknown, text: unknown, slot: unknown = url.searchParams.get('slot')) => {
       const t = String(text ?? '').trim().slice(0, MAX_TEXT)
       if (!t) return reply(400, { error: 'text is required' })
       const msg: Notify = { t: 'notify', from: String(from ?? 'notify').trim().slice(0, 40) || 'notify', text: t }
+      const s = typeof slot === 'string' ? slot.trim().slice(0, 20) : ''
+      if (s) msg.slot = s
       reply(200, { delivered: relay.sendTo('tracker', msg) })
     }
     if (req.method === 'OPTIONS') {
@@ -105,8 +111,8 @@ export function notifyHandler(relay: Relay) {
       const from = url.searchParams.get('from')
       if (body.trim().startsWith('{')) {
         try {
-          const j = JSON.parse(body) as { from?: unknown; text?: unknown }
-          return deliver(j.from ?? from, j.text)
+          const j = JSON.parse(body) as { from?: unknown; text?: unknown; slot?: unknown }
+          return deliver(j.from ?? from, j.text, j.slot ?? url.searchParams.get('slot'))
         } catch {
           return reply(400, { error: 'bad JSON' })
         }
@@ -124,10 +130,14 @@ export function relayPlugin(): Plugin {
       if (!server.httpServer) return
       const relay = attachRelay(server.httpServer as HttpServer, log)
       server.middlewares.use(NOTIFY_PATH, notifyHandler(relay))
+      server.middlewares.use(HALO_ASSIST_PATH, assistHandler())
+      server.middlewares.use(HALO_STT_PATH, sttHandler())
     },
     configurePreviewServer(server) {
       const relay = attachRelay(server.httpServer as HttpServer, log)
       server.middlewares.use(NOTIFY_PATH, notifyHandler(relay))
+      server.middlewares.use(HALO_ASSIST_PATH, assistHandler())
+      server.middlewares.use(HALO_STT_PATH, sttHandler())
     },
   }
 }

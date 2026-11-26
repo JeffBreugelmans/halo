@@ -1,0 +1,86 @@
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { afterEach, describe, expect, it } from 'vitest'
+import { assistHandler, assistPrompt, cleanResult, isLoopback, pcm16ToWav, sttHandler } from './halo'
+
+let http: Server | null = null
+afterEach(() => new Promise<void>(r => (http ? http.close(() => r()) : r())))
+
+async function serve(handler: (req: never, res: never) => unknown): Promise<string> {
+  http = createServer(handler as never)
+  await new Promise<void>(r => http!.listen(0, '127.0.0.1', r))
+  return `http://127.0.0.1:${(http.address() as AddressInfo).port}`
+}
+
+const brief = { kind: 'brief', slot: 'repo', role: 'a coding agent', from: 'agent', text: 'Open a PR?', history: [] }
+
+describe('halo server', () => {
+  it('wraps PCM in a valid mono 16-bit WAV header', () => {
+    const wav = pcm16ToWav(new Uint8Array(3200), 16000)
+    const v = new DataView(wav.buffer)
+    const ascii = (o: number) => String.fromCharCode(...wav.slice(o, o + 4))
+    expect(ascii(0)).toBe('RIFF')
+    expect(ascii(8)).toBe('WAVE')
+    expect(v.getUint32(4, true)).toBe(36 + 3200)
+    expect(v.getUint16(22, true)).toBe(1)
+    expect(v.getUint32(24, true)).toBe(16000)
+    expect(v.getUint32(28, true)).toBe(32000)
+    expect(v.getUint32(40, true)).toBe(3200)
+    expect(wav.length).toBe(44 + 3200)
+  })
+
+  it('clamps what Claude returns to what the HUD can show', () => {
+    const r = cleanResult({ summary: 'a\n b'.repeat(80), say: 7, drafts: ['one', '', 'two', 'three', 'four'] })!
+    expect(r.summary.length).toBeLessThanOrEqual(120)
+    expect(r.summary).not.toContain('\n')
+    expect(r.say).toBe('')
+    expect(r.drafts).toEqual(['one', 'two', 'three'])
+    expect(cleanResult({ summary: '', drafts: [] })).toBeNull()
+    expect(cleanResult('nope')).toBeNull()
+  })
+
+  it('tells Claude what Jeff just said, with the history', () => {
+    const p = assistPrompt({ ...brief, kind: 'talk', history: [{ who: 'you', text: 'wait' }], utterance: 'open it' } as never)
+    expect(p).toContain('Item: Open a PR?')
+    expect(p).toContain('Jeff: wait')
+    expect(p).toContain('Jeff just said: open it')
+  })
+
+  it('assist: 503 offline without a key, 400 on bad input, answers on success', async () => {
+    let mode: 'offline' | 'ok' = 'offline'
+    const url = await serve(assistHandler(async () => (mode === 'offline' ? { offline: true } : { summary: 's', say: '', drafts: ['d'] })) as never)
+    const post = (body: string) => fetch(`${url}/halo/assist`, { method: 'POST', body })
+    let res = await post(JSON.stringify(brief))
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({ offline: true })
+    expect((await post('{')).status).toBe(400)
+    expect((await post(JSON.stringify({ kind: 'other', text: 'x' }))).status).toBe(400)
+    mode = 'ok'
+    res = await post(JSON.stringify(brief))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ summary: 's', say: '', drafts: ['d'] })
+    expect((await fetch(`${url}/halo/assist`)).status).toBe(405)
+  })
+
+  it('assist answers the laptop only', () => {
+    expect(isLoopback('127.0.0.1')).toBe(true)
+    expect(isLoopback('::1')).toBe(true)
+    expect(isLoopback('::ffff:127.0.0.1')).toBe(true)
+    expect(isLoopback('192.168.68.83')).toBe(false)
+    expect(isLoopback(undefined)).toBe(false)
+  })
+
+  it('stt: passes format and rate through, and reports offline', async () => {
+    const seen: unknown[] = []
+    const url = await serve(sttHandler(async (audio, format, rate) => {
+      seen.push({ n: audio.length, format, rate })
+      return format === 'webm' ? { offline: true } : { text: 'hello' }
+    }) as never)
+    let res = await fetch(`${url}/halo/stt?format=pcm16&rate=8000`, { method: 'POST', body: new Uint8Array(2000) })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ text: 'hello' })
+    res = await fetch(`${url}/halo/stt?format=webm`, { method: 'POST', body: new Uint8Array(10) })
+    expect(res.status).toBe(503)
+    expect(seen).toEqual([{ n: 2000, format: 'pcm16', rate: 8000 }, { n: 10, format: 'webm', rate: 16000 }])
+  })
+})

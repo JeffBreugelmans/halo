@@ -111,3 +111,5 @@ textarea {
 #docbody pre.row { padding: 3px 12px; margin: 0; border-radius: 0; }
 /* The block under the head cursor: its glossary note is in the glasses. */
 #docbody .gazed { box-shadow: -10px 0 0 -6px #38bdf8; }
+#halo-log { white-space: pre-wrap; color: #94a3b8; max-height: 9em; overflow: auto; }
+#halo-say { flex: 1; min-width: 0; }

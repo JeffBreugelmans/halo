@@ -15,6 +15,11 @@ export type ToGlasses =
   /** A complete text frame for the single full-screen container. */
   | { t: 'frame'; seq: number; text: string }
   | { t: 'ping'; id: number; sentAt: number }
+  /**
+   * Open or close the glasses microphone (halo mode, hold to talk). On close the
+   * phone uploads what it heard to /halo/stt and answers with a 'speech' message.
+   */
+  | { t: 'mic'; on: boolean }
 
 export type GlassesInput = 'click' | 'double' | 'scrollUp' | 'scrollDown' | 'hold' | 'holdRelease'
 
@@ -27,6 +32,10 @@ export type ToTracker =
   | { t: 'shown'; seq: number; ok: boolean; pushMs: number; fps: number }
   | { t: 'input'; kind: GlassesInput; source?: InputSource }
   | { t: 'status'; bridge: 'waiting' | 'ready'; created?: number }
+  /** Mic state changes, so the tracker can show "listening". bytesPerSec helps check the PCM rate on device. */
+  | { t: 'mic'; on: boolean; ok: boolean; bytes?: number; bytesPerSec?: number }
+  /** What the glasses mic heard, transcribed by the server, or why not. */
+  | { t: 'speech'; text?: string; error?: string }
 
 /** Sent by the relay itself to everyone whenever the set of peers changes. */
 export type FromRelay = { t: 'peers'; tracker: number; glasses: number }
@@ -35,5 +44,39 @@ export type FromRelay = { t: 'peers'; tracker: number; glasses: number }
  * Sent by the relay to trackers when something POSTs to /notify (see
  * server/relay.ts), e.g. `curl -d "build passed" localhost:4173/notify?from=CI`.
  */
-export type Notify = { t: 'notify'; from: string; text: string }
+export type Notify = {
+  t: 'notify'; from: string; text: string
+  /** A halo slot id (chat, web, repo, spark, events): the item goes to that slot instead of the inbox. */
+  slot?: string
+}
 export const NOTIFY_PATH = '/notify'
+
+/** Halo endpoints on the dev server (server/halo.ts). Keys stay on the laptop. */
+export const HALO_ASSIST_PATH = '/halo/assist'
+export const HALO_STT_PATH = '/halo/stt'
+
+/** What the tracker asks Claude about one halo item (POST /halo/assist). */
+export interface AssistRequest {
+  /** 'brief' when an item arrives or its card opens; 'talk' when Jeff said something about it. */
+  kind: 'brief' | 'talk'
+  /** Slot label and what it stands for, e.g. "repo" / "a cloud coding agent". */
+  slot: string
+  role: string
+  /** Who or what is asking, e.g. "spatialG2 agent". */
+  from: string
+  /** The item's full text. */
+  text: string
+  /** Earlier turns about this item on the glasses. */
+  history: { who: 'you' | 'claude'; text: string }[]
+  /** What Jeff just said (kind 'talk'). */
+  utterance?: string
+}
+
+export interface AssistResult {
+  /** One or two short lines on what this needs. */
+  summary: string
+  /** Claude's short answer to Jeff ('talk'), or '' for 'brief'. */
+  say: string
+  /** Up to three replies Jeff could send, best first, in his voice. */
+  drafts: string[]
+}

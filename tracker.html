@@ -18,7 +18,7 @@
   <aside id="panel">
     <header>
       <h1>spatialG2 tracker</h1>
-      <span class="keys">F fullscreen · H hide panel · Space tap · 1-8 mode · M simulate head (mouse) · V footprint · O outline · S status · P pin · C clear pins · N demo message · ↑↓ scroll</span>
+      <span class="keys">F fullscreen · H hide panel · Space tap · 1-9 mode · M simulate head (mouse) · V footprint · O outline · S status · P pin · C clear pins · N demo message · ↑↓ scroll · halo: T hold to talk, Y nod, X shake, N next item, R restart</span>
       <div class="row">
         <button id="btn-full">fullscreen</button>
         <button id="btn-hide">hide panel (H)</button>
@@ -66,8 +66,27 @@
         <button id="mode-map">7 map</button>
         <button id="mode-doc">8 doc</button>
       </div>
+      <div class="row modes">
+        <button id="mode-halo">9 halo</button>
+      </div>
       <canvas id="hud" width="576" height="288"></canvas>
       <canvas id="wall" width="576" height="230"></canvas>
+    </section>
+
+    <section>
+      <h2>Halo</h2>
+      <div class="kv">
+        <span class="k">open card</span><span id="halo-open">-</span>
+        <span class="k">waiting</span><span id="halo-slots">-</span>
+        <span class="k">Claude</span><span id="halo-claude">-</span>
+        <span class="k">mic</span><span id="halo-mic">-</span>
+      </div>
+      <div class="row">
+        <input id="halo-say" type="text" placeholder="say something about the last open card…" />
+        <button id="btn-halo-restart" class="small">restart demo</button>
+      </div>
+      <code id="halo-url" class="hint"></code>
+      <pre id="halo-log" class="hint"></pre>
     </section>
 
     <section>
@@ -110,6 +129,7 @@
         <label class="check"><input id="set-outline" type="checkbox" /> monitor outline</label>
         <label class="check"><input id="set-status" type="checkbox" /> status row</label>
         <label class="check"><input id="set-smooth" type="checkbox" /> smoothing</label>
+        <label class="check"><input id="set-gestures" type="checkbox" /> halo: nod / shake</label>
       </div>
     </section>
 

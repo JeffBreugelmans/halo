@@ -7,18 +7,21 @@
  *     a frame that arrives mid-push replaces any older pending one, so the
  *     glasses never work through a backlog of stale poses),
  *  2. reports each push back (seq, ok, push time, fps) for latency numbers,
- *  3. forwards touchpad input to the tracker.
+ *  3. forwards touchpad input to the tracker,
+ *  4. in halo mode, opens the glasses microphone while you hold the touchpad,
+ *     uploads what it heard to the laptop's /halo/stt, and passes the
+ *     transcript back (the tracker sends { t: 'mic', on }).
  *
  * In a plain desktop browser, SDK 0.0.14 hands back a stub bridge whose calls
  * fail (create=1, every push fails) rather than hanging as the headgames notes
  * describe for older versions. The relay part still works, so a second
  * browser tab on glasses.html is a phone stand-in for testing the pipe.
  */
-import { waitForEvenAppBridge, type EvenAppBridge } from '@evenrealities/even_hub_sdk'
+import { AudioInputSource, waitForEvenAppBridge, type EvenAppBridge } from '@evenrealities/even_hub_sdk'
 import { Display } from '../g2/display'
 import { inputSource, normalize } from '../g2/input'
 import { RelayLink } from '../shared/link'
-import type { GlassesInput, InputSource, ToGlasses, ToTracker } from '../shared/protocol'
+import { HALO_STT_PATH, type GlassesInput, type InputSource, type ToGlasses, type ToTracker } from '../shared/protocol'
 import '../ui.css'
 
 let bridge: EvenAppBridge | null = null
@@ -29,6 +32,20 @@ let pumping = false
 let lastText = ' '
 let framesIn = 0
 let lastPushMs = 0
+
+// Microphone (halo hold-to-talk). The mic call goes through pump() so it never
+// overlaps a push: one bridge call at a time (headgames rule).
+let micWanted: boolean | null = null
+let micOpen = false
+let micChunks: Uint8Array[] = []
+let micBytes = 0
+let micSince = 0
+/**
+ * Sample rate the PCM is assumed to have. The SDK does not document it; 16 kHz
+ * mono s16le is the usual voice format. The tracker shows bytes per second on
+ * mic close: ~32000 B/s confirms it, ~16000 means 8 kHz.
+ */
+const MIC_RATE = 16000
 
 const el = (id: string) => document.getElementById(id) as HTMLElement
 const log: string[] = []
@@ -53,6 +70,10 @@ function onMessage(m: ToGlasses) {
       pending = { seq: m.seq, text: m.text }
       void pump()
       break
+    case 'mic':
+      micWanted = m.on
+      void pump()
+      break
   }
 }
 
@@ -61,8 +82,9 @@ async function pump() {
   if (pumping || !display) return
   pumping = true
   try {
-    while (pending) {
-      const f = pending
+    while (pending || micWanted !== null) {
+      if (micWanted !== null) { const on = micWanted; micWanted = null; await setMic(on); continue }
+      const f = pending!
       pending = null
       const t0 = performance.now()
       const r = await display.push(f.text)
@@ -73,6 +95,59 @@ async function pump() {
     }
   } finally {
     pumping = false
+  }
+}
+
+async function setMic(on: boolean) {
+  if (!bridge) return
+  if (on === micOpen) {
+    // A release that overtook its open: answer anyway, so the tracker stops waiting.
+    if (!on) link.send({ t: 'speech', error: 'mic was not open' })
+    return
+  }
+  if (on) {
+    micChunks = []; micBytes = 0; micSince = performance.now()
+    let ok = false
+    try { ok = await bridge.audioControl(true, AudioInputSource.Glasses) } catch (e) { note(`mic open failed: ${e}`) }
+    micOpen = ok
+    note(`mic open=${ok}`)
+    link.send({ t: 'mic', on: true, ok })
+    return
+  }
+  try { await bridge.audioControl(false) } catch (e) { note(`mic close failed: ${e}`) }
+  micOpen = false
+  const secs = (performance.now() - micSince) / 1000
+  link.send({ t: 'mic', on: false, ok: true, bytes: micBytes, bytesPerSec: secs > 0 ? micBytes / secs : 0 })
+  note(`mic closed: ${micBytes} B in ${secs.toFixed(1)} s`)
+  void uploadSpeech(concat(micChunks))
+  micChunks = []
+}
+
+/** audioPcm may arrive as a Uint8Array, a number[] or a base64 string (SDK note). */
+function pcmBytes(v: unknown): Uint8Array | null {
+  if (v instanceof Uint8Array) return v
+  if (Array.isArray(v)) return Uint8Array.from(v as number[])
+  if (typeof v === 'string') {
+    try { return Uint8Array.from(atob(v), c => c.charCodeAt(0)) } catch { return null }
+  }
+  return null
+}
+
+function concat(parts: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+  let o = 0
+  for (const p of parts) { out.set(p, o); o += p.length }
+  return out
+}
+
+async function uploadSpeech(pcm: Uint8Array) {
+  if (pcm.length < 1000) { link.send({ t: 'speech', error: 'no audio' }); return }
+  try {
+    const res = await fetch(`${HALO_STT_PATH}?format=pcm16&rate=${MIC_RATE}`, { method: 'POST', body: pcm as BodyInit })
+    const j = (await res.json()) as { text?: string; error?: string; offline?: boolean }
+    link.send(j.text !== undefined ? { t: 'speech', text: j.text } : { t: 'speech', error: j.offline ? 'no OPENAI_API_KEY' : j.error ?? `stt ${res.status}` })
+  } catch (e) {
+    link.send({ t: 'speech', error: String(e).slice(0, 60) })
   }
 }
 
@@ -87,6 +162,13 @@ async function boot() {
 
   // Events first, so double-tap exits even before the page exists (headgames rule 7).
   bridge.onEvenHubEvent(raw => {
+    // Mic audio first: it arrives many times a second and is not a touch.
+    const audio = (raw as { audioEvent?: { audioPcm?: unknown } }).audioEvent
+    if (audio) {
+      const pcm = micOpen ? pcmBytes(audio.audioPcm) : null
+      if (pcm) { micChunks.push(pcm); micBytes += pcm.length }
+      return
+    }
     const ev = normalize(raw)
     switch (ev.kind) {
       case 'imu':

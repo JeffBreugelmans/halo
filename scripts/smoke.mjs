@@ -140,6 +140,12 @@ function anchors() {
   const g = SEED.panelGapCm, h = tl[1] - br[1]
   return { clock: [tl[0] - g, tl[1] - h * 0.25], notes: [br[0] + g, tl[1] - h * 0.1], inbox: [0, tl[1] + g * 0.6] }
 }
+/** Halo icon anchors as halo.ts layout() places them for SEED. */
+function haloAnchors() {
+  const hCm = SEED.widthCm * H / W, g = SEED.panelGapCm
+  const top = -SEED.cameraAboveTopCm, mid = top - hCm / 2, w = SEED.widthCm
+  return { chat: [-w / 2 - g, mid], web: [w / 2 + g, mid], repo: [-w * 0.33, top + g * 0.6], spark: [0, top + g * 0.9], events: [w * 0.33, top + g * 0.6] }
+}
 
 async function browserChecks(chromePath, outDir) {
   console.log('\n── browser (headless, simulated head)')
@@ -210,7 +216,7 @@ async function browserChecks(chromePath, outDir) {
     await mouse(W / 2 + 5, H / 2 + 5)
     await mouse(W / 2, H / 2)
     ok(await until(async () => (await js(`document.getElementById('face').textContent`)) === 'simulated'), 'sim head active')
-    const MODES = ['test', 'readout', 'aim', 'calib', 'world', 'panels', 'map', 'doc']
+    const MODES = ['test', 'readout', 'aim', 'calib', 'world', 'panels', 'map', 'doc', 'halo']
     for (let i = 0; i < MODES.length; i++) {
       await mode(i + 1)
       await wait(700)
@@ -218,7 +224,7 @@ async function browserChecks(chromePath, outDir) {
       ok(s.mode === MODES[i] && !/NaN|undefined|Infinity/.test(frame()), `mode ${MODES[i]} renders`)
       await shot(`mode-${i + 1}-${MODES[i]}`)
     }
-    ok(await frameMatches(f => !f.includes('NO FACE') && f.trimEnd().split('\n').at(-1).includes('doc')), 'status row shows the mode, face present',
+    ok(await frameMatches(f => !f.includes('NO FACE') && f.trimEnd().split('\n').at(-1).includes('halo')), 'status row shows the mode, face present',
       JSON.stringify(frame().trimEnd().split('\n').at(-1)))
 
     // Look-to-expand on each panel.
@@ -320,6 +326,22 @@ async function browserChecks(chromePath, outDir) {
     await key('m', 'KeyM')
     ok(await frameMatches(f => f.includes('no face') || f.includes('NO FACE'), 3000), 'turning sim off without a face drops the pose (no freeze)')
     await key('m', 'KeyM')
+
+    // Halo: a new item points an arrow at its icon, looking opens the card, a tap acts.
+    await mode(9)
+    await key('r', 'KeyR')
+    await mouse(W / 2, H / 2)
+    await fetch(`${BASE}/notify?from=smoke&slot=repo&text=${encodeURIComponent('tests pass, open a PR?')}`)
+    ok(await frameMatches(f => f.includes('^ repo')), 'a new halo item points an arrow at its icon', JSON.stringify(frame()))
+    const HA = haloAnchors()
+    await look(HA.repo)
+    ok(await frameMatches(f => f.includes('repo · smoke')), 'looking at the repo icon opens its card', JSON.stringify(frame()))
+    ok(await frameMatches(f => f.includes('tests pass, open a PR?')), 'the card shows the item (no Claude key in smoke)')
+    await shot('halo-card')
+    tap('click', 'unknown')
+    ok(await frameMatches(f => f.includes('Nothing waiting.')), 'a tap acts on the card')
+    await mouse(W / 2, H / 2)
+    ok(await frameMatches(f => !f.includes('Nothing waiting.') && !f.includes('^ repo'), 3000), 'looking away closes the card; no arrow once handled')
 
     ok(exceptions.length === 0, 'no uncaught exceptions in the page', exceptions.slice(0, 3).join(' | '))
     gl.close(); cdp.close()

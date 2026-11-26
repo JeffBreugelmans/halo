@@ -141,6 +141,11 @@ export class FocusTracker {
     this.lostSince = null
   }
 
+  /** What is being dwelt on but not focused yet, and for how long (for a hold-progress cue). */
+  pending(now: number): { id: string; ms: number } | null {
+    return this.cand !== null && this.cand !== this.focused ? { id: this.cand, ms: now - this.candSince } : null
+  }
+
   /** How long the current focus has lasted, ms (0 when nothing is focused). */
   heldFor(now: number): number {
     return this.focused === null ? 0 : now - this.since

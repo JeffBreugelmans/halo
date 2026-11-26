@@ -32,7 +32,7 @@ import type { City } from './cities'
 import { docHudItems, markdownToHtml, noteLines, termsIn, type DocGeom } from './doc'
 import { CALIB_POINTS, PoseHistory, glyphCentre, judgeCalibration, solveCalibration, type CalibSample } from './calib'
 import { route } from './routing'
-import { HIT_DEG, Halo, type AssistFn } from './halo'
+import { DWELL_MS, HIT_DEG, Halo, type AssistFn } from './halo'
 import { MockFeed, SCRIPTS, scriptById } from './haloSources'
 import { HeadGestures } from './gesture'
 import { IMU_PACE, ImuGestures } from './imuGesture'
@@ -70,6 +70,8 @@ interface Settings {
   haloImu: boolean
   /** Halo: an icon opens within this many degrees of the gaze (halo.ts HIT_DEG). */
   haloOpenDeg: number
+  /** Halo: hold an icon in the open zone this long to open it (halo.ts DWELL_MS). */
+  haloHoldMs: number
   mode: Mode
   aim: HudModel['aim']
   pins: Vec3[]
@@ -97,6 +99,7 @@ const DEFAULTS: Settings = {
   haloRingOnly: false,
   haloImu: true,
   haloOpenDeg: HIT_DEG,
+  haloHoldMs: DWELL_MS,
   mode: 'test',
   aim: { yaw: 0, pitch: 0, roll: 0 },
   pins: [],
@@ -975,6 +978,7 @@ function updateLayer() {
     wantImu(now)
     halo.imuGestures = imuAsked && now - imuLastAt < 1500
     halo.hitDeg = settings.haloOpenDeg > 0 ? settings.haloOpenDeg : HIT_DEG
+    halo.focus.dwellMs = settings.haloHoldMs >= 0 ? settings.haloHoldMs : DWELL_MS
     layer = halo.frame(settings.haloRingOnly ? null : pose, hud, now)
     return
   }
@@ -1271,7 +1275,7 @@ function renderPanel(now: number) {
 
 // ── Settings form ───────────────────────────────────────────────────────────
 
-const NUMERIC: (keyof Settings)[] = ['widthCm', 'cameraAboveTopCm', 'depthScale', 'hfovDeg', 'outsetCm', 'panelGapCm', 'leadMs', 'haloOpenDeg']
+const NUMERIC: (keyof Settings)[] = ['widthCm', 'cameraAboveTopCm', 'depthScale', 'hfovDeg', 'outsetCm', 'panelGapCm', 'leadMs', 'haloOpenDeg', 'haloHoldMs']
 const BOOLEAN: (keyof Settings)[] = ['outline', 'status', 'smooth', 'footprint', 'sim', 'gestures', 'haloFocus', 'haloRingOnly', 'haloImu']
 
 function setBool(k: (typeof BOOLEAN)[number], v: boolean) {

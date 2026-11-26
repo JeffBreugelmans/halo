@@ -3,7 +3,7 @@ import { normalize, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec
 import { GLYPH, composeFrame } from '../shared/hud'
 import type { AssistRequest } from '../shared/protocol'
 import { screenPoint, type HudModel, type ScreenSetup } from './geometry'
-import { DWELL_MS, GESTURE_AFTER_MS, HIT_DEG, Halo, PAUSE_MS, hitBox, RELEASE_MS, SEEN_MS, SEND_GRACE_MS, SPLASH_MS, UNDO_MS, localRevise, matchChoice, reviseStyle, type AssistFn } from './halo'
+import { DWELL_MS, GESTURE_AFTER_MS, HIT_DEG, Halo, PAUSE_MS, hitBox, holdBar, RELEASE_MS, SEEN_MS, SEND_GRACE_MS, SPLASH_MS, UNDO_MS, localRevise, matchChoice, reviseStyle, type AssistFn } from './halo'
 import { FILM_FOCUS, FILM_SCRIPT, MockFeed, SCRIPT, SCRIPTS, SLOTS, followUp, scriptById, type HaloItem } from './haloSources'
 import { HeadGestures } from './gesture'
 
@@ -82,6 +82,30 @@ describe('halo open zone', () => {
     tight.hitDeg = 3
     tight.add(item('chat'))
     expect(run(tight, shortOf(tight, 'chat', 4), 0, DWELL_MS + 100)).not.toContain('Maya')
+  })
+
+  it('shows the zone as brackets near an icon, and a bar under it that fills during the hold', () => {
+    const h = setup()
+    h.add(item('chat'))
+    // Working on the laptop: no brackets, nothing to fill.
+    const idle = run(h, laptop(), 0, 200)
+    expect(idle).not.toMatch(/[[\]]/)
+    // Turned 2° short of the chat icon: inside the zone. Brackets, icon, empty bar...
+    const pose = shortOf(h, 'chat', 2)
+    const start = run(h, pose, 300, 300)
+    expect(start).toContain('[')
+    expect(start).toContain(']')
+    expect(start).toContain(`${GLYPH.dot} chat 1`)
+    expect(start).toContain(holdBar(0))
+    // ...that fills (row under the icon), then the card opens.
+    expect(run(h, pose, 350, 800)).toContain(holdBar(500 / DWELL_MS))
+    expect(run(h, pose, 300 + DWELL_MS * 0.6 + 50, 300 + DWELL_MS + 50)).toContain('Maya')
+  })
+
+  it('holdBar fills in five steps with confirmed glyphs', () => {
+    expect(holdBar(0)).toBe('· · · · ·')
+    expect(holdBar(0.45)).toBe('• • · · ·')
+    expect(holdBar(1.2)).toBe('• • • • •')
   })
 })
 
@@ -518,13 +542,14 @@ describe('halo first-run setup', () => {
     expect(onAim).toHaveBeenCalledOnce()
     expect(run(h, laptop(), 200, 300)).toContain('look left: chat (1/5)')
     // Find the chat icon: it moves on to the site, and the chat card stays shut.
-    const t = run(h, lookAt(h.anchor('chat')), 400, 400 + DWELL_MS * 2 + 100)
+    const t = run(h, lookAt(h.anchor('chat')), 400, 400 + DWELL_MS + 100)
     expect(h.open).toBeNull()
     expect(t).not.toContain('Maya asks')
-    expect(run(h, laptop(), 2000, 2100)).toContain('look right: site (2/5)')
-    for (let i = 0; i < 4; i++) h.tap(2200 + i) // tap skips an icon
+    // After the "★ chat" toast (900 ms) the next prompt shows.
+    expect(run(h, laptop(), 2300, 2400)).toContain('look right: site (2/5)')
+    for (let i = 0; i < 4; i++) h.tap(2500 + i) // tap skips an icon
     expect(done).toHaveBeenCalledWith(false)
-    expect(run(h, laptop(), 2300, 2400)).toContain('All set.')
+    expect(run(h, laptop(), 2600, 2700)).toContain('All set.')
     expect(h.inSetup).toBe(false)
   })
 

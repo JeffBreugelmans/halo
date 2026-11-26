@@ -41,7 +41,7 @@
  * Pure apart from its own state: time, pose and Claude are passed in, so the
  * tests drive it with a fake clock and a fake assistant.
  */
-import { GLYPH, ROWS, SCREEN_W, hudSafe, rowY, textWidth, truncate, wrapText, type HudItem } from '../shared/hud'
+import { GLYPH, LINE_H, ROWS, SCREEN_W, hudSafe, rowY, textWidth, truncate, wrapText, type HudItem } from '../shared/hud'
 import type { Pose, Vec3 } from '../shared/math'
 import type { AssistRequest, AssistResult } from '../shared/protocol'
 import { projectToHud, screenPoint, type HudModel, type ScreenSetup } from './geometry'
@@ -61,6 +61,12 @@ export type AssistFn = (r: AssistRequest) => Promise<AssistResult | { offline: t
 export const HIT_DEG = 5
 const HIT_Y_RATIO = 0.6
 
+/** "• • · · ·": how much of the hold has passed, in confirmed glyphs only. */
+export function holdBar(frac: number): string {
+  const k = Math.max(0, Math.min(HOLD_STEPS, Math.floor(frac * HOLD_STEPS)))
+  return Array.from({ length: HOLD_STEPS }, (_, i) => (i < k ? GLYPH.bullet : GLYPH.mid)).join(' ')
+}
+
 /** Half-size of the open box in HUD px for `deg`, at the display centre. */
 export function hitBox(hud: HudModel, deg: number): { x: number; y: number } {
   const f = (SCREEN_W / 2) / Math.tan((hud.hfovDeg * Math.PI) / 360)
@@ -69,7 +75,15 @@ export function hitBox(hud: HudModel, deg: number): { x: number; y: number } {
 }
 /** While a card is open, its icon may wander this far from the gaze point. */
 export const KEEP_X = 330, KEEP_Y = 260
-export const DWELL_MS = 250
+/**
+ * Hold an icon inside the open zone this long to open its card (side panel:
+ * "hold to open"). Was 250 ms, invisible; now a bar under the icon fills.
+ */
+export const DWELL_MS = 800
+/** Show the open zone's brackets once an icon is within this many zone widths. */
+const APPROACH = 2.5
+/** Steps in the hold-progress bar under the icon. */
+const HOLD_STEPS = 5
 export const RELEASE_MS = 700
 /** An item counts as seen once its card has been open this long. */
 export const SEEN_MS = 600
@@ -714,7 +728,8 @@ export class Halo {
     if (st && this.focus.heldFor(now) >= SEEN_MS) this.seen.add(st.item.id)
     if (focused) return this.card()
 
-    const items = this.iconItems(icons)
+    const p = this.focus.pending(now)
+    const items = this.cues(icons, box, p && { id: p.id, frac: p.ms / this.focus.dwellMs })
     const working = this.working(now)
     for (const v of this.views()) {
       if (!v.unseen) continue
@@ -727,6 +742,23 @@ export class Halo {
     const notice = this.notice()
     if (notice) items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(notice, CARD_W) })
     else if (held) items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: `focus ${GLYPH.mid} ${held} held` })
+    return items
+  }
+
+  /**
+   * Icons plus the two cues for opening one: the open zone as "[" and "]" at the
+   * gaze row while an icon is near, and a bar under the icon that fills while it
+   * is held there. The brackets go first so an icon wins a crowded row
+   * (composeFrame drops the earlier item).
+   */
+  private cues(icons: { def: SlotDef; at: { x: number; y: number } | null }[], box: { x: number; y: number },
+    hold: { id: string; frac: number } | null): HudItem[] {
+    const items: HudItem[] = []
+    const close = icons.some(i => i.at && Math.abs(i.at.x - GAZE.x) <= box.x * APPROACH && Math.abs(i.at.y - GAZE.y) <= box.y * APPROACH)
+    if (close || hold) items.push({ x: GAZE.x - box.x, y: GAZE.y, text: '[' }, { x: GAZE.x + box.x, y: GAZE.y, text: ']' })
+    items.push(...this.iconItems(icons))
+    const at = hold && icons.find(i => i.def.id === hold.id)?.at
+    if (hold && at) items.push({ x: at.x, y: at.y + LINE_H, text: holdBar(hold.frac), clip: true })
     return items
   }
 
@@ -787,13 +819,13 @@ export class Halo {
     }
     const def = this.slots[s.i]
     const icons = this.slots.map(d => ({ def: d, at: projectToHud(pose, hud, this.anchor(d.id)) }))
-    items.push(...this.iconItems(icons))
     const mine = icons[s.i].at
     const box = hitBox(hud, this.hitDeg)
     const onIt = !!mine && Math.abs(mine.x - GAZE.x) <= box.x && Math.abs(mine.y - GAZE.y) <= box.y
     if (onIt) s.since ??= now
     else s.since = null
-    if (s.since !== null && now - s.since >= DWELL_MS * 2) {
+    items.push(...this.cues(icons, box, s.since === null ? null : { id: def.id, frac: (now - s.since) / this.focus.dwellMs }))
+    if (s.since !== null && now - s.since >= this.focus.dwellMs) {
       this.toast = { text: `${GLYPH.star} ${def.label}`, until: now + 900 }
       this.setupNext(now)
       return this.setupFrame(pose, hud, now)

@@ -127,8 +127,16 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   - Whether hold sends LONG_PRESS then LONG_PRESS_RELEASE. If no release arrives, a tap ends the talk, and so does the 15 s limit.
   - `audioControl` is called from pump(), so it never overlaps a push.
   - Nod and shake thresholds (gesture.ts: 7°, back within 3°, 1 s window).
+- **Opening a card (2026-11-25, after the first device run):** an icon opens
+  within `HIT_DEG` (5°) sideways / 0.6× that up-down of the gaze point, held
+  for `DWELL_MS` (800 ms); both are side-panel settings ("open a card within",
+  "hold to open"). Cues: "[" and "]" at the gaze row mark the zone while an icon
+  is within 2.5× of it, and `• • · · ·` under the icon fills during the hold.
+  Before this it was an invisible ±70 × ±40 px box and 250 ms, and Jeff
+  couldn't tell where to put the icon.
 - **Glasses checklist for halo:**
-  1. Icons visible when you turn to each.
+  1. Icons visible when you turn to each; the brackets and hold bar readable,
+     and the bar's steps not too jumpy at the real push rate.
   2. An arrow appears when an item arrives (N on the laptop).
   3. The card opens and stays open through a nod, and closes when you look back at the laptop.
   4. Swipe moves ◆ and tap acts.

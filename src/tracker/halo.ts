@@ -64,9 +64,9 @@ const HIT_Y_RATIO = 0.6
 
 /**
  * The open zone's four corners. ┌ ┐ └ ┘ are box drawing, the same Unicode block
- * as the device-confirmed ─, and pretext measures them 20 px like ─ (a glyph the
- * font lacks measures 4 px), but they are NOT confirmed on the device yet. If
- * they show as tofu, set ZONE_CORNERS = false: the zone falls back to "[" "]".
+ * as ─, and pretext measures them 20 px like ─ (a glyph the font lacks measures
+ * 4 px). Confirmed on the G2 on 2026-11-25 (Jeff saw the box). ZONE_CORNERS =
+ * false falls back to "[" "]".
  */
 const ZONE_CORNERS = true
 const CORNER = { tl: '┌', tr: '┐', bl: '└', br: '┘' } as const

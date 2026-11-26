@@ -2,7 +2,39 @@
 
 Things only you can do: keys, accounts, the glasses, filming and submitting.
 In order. Deadline: **Sun Nov 29, 11:59 AM PT** (Heads Up, Track 4: AI
-Assistants & Work). Tick boxes as you go; Claude keeps this list current.
+Assistants & Work); **Jeff's target: submit Saturday evening** (travelling,
+laptop only). Tick boxes as you go; Claude keeps this list current.
+
+## 0. Pick up here (Thu Nov 26 or Fri Nov 27)
+
+Tonight (Wed Nov 25) Halo ran on the glasses with live Telegram, Discord and
+voice, and "it is already working really well". Next: tune on the device,
+finish the checks below, then the demo materials (section 7).
+
+- [ ] `npm run dev`, open `localhost:4173/tracker.html`, `npm run glasses`
+      (the CLI remembers the Tailscale IP; `npm run glasses -- -i 100.64.0.10 -e`
+      opens the QR in a window), scan, press **9**.
+- [ ] **Side panel settings to set once** (they live in the browser):
+      - Setup → **monitor width**: measure the lit width of the 16" screen
+        (a 16:10 16" is about 34.5 cm; the default is 30).
+      - Setup → **panel gap**: try 5 to 6 cm instead of 10 (icons were too
+        far out). Tell Claude the number that feels right so it becomes the
+        default for filming.
+      - Halo → **open a card within**: set **4** (the browser kept the old 5).
+- [ ] **Calibrate** (mode 4), both eyes open, the laptop's vertical line
+      midway between the two ◆. Write the fitted FOV and rms into CLAUDE.md.
+      Then world mode (5): do the corner dots land on the corners? If they're
+      right at the centre but drift outward toward the corners, tell Claude
+      (option B: corner targets in calibration).
+- [ ] **Then press U** (Halo setup again) and, at "look at the middle of your
+      screen", look the way you normally would and tap. With a calibration in
+      place this now records your natural line of sight (and keeps the
+      calibrated aim): the open box moves down to where you naturally look.
+      (U used to overwrite the aim; since Nov 25 it keeps a calibrated one.)
+- [ ] Re-tune the panel gap after that, then try the whole loop.
+- [ ] Still-open device checks: Telegram reply from the glasses arrives in
+      Telegram (step 3); the mic **B/s** number after a hold (side panel, about
+      32000 = right); a real Claude Code session from the Spark (step 5).
 
 ## 1. Get the code on the laptop
 
@@ -18,13 +50,14 @@ Assistants & Work). Tick boxes as you go; Claude keeps this list current.
 The file is git-ignored; never commit it. One `NAME=value` per line, then
 restart `npm run dev`.
 
-- [ ] `ANTHROPIC_API_KEY=` (summaries and drafts)
-- [ ] `HALO_STT_URL=https://<your-stt-host>/voice/transcribe` (speech to
-      text for hold-to-talk, on the Spark's Whisper; already answers from the
-      laptop). `OPENAI_API_KEY=` is now optional: a fallback if the Spark
-      fails, and needed only for the laptop-mic stand-in (needs $5 of credit).
-- [ ] `TELEGRAM_BOT_TOKEN=` (the token for `@halo_g2_bot` from BotFather)
-- [ ] `DISCORD_BOT_TOKEN=` and `DISCORD_EVENTS_CHANNEL_ID=` (step 4)
+- [x] `ANTHROPIC_API_KEY=` (summaries and drafts; a Console key, not the
+      Claude subscription)
+- [x] `HALO_STT_URL=https://<your-stt-host>/voice/transcribe` (speech to
+      text for hold-to-talk, on the Spark's Whisper; confirmed with a spoken
+      "keep" on Nov 25). `OPENAI_API_KEY=` is optional: a fallback if the
+      Spark fails, and needed only for the laptop-mic stand-in ($5 credit).
+- [x] `TELEGRAM_BOT_TOKEN=` (the token for `@halo_g2_bot` from BotFather)
+- [x] `DISCORD_BOT_TOKEN=` (Halo Bot's own token) and `DISCORD_EVENTS_CHANNEL_ID=` (step 4)
 - [ ] `HALO_LIVE_SLOTS=repo,chat` for everyday use (the Spark agent and
       Telegram own those slots; the scripts fill the rest). For filming, see 7.
 - [ ] Optional: try `HALO_MODEL=` set to a Haiku model and keep whichever
@@ -32,25 +65,24 @@ restart `npm run dev`.
 
 ## 3. Telegram (chat slot)
 
-- [ ] Whoever plays "Maya" opens `@halo_g2_bot`, presses **Start** and sends a
-      message.
-- [ ] With the dev server stopped: `npm run telegram:check`. It confirms the
-      token and prints the chat ids.
-- [ ] Add `TELEGRAM_ALLOWED_CHAT_IDS=<those ids>` to `.env.local`.
-- [ ] `npm run dev`, send the bot a message, answer it on the glasses, and
-      check the reply arrives in Telegram.
+- [x] Jeff started `@halo_g2_bot` and sent "Hi!" (Nov 25). If someone else
+      plays "Maya", they press **Start** and send a message, then run
+      `npm run telegram:check` (dev server stopped) and paste the line it
+      prints, which lists both ids.
+- [x] `TELEGRAM_ALLOWED_CHAT_IDS=123456789` (Jeff's chat) is in `.env.local`.
+- [x] Messages arrive in the chat slot (Nov 25).
+- [ ] Answer one on the glasses and check the reply arrives in Telegram.
 
 ## 4. Discord (events slot, Confetti picks)
 
-- [ ] Developer Portal: new application → bot → copy the token, switch on
+- [x] Developer Portal: new application → bot → copy the token, switch on
       **Message Content Intent**.
-- [ ] Invite it to the server with View Channel, Read Message History, Add
-      Reactions and Send Messages, at least in `#confetti-updates`.
-- [ ] Developer Mode → right-click `#confetti-updates` → Copy Channel ID; and
-      right-click Confetti Bot → Copy User ID.
-- [ ] `.env.local`: `DISCORD_EVENTS_CHANNEL_ID=<channel>` and
+- [x] Invite it to the server with View Channel, Read Message History, Add
+      Reactions and Send Messages (permissions integer 68672), and add it to
+      the private `#confetti-updates` under the channel's Permissions.
+- [x] `.env.local`: `DISCORD_EVENTS_CHANNEL_ID=<channel>` and
       `DISCORD_FROM_USER_IDS=<Confetti Bot's user id>`.
-- [ ] **The token must be a new Halo bot, not Confetti Bot's.** Confetti Bot
+- [x] **The token must be a new Halo bot, not Confetti Bot's.** Confetti Bot
       (`tools/prospects.py`) counts every ✅ / ❌ except its own, and it has
       already added both itself, so reacting with its token changes nothing.
       A separate bot's reaction counts with no change to Confetti. On start the
@@ -80,8 +112,11 @@ restart `npm run dev`.
 - [ ] The device checklist in [CLAUDE.md](CLAUDE.md) ("NOT verified yet"):
       sign conventions, distance, head cursor, glasses test pattern, latency,
       calibration (write the fitted FOV and rms into CLAUDE.md), world dots.
-- [ ] The Halo glasses checklist in CLAUDE.md: icons, arrows, cards that stay
-      open through a nod, swipe and tap, nod and shake, hold to talk.
+- [x] Nov 25: Halo on the glasses over Tailscale; the box and hold bar open
+      cards ("muscle memory" after a few tries); voice "keep" on an event pick;
+      keep/skip by tap; the tracker keeps running with its tab hidden.
+- [ ] The rest of the Halo glasses checklist in CLAUDE.md: arrows, cards that
+      stay open through a nod, nod and shake.
 - [ ] Mic sample rate: after a hold-to-talk, the tracker logs B/s when the
       mic closes. About 32000 is right; about 16000 means 8 kHz, so set
       `MIC_RATE` in `src/glasses/main.ts`.

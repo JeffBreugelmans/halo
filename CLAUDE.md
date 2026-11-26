@@ -15,6 +15,57 @@ no yaw"). The camera supplies the heading the glasses can't.
 
 ## Halo (hackathon build, 2026-11-26)
 
+### Pick up here (end of Wed 2026-11-25; next session Thu or Fri)
+
+Jeff wants to submit **Saturday evening** his time (travelling, laptop only,
+16" laptop below eye level). Plan: Thu/Fri tune on the device and finish the
+checks, then the demo materials (TODO-JEFF.md section 7, docs/DEMO-SCRIPT.md).
+His words tonight: "already working really well"; after a few tries he finds
+the icons by muscle memory instead of chasing them.
+
+**Ran on the glasses tonight** (laptop + G2, phone over Tailscale
+100.64.0.10): Halo with the box + hold bar, voice "keep" through the Spark's
+Whisper, Telegram messages arriving (allowed chat 123456789), Confetti picks
+kept and skipped as Halo Bot's reactions, the tracker running with its tab
+hidden, and the box corners ┌ ┐ └ ┘ rendering (Jeff saw "the boxes").
+
+**State of the branch** (`claude/project-thread-c19pm7`, pushed): `npm test`
+215 passing, `npm run smoke` 0 failures (it now also checks the hidden-tab
+pump), typecheck clean.
+
+**Built tonight, not yet tried on the glasses:** the sight point (open zone at
+the natural line of sight); the calibration midpoint prompts and the vertical
+line target; the rectangle layout was tried, the 4° zone and sight point weren't.
+
+**Next on the device** (TODO-JEFF.md section 0): set monitor width and panel
+gap (5 to 6 cm) and "open a card within" 4 (his browser kept 5); calibrate
+(write FOV and rms here); world-mode corners; then U to record the sight line;
+Telegram reply; mic B/s for `MIC_RATE`.
+
+**Claude's to-dos:**
+- Make Jeff's chosen panel gap Halo's default once he has one (it is a shared
+  setting with the panels scene; consider a Halo-only gap if they differ).
+- Update the [Halo for G2](https://claude.ai/artifact/AzRyjqnYajUeNAJNhn3SwG)
+  page's demo: it still draws "[ ]", the old icon layout and a centred zone.
+  Also out of date: the "Halo: Heads Up submission" and "Halo demo video
+  script" artifacts, and the copy at jeffxr.pages.dev/halo (resume repo).
+- If the world-mode corner dots drift outward: calibration option B (move 4 of
+  the 7 targets to the screen corners so tracker gain / depth errors stop
+  hiding in the fitted FOV). Agreed with Jeff to measure first.
+- Later, not this week: Jeff's home monitor is a curved LG 5K2K; the screen
+  model is a flat plane (S frame), so that setup needs a curved screen.
+
+**Found tonight, worth knowing:**
+- Stopping `npm run dev` from a Claude background task (TaskStop) can leave the
+  Vite child running on Windows; the next start lands on 4174 and two Telegram
+  pollers fight (409). Kill by port before restarting.
+- Vite restarts the server in-process when `vite.config.ts` or `.env.local`
+  changes; the bot pollers now hand over through `globalThis`, verified.
+- `npm run smoke` used to read `.env.local` (spent Claude tokens, signed in to
+  the bots); it now sets `HALO_SMOKE` and clears those variables.
+- In the G2 font (pretext metrics), `|` is missing (4 px); ┌ ┐ └ ┘ are there and
+  confirmed on the device.
+
 For the Even Realities "Heads Up" hackathon (deadline Sun Nov 29, 11:59 AM PT;
 Track 4, AI Assistants & Work). Mode 9 `halo`: five world-locked icons around
 the monitor (chat left, site right, repo / spark / events above). Facing one
@@ -121,19 +172,32 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
 - **Smoke on the laptop (2026-11-25):** passes, halo checks included. Its seed
   sets `haloOnboarded` and it waits out `SPLASH_MS` after R, since splash and
   first-run setup both cover the icons.
-- **Not run yet:** a hands-on browser run of halo, and anything on the glasses.
 - **Unverified on device:**
   - The mic PCM format. Assumed 16 kHz s16le mono. The tracker logs B/s on mic close: ~32000 confirms it, ~16000 means 8 kHz (set `MIC_RATE` in glasses/main.ts).
   - Whether hold sends LONG_PRESS then LONG_PRESS_RELEASE. If no release arrives, a tap ends the talk, and so does the 15 s limit.
   - `audioControl` is called from pump(), so it never overlaps a push.
   - Nod and shake thresholds (gesture.ts: 7°, back within 3°, 1 s window).
 - **Opening a card (2026-11-25, after the first device run):** an icon opens
-  within `HIT_DEG` (4°; 5° felt too big as a box) sideways / 0.6× that up-down of the gaze point, held
-  for `DWELL_MS` (800 ms); both are side-panel settings ("open a card within",
-  "hold to open"). Cues: "[" and "]" at the gaze row mark the zone while an icon
-  is within 2.5× of it, and `• • · · ·` under the icon fills during the hold.
-  Before this it was an invisible ±70 × ±40 px box and 250 ms, and Jeff
-  couldn't tell where to put the icon.
+  within `HIT_DEG` (4°; 5° felt too big as a box) sideways / 0.6× that up-down
+  of the **sight point**, held for `DWELL_MS` (800 ms); both are side-panel
+  settings ("open a card within", "hold to open"). Cues: a box of four corners
+  ┌ ┐ └ ┘ (`zoneMarks`; `ZONE_CORNERS = false` falls back to "[ ]") marks the
+  zone while an icon is within 2.5× of it, and `• • · · ·` under the icon fills
+  during the hold. Before this it was an invisible ±70 × ±40 px box and 250 ms,
+  and Jeff couldn't tell where to put the icon.
+- **Sight point (2026-11-25):** the G2's display sits above the line of sight,
+  so the open zone is centred where the natural line of sight crosses the
+  display (`sightPoint`, halo.ts), not on the display centre. Settings:
+  `haloSight` (yaw/pitch relative to the head, from Halo setup's first tap) and
+  `aimFrom` ('none' | 'aim' | 'calib' | 'halo'). With a measured aim (aim mode
+  or calibration) the setup tap records the sight line and keeps the aim;
+  without one it sets the aim as before. Reset aim clears both. Cards and
+  hints stay on the display centre. Not yet tried on the glasses.
+- **Icon layout (2026-11-25):** a rectangle like the app icon: chat / site at
+  mid height beside the screen, repo / events straight above them, level with
+  spark, all `panelGapCm` out (top row 0.9 × gap above the top edge). Jeff found
+  them too far out at the 10 cm default on his 16" laptop: try 5 to 6 cm, and
+  set the monitor width (default 30 cm; a 16:10 16" is about 34.5 cm).
 - **Voice on the events card (2026-11-25):** hold works on every card now. On
   the queue card the transcript is matched locally (`queueWord`: keep / yes /
   add / save vs skip / no / pass / next; no Claude call) and waits behind
@@ -435,6 +499,9 @@ gate. The font is proportional and kerned. Only the glyphs in `GLYPH`
 sparse frame should be faster (measure it, see the test pattern).
 
 ## Next steps
+
+**For Halo, start at "Pick up here" at the top of the Halo section.** The rest
+of this list is the pre-hackathon plan.
 
 See docs/PLAN.md for the phases. The code for all of them exists, so the next
 job is the device checklist above, not more features. Run `npm run smoke`

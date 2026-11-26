@@ -176,7 +176,7 @@ laptop dev server: /halo/assist → Claude      (API keys stay here, never on th
 
 ## What is verified
 
-- **Runs:** `npm test` (180 tests: Halo state and cards, launch, setup,
+- **Runs:** `npm test` (181 tests: Halo state and cards, launch, setup,
   focus mode, revise, ring-only, linking, gestures, input routing, the server
   endpoints, the hub, Telegram and Discord against fake APIs, the hook,
   calibration, projection), typecheck and build. The Claude

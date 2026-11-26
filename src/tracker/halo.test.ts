@@ -643,5 +643,23 @@ describe('halo ring-only', () => {
     expect(h.open).toBeNull()
     expect(text).toContain(`${GLYPH.diamond} site  nothing waiting`)
   })
+
+  it('swipes skip empty slots, and step through all of them when every slot is empty', () => {
+    const h = setup()
+    h.add({ id: 'w', slot: 'web', from: 'jeffxr.com bot', text: 'Visitor asks about retail AR.', at: 0 })
+    h.add({ id: 'e', slot: 'events', from: 'Conference Confetti', text: 'FOSDEM 2027', at: 0 })
+    const at = (t: number) => composeFrame(h.frame(null, hud, t))
+    h.move(1)
+    expect(at(10)).toContain(`${GLYPH.diamond} site  1`)
+    h.move(1) // past repo and spark
+    expect(at(20)).toContain(`${GLYPH.diamond} events  1`)
+    h.move(1) // wraps past chat
+    expect(at(30)).toContain(`${GLYPH.diamond} site  1`)
+    h.move(-1) // backwards, wrapping
+    expect(at(40)).toContain(`${GLYPH.diamond} events  1`)
+    const empty = setup()
+    empty.move(1)
+    expect(composeFrame(empty.frame(null, hud, 0))).toContain(`${GLYPH.diamond} site  nothing waiting`)
+  })
 })
 

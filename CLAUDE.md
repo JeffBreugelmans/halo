@@ -75,7 +75,7 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   ehpk` → dist-ehpk, app.json, `evenhub pack`). The glasses page takes the
   laptop address from `?server=`, localStorage or `HALO_SERVER` at build time.
   Untested on a phone; `/halo/stt` allows non-web origins for it.
-- **Verified here:** `npm test` (180 tests incl. halo launch/setup/focus/
+- **Verified here:** `npm test` (181 tests incl. halo launch/setup/focus/
   revise/ring-only, links, gestures, routing, server, hub, Discord with a
   fake API, the hook mapping), typecheck, build,
   and on a real dev server: assist and stt 503 offline, `/notify?slot=repo`

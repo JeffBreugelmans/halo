@@ -398,7 +398,15 @@ export class Halo {
   move(dir: 1 | -1): boolean {
     if (this.inSetup) return true
     if (this.away) {
-      this.awaySel = (this.awaySel + dir + this.slots.length) % this.slots.length
+      // Skip slots with nothing waiting; with every slot empty, step through them all.
+      const n = this.slots.length
+      const waiting = this.views().map(v => v.pending > 0)
+      let i = this.awaySel
+      for (let k = 0; k < n; k++) {
+        i = (i + dir + n) % n
+        if (waiting[i]) break
+      }
+      this.awaySel = waiting.some(Boolean) ? i : (this.awaySel + dir + n) % n
       return true
     }
     const n = this.choicesWithBack().length

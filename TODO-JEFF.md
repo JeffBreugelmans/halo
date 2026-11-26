@@ -11,7 +11,7 @@ Tonight (Wed Nov 25) Halo ran on the glasses with live Telegram, Discord and
 voice, and "it is already working really well". Next: tune on the device,
 finish the checks below, then the demo materials (section 7).
 
-- [ ] `npm run dev`, open `localhost:4173/tracker.html`, `npm run glasses`
+- [ ] `npm run dev` (it must say **:4173**: the glasses QR always points there; 4174 means an old server still runs, stop it first), open `localhost:4173/tracker.html`, `npm run glasses`
       (the CLI remembers the Tailscale IP; `npm run glasses -- -i <tailscale-ip> -e`
       opens the QR in a window), scan, press **9**.
 - [ ] **Side panel settings to set once** (they live in the browser):
@@ -32,14 +32,14 @@ finish the checks below, then the demo materials (section 7).
       calibrated aim): the open box moves down to where you naturally look.
       (U used to overwrite the aim; since Nov 25 it keeps a calibrated one.)
 - [ ] Re-tune the panel gap after that, then try the whole loop.
-- [ ] **Look and grab (optional, branch `claude/halo-pointer`):** load
+- [ ] **Look and grab (optional):** load
       `extension/` unpacked in Chrome (extension/README.md), set
       `HALO_CONFERENCES_REPO` (a local clone of conferences) and, if you allow
       more than one Telegram chat, `TELEGRAM_OWNER_CHAT_ID` in `.env.local`.
       With no card open: hold, look at a logo on a page, say "send this to
       halobot", release, nod. Check the dot sits where you look (window on the
       primary screen, page zoom 100%).
-- [ ] **Pairing (branch `claude/halo-pairing`, local until you say push):**
+- [ ] **Pairing:**
       nothing changes by default (`HALO_PAIRING=auto`): the laptop and the
       phone over LAN or Tailscale join without a code, so first check the
       usual loop still works. Then set `HALO_PAIRING=on`, restart
@@ -61,8 +61,8 @@ finish the checks below, then the demo materials (section 7).
 
 ## 1. Get the code on the laptop
 
-- [x] `git fetch origin && git checkout claude/project-thread-c19pm7`. It is
-      the one branch: Halo plus the capture page (already merged in).
+- [x] `git checkout main && git pull`. Since Nov 26 everything is on main
+      (all claude/* branches merged and deleted).
 - [x] `npm install` (also fetches the MediaPipe model once).
 - [x] `npm test` (201) and `npm run smoke` pass on the laptop (2026-11-25).
       Smoke's Halo checks needed the seed to skip first-run setup and a wait
@@ -140,7 +140,7 @@ restart `npm run dev`.
       keep/skip by tap; the tracker keeps running with its tab hidden.
 - [ ] The rest of the Halo glasses checklist in CLAUDE.md: arrows, cards that
       stay open through a nod, nod and shake.
-- [ ] Nod (claude/halo-nod): press U in halo mode to run setup again; at
+- [ ] Nod: press U in halo mode to run setup again; at
       "Nod once" give your normal small nod. The status log shows what it
       measured and the new thresholds. Then check on a card: small nods send,
       looking down at the keyboard and staying there does not, typing with

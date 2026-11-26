@@ -29,11 +29,11 @@ Whisper, Telegram messages arriving (from the allowed chat), Confetti picks
 kept and skipped as Halo Bot's reactions, the tracker running with its tab
 hidden, and the box corners ┌ ┐ └ ┘ rendering (Jeff saw "the boxes").
 
-**State of the branch** (`claude/project-thread-c19pm7`, pushed): `npm test`
+**State of the branch** (then `claude/project-thread-c19pm7`; **everything is on `main` since Nov 26**): `npm test`
 215 passing, `npm run smoke` 0 failures (it now also checks the hidden-tab
 pump), typecheck clean.
 
-**Thu 2026-11-26:** the branch was fast-forwarded to `claude/halo-pairing`
+**Thu 2026-11-26:** everything is merged into `main` and all `claude/*` branches are deleted; work on `main`. Before that the branch was fast-forwarded to `claude/halo-pairing`
 (cloud work that morning: negated answers, public-repo prep, numbered replies,
 nod by shape + "nod once" setup step, look and grab, pairing by code). On the
 laptop: typecheck clean, 281 tests, build and build:web pass. `npm run smoke`
@@ -135,7 +135,7 @@ match what the app renders on device (simulator export: 576×288 RGBA PNG).
 **K** in the tracker, **S** in capture.html and `npm run stills` (ffmpeg, from a
 recording) make them; TODO-JEFF.md lists the film beats to grab.
 
-- **Pairing (2026-11-26, branch `claude/halo-pairing`, local):** the glasses
+- **Pairing (2026-11-26, on `main`):** the glasses
   show "Link your laptop · K7Q 4PM" (HUD and phone page) when they aren't in a
   session; the tracker's "Link your glasses" card takes the code. `auto`
   (default) keeps the old no-code setup for the laptop, LAN and Tailscale;

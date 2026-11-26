@@ -185,6 +185,7 @@ export class DiscordSource {
     if (this.stopped) return
     try {
       await this.poll()
+      if (this.lastError) this.log('discord: channel readable now')
       this.lastError = ''
     } catch (e) {
       const msg = String(e instanceof Error ? e.message : e)
@@ -221,7 +222,10 @@ export class DiscordSource {
       this.botId = me.id
       this.botName = me.username ?? me.id
       this.log(`discord: signed in as ${me.username ?? me.id} (user id ${me.id}), watching channel ${this.cfg.channelId} for the ${this.cfg.slot} slot`)
-      this.log(`discord: keep/skip react as user id ${me.id}; the bot that posts the picks has to accept reactions from it`)
+      // Confetti Bot pre-adds ✅ / ❌ as itself and counts every reactor but
+      // itself, so Halo has to react as a different bot to be counted.
+      if (this.cfg.fromIds?.has(me.id)) this.log(`discord: WARNING this token is the bot that posts the picks (DISCORD_FROM_USER_IDS); its keep/skip won't count. Use a separate bot's token`)
+      else this.log(`discord: keep/skip react as user id ${me.id}`)
     }
     const q = this.after ? `?after=${this.after}&limit=50` : '?limit=50'
     const msgs = ((await this.api(`/channels/${this.cfg.channelId}/messages${q}`)) as DiscordMessage[]) ?? []

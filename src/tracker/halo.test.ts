@@ -868,6 +868,15 @@ describe('halo voice on a queue card', () => {
     expect(queueWord('')).toBeNull()
   })
 
+  it('does not read a negated answer as its opposite ("don\'t skip it" is not a skip)', () => {
+    expect(queueWord("Don't skip it.")).toBeNull()
+    expect(queueWord('Don\u2019t skip it.')).toBeNull()
+    expect(queueWord('do not keep')).toBeNull()
+    expect(queueWord("Don't.")).toBe('skip')
+    expect(queueWord('Don\u2019t.')).toBe('skip')
+    expect(queueWord('No, skip it.')).toBe('skip')
+  })
+
   it('holds open the mic, says "listening", and a spoken keep waits behind "keeping... tap to cancel"', async () => {
     const { h, sent, assist, t } = eventsCard()
     expect(h.canTalk).toBe(true)

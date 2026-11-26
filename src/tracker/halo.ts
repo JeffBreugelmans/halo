@@ -1029,12 +1029,15 @@ export function matchChoice(words: string, choices: string[]): string | null {
 
 /**
  * A spoken answer on a keep/skip card: "keep" (yes, add, save) or "skip" (no,
- * pass, next), or null when neither or both are said, or it is not a short
- * answer. Whisper adds punctuation and capitals ("Keep."), which are ignored.
+ * pass, next), or null when neither or both are said, the word is negated
+ * ("don't skip it"), or it is not a short answer. Whisper adds punctuation and capitals ("Keep."), which are ignored.
  */
 export function queueWord(said: string): 'approve' | 'skip' | null {
-  const w = said.toLowerCase().replace(/[^a-z' ]/g, ' ').replace(/\s+/g, ' ').trim()
+  // Curly apostrophes (Whisper writes "Don’t") count as straight ones.
+  const w = said.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z' ]/g, ' ').replace(/\s+/g, ' ').trim()
   if (!w || w.split(' ').length > 4) return null
+  // "don't skip it" / "not keep": a negated answer word is ambiguous, ask again.
+  if (/\b(don't|dont|not|never)( \w+)? (keep|keeper|skip|add|save|pass|drop)\b/.test(w)) return null
   const keep = /\b(keep|keeper|yes|yeah|yep|add|save|sure)\b/.test(w)
   const skip = /\b(skip|no|nope|pass|next|drop|don't|nah)\b/.test(w)
   return keep === skip ? null : keep ? 'approve' : 'skip'

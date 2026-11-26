@@ -129,7 +129,7 @@ function findChrome() {
 /** Page size; the page is told the monitor is exactly this size, at (0, 0). */
 const W = 1600, H = 900
 /** Seeded settings: a 34 cm wide screen, camera 1 cm above it, panels 10 cm out. */
-const SEED = { sim: true, mode: 'test', widthCm: 34, cameraAboveTopCm: 1, panelGapCm: 10, status: true }
+const SEED = { sim: true, mode: 'test', widthCm: 34, cameraAboveTopCm: 1, panelGapCm: 10, status: true, haloOnboarded: true }
 
 /**
  * Mouse position (page px) that makes the simulated head look at world point
@@ -345,6 +345,7 @@ async function browserChecks(chromePath, outDir) {
     await mode(9)
     await key('r', 'KeyR')
     await mouse(W / 2, H / 2)
+    await wait(3000) // launch splash (SPLASH_MS 2600) covers the icons
     await fetch(`${BASE}/notify?from=smoke&slot=repo&text=${encodeURIComponent('tests pass, open a PR?')}`)
     ok(await frameMatches(f => f.includes('^ repo')), 'a new halo item points an arrow at its icon', JSON.stringify(frame()))
     const HA = haloAnchors()

@@ -32,6 +32,12 @@ finish the checks below, then the demo materials (section 7).
       calibrated aim): the open box moves down to where you naturally look.
       (U used to overwrite the aim; since Nov 25 it keeps a calibrated one.)
 - [ ] Re-tune the panel gap after that, then try the whole loop.
+- [ ] **Arrange the icons (new, Nov 26):** in Halo press **A** (or "arrange
+      icons" in the side panel). Catch an icon in the box, **hold** (ring,
+      temple or T on the laptop), turn your head to move it, **let go** to drop
+      it. **Tap** when done. Positions are saved; "reset icon positions" undoes
+      them. Tell Claude if a hold on the ring doesn't grab (the ring's hold
+      events are untested) and what layout you end up with.
 - [ ] **Look and grab (optional):** load
       `extension/` unpacked in Chrome (extension/README.md), set
       `HALO_CONFERENCES_REPO` (a local clone of conferences) and, if you allow

@@ -1085,3 +1085,45 @@ describe('numbered replies', () => {
     expect(composeFrame(h.card())).toContain('keeping')
   })
 })
+
+describe('halo arrange', () => {
+  it('grabs the icon in the box, drags it with the head, drops it, and keeps it there', () => {
+    const h = setup()
+    h.add(item('chat'))
+    const moved: [string, number[]][] = []
+    h.onArranged = (id, at) => moved.push([id, at])
+    h.startArrange(0)
+    const home = h.anchor('chat')
+    // Looking at chat: it is caught, and no card opens however long he looks.
+    const text = run(h, lookAt(home), 0, DWELL_MS * 2)
+    expect(text).toContain('hold to move chat')
+    expect(h.open).toBeNull()
+    expect(h.dragStart(DWELL_MS * 2)).toBe(true)
+    expect(h.dragging).toBe(true)
+    // Turn to a spot 5 cm right and 4 cm up: the icon follows the sight line there.
+    const target: Vec3 = [home[0] + 5, home[1] + 4, 0]
+    expect(run(h, lookAt(target), DWELL_MS * 2 + 50, DWELL_MS * 2 + 300)).toContain('moving chat')
+    expect(h.dragEnd()).toBe('chat')
+    expect(moved).toHaveLength(1)
+    expect(moved[0][1][0]).toBeCloseTo(target[0], 1)
+    expect(moved[0][1][1]).toBeCloseTo(target[1], 1)
+    // A new layout (every frame in the tracker) keeps it; reset puts it back.
+    h.layout(screen, 10)
+    expect(h.anchor('chat')[0]).toBeCloseTo(target[0], 1)
+    expect(h.anchor('web')).toEqual(setup().anchor('web'))
+    h.endArrange(DWELL_MS * 3)
+    expect(h.arranging).toBe(false)
+    expect(run(h, lookAt(target), DWELL_MS * 3, DWELL_MS * 4 + 100)).toContain('Maya')
+    h.setCustom({})
+    h.layout(screen, 10)
+    expect(h.anchor('chat')).toEqual(home)
+  })
+
+  it('says to look at an icon first when nothing is in the box', () => {
+    const h = setup()
+    h.startArrange(0)
+    expect(run(h, laptop(), 0, 100)).toContain('look at an icon, hold to move it')
+    expect(h.dragStart(100)).toBe(false)
+    expect(run(h, laptop(), 150, 200)).toContain('look at an icon first')
+  })
+})

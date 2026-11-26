@@ -117,6 +117,8 @@ interface Settings {
    * Null: the open zone sits at the display centre.
    */
   haloSight: { yaw: number; pitch: number } | null
+  /** Halo: icons Jeff moved in arrange mode, slot id → [x, y] cm in the screen frame. */
+  haloIcons: Record<string, [number, number]>
   /** His nod, measured in Halo setup ("nod once"); null = NOD_DEFAULTS. */
   nodTune: NodTune | null
   mode: Mode
@@ -155,6 +157,7 @@ const DEFAULTS: Settings = {
   haloOpenDeg: HIT_DEG,
   haloHoldMs: DWELL_MS,
   haloSight: null,
+  haloIcons: {},
   nodTune: null,
   mode: 'test',
   aim: { yaw: 0, pitch: 0, roll: 0 },
@@ -346,6 +349,28 @@ halo.onSetupDone = skipped => {
   settings.haloOnboarded = true
   saveSettings()
   note(`halo setup ${skipped ? 'skipped' : 'done'}`)
+}
+
+// Arrange mode: icons Jeff moved stay where he dropped them.
+halo.setCustom(settings.haloIcons)
+halo.onArranged = (id, at) => {
+  settings.haloIcons = { ...settings.haloIcons, [id]: [Math.round(at[0] * 10) / 10, Math.round(at[1] * 10) / 10] }
+  saveSettings()
+  note(`halo: ${id} moved to x ${at[0].toFixed(1)}, y ${at[1].toFixed(1)} cm`)
+}
+
+function toggleArrange() {
+  const now = performance.now()
+  if (settings.mode !== 'halo') setMode('halo')
+  if (halo.arranging) halo.endArrange(now)
+  else halo.startArrange(now)
+}
+
+function resetIconPositions() {
+  settings.haloIcons = {}
+  halo.setCustom({})
+  saveSettings()
+  note('halo: icon positions reset to the default layout')
 }
 
 halo.onResolve = (item, outcome) => {
@@ -970,6 +995,7 @@ function onInput(kind: GlassesInput, source: InputSource = 'unknown') {
     halo: {
       open: halo.open !== null, canTalk: halo.canTalk, talking: halo.isTalking, setup: halo.inSetup, away: halo.away,
       canPoint: canPoint(), pointing: grab.pointing, grab: grab.deciding,
+      arranging: halo.arranging, dragging: halo.dragging,
     },
   })
   switch (a.do) {
@@ -992,6 +1018,8 @@ function onInput(kind: GlassesInput, source: InputSource = 'unknown') {
     case 'haloSkipSetup': { halo.skipSetup(performance.now()); return }
     case 'haloPoint': return haloPoint(a.on, source === 'unknown' && kindFromKeyboard)
     case 'grabTap': { grab.tap(performance.now()); return }
+    case 'haloDrag': { a.on ? halo.dragStart(performance.now()) : halo.dragEnd(); return }
+    case 'haloArrangeDone': { halo.endArrange(performance.now()); return }
   }
 }
 
@@ -1687,6 +1715,8 @@ function bindSettings() {
   })
   el('btn-halo-link').addEventListener('click', () => void linkSlot(linkSlotPick.value, linkSrcPick.value as LinkSource))
   el('btn-halo-setup').addEventListener('click', () => { settings.haloOnboarded = false; saveSettings(); if (settings.mode !== 'halo') setMode('halo'); restartHalo() })
+  el('btn-halo-arrange').addEventListener('click', toggleArrange)
+  el('btn-halo-icons-reset').addEventListener('click', resetIconPositions)
   const say = el<HTMLInputElement>('halo-say')
   say.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || !say.value.trim()) return
@@ -1733,6 +1763,7 @@ document.addEventListener('keydown', e => {
   else if (mode === 'halo' && e.key === 'w') { setBool('haloFocus', !settings.haloFocus); note(`halo: focus mode ${settings.haloFocus ? 'on' : 'off'}`) }
   else if (mode === 'halo' && e.key === 'b') { halo.activity(performance.now()); note('halo: busy (B)') }
   else if (mode === 'halo' && e.key === 'u') { settings.haloOnboarded = false; restartHalo() }
+  else if (mode === 'halo' && e.key === 'a') toggleArrange()
   else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault()
     const dir = e.key === 'ArrowUp' ? -1 : 1

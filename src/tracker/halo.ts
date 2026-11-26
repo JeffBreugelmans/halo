@@ -45,7 +45,7 @@
 import { GLYPH, LINE_H, ROWS, SCREEN_W, hudSafe, rowY, textWidth, truncate, wrapText, type HudItem } from '../shared/hud'
 import { IDENTITY, dirFromYawPitch, scale, type Pose, type Vec3 } from '../shared/math'
 import type { AssistRequest, AssistResult } from '../shared/protocol'
-import { projectToHud, screenPoint, type HudModel, type ScreenSetup } from './geometry'
+import { hitScreenPlane, hudRay, projectToHud, screenPoint, type HudModel, type ScreenSetup } from './geometry'
 import { SLOTS, type HaloItem, type MockFeed, type Outcome, type SlotDef } from './haloSources'
 import type { ImuGesture } from './imuGesture'
 import { FocusTracker, GAZE, indicator } from './space'
@@ -218,6 +218,15 @@ export class Halo {
   readonly log: HaloLog[] = []
   /** Where each slot's icon hangs, set by layout(). */
   private anchors = new Map<string, Vec3>()
+  /** Icons Jeff moved in arrange mode (screen frame, cm); layout() uses these over the defaults. */
+  private custom = new Map<string, Vec3>()
+  /**
+   * Arrange mode: `id` is the icon in the box (or being moved), `drag` while it
+   * is held and follows the gaze, `at` where it would land.
+   */
+  private arrange: { id: string | null; drag: boolean; at: Vec3 | null } | null = null
+  /** An icon was dropped in arrange mode: save its new place. */
+  onArranged: ((id: string, at: Vec3) => void) | null = null
   /** The item whose card was open most recently, so typed or late speech still lands on it. */
   private lastOpen: { id: string; at: number } | null = null
 
@@ -260,6 +269,7 @@ export class Halo {
     this.talking = this.transcribing = this.toast = this.lastOpen = null
     this.pinned = null
     this.later = null
+    this.arrange = null
     this.awaySel = 0
     this.flash.clear()
     this.wasWorking = false
@@ -286,10 +296,94 @@ export class Halo {
       top: [0, topY, 0],
       topRight: [rightX, topY, 0],
     }
-    for (const d of this.slots) this.anchors.set(d.id, at[d.pos])
+    const a = this.arrange
+    for (const d of this.slots) {
+      // The icon being dragged sits where he looks; a moved one where he dropped it.
+      const dragged = a?.drag && a.id === d.id && a.at ? a.at : null
+      this.anchors.set(d.id, dragged ?? this.custom.get(d.id) ?? at[d.pos])
+    }
   }
 
   anchor(id: string): Vec3 { return this.anchors.get(id) ?? [0, 0, 0] }
+
+  // ── Arrange: move icons with the head ─────────────────────────────────────
+
+  /** Icon positions Jeff chose (screen frame, cm), from settings. Others keep the default layout. */
+  setCustom(pos: Record<string, readonly [number, number]>) {
+    this.custom = new Map(Object.entries(pos).map(([id, p]) => [id, [p[0], p[1], 0] as Vec3]))
+  }
+
+  get arranging() { return this.arrange !== null }
+  get dragging() { return !!this.arrange?.drag }
+
+  /** Start arranging: no cards open; hold grabs the icon in the box, release drops it. */
+  startArrange(now: number) {
+    if (this.setup) return
+    this.pinned = null
+    this.focus.force(null, now)
+    this.arrange = { id: null, drag: false, at: null }
+    this.toast = null
+  }
+
+  /** Finish arranging (a tap). A held icon is dropped first. */
+  endArrange(now: number) {
+    if (!this.arrange) return
+    if (this.arrange.drag) this.dragEnd()
+    this.arrange = null
+    this.toast = { text: 'icons arranged', until: now + TOAST_MS }
+  }
+
+  /** Hold: grab the icon in the box. False (and a hint) when there is none. */
+  dragStart(now: number): boolean {
+    const a = this.arrange
+    if (!a) return false
+    if (!a.id) { this.toast = { text: 'look at an icon first, then hold', until: now + TOAST_MS }; return false }
+    a.drag = true
+    a.at = this.anchor(a.id)
+    return true
+  }
+
+  /** Release: drop the held icon where it is now. Its id, or null. */
+  dragEnd(): string | null {
+    const a = this.arrange
+    if (!a?.drag || !a.id || !a.at) { if (a) a.drag = false; return null }
+    a.drag = false
+    this.custom.set(a.id, a.at)
+    this.anchors.set(a.id, a.at)
+    this.onArranged?.(a.id, a.at)
+    return a.id
+  }
+
+  /** The arrange screen: every icon, the box, the caught or held icon, and what to do. */
+  private arrangeFrame(pose: Pose | null, hud: HudModel): HudItem[] {
+    const a = this.arrange!
+    const items: HudItem[] = [{ x: GAZE.x, y: rowY(0), text: 'arrange icons' }]
+    const hint = (text: string) => items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(this.toast?.text ?? text, CARD_W) })
+    if (!pose) { hint('sit facing the camera · tap when done'); return items }
+    const box = hitBox(hud, this.hitDeg)
+    if (a.drag && a.id) {
+      // The held icon goes where the sight line meets the screen's plane.
+      const r = hudRay(pose, hud, this.sight.x, this.sight.y)
+      const p = hitScreenPlane(r.origin, r.dir)
+      if (p && Math.abs(p[0]) < 200 && Math.abs(p[1]) < 150) {
+        a.at = [p[0], p[1], 0]
+        this.anchors.set(a.id, a.at)
+      }
+    }
+    const icons = this.slots.map(def => ({ def, at: projectToHud(pose, hud, this.anchor(def.id)) }))
+    if (!a.drag) {
+      const s = this.sight
+      const inBox = icons.filter(i => i.at && Math.abs(i.at.x - s.x) <= box.x && Math.abs(i.at.y - s.y) <= box.y)
+      const d = (i: (typeof icons)[number]) => Math.hypot(i.at!.x - s.x, i.at!.y - s.y)
+      a.id = inBox.length ? inBox.reduce((p, q) => (d(q) < d(p) ? q : p)).def.id : null
+    }
+    items.push(...zoneMarks(box, this.sight), ...this.iconItems(icons))
+    const label = a.id ? this.slots.find(s => s.id === a.id)?.label ?? a.id : ''
+    if (a.drag) hint(`moving ${label} ${GLYPH.mid} let go to drop it`)
+    else if (a.id) hint(`hold to move ${label} ${GLYPH.mid} tap when done`)
+    else hint('look at an icon, hold to move it · tap when done')
+    return items
+  }
 
   // ── Launch, setup, links ──────────────────────────────────────────────────
 
@@ -825,6 +919,7 @@ export class Halo {
     this.lastPose = !!pose
     if (this.splashUntil) return this.splashFrame()
     if (this.setup) return this.setupFrame(pose, hud, now)
+    if (this.arrange) return this.arrangeFrame(pose, hud)
     if (this.pinned) {
       // Ring-only: the pinned card stays open whatever the head does.
       this.focus.force(this.pinned, now)

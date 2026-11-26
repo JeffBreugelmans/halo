@@ -104,4 +104,14 @@ describe('halo routing', () => {
     expect(route('scrollDown', 'ring', st({ away: true }))).toEqual({ do: 'haloMove', dir: 1 })
     expect(route('click', 'ring', st({ away: true }))).toEqual({ do: 'haloTap' })
   })
+
+  it('arrange mode: hold grabs, release or a tap drops, a tap finishes, swipes do nothing', () => {
+    const st = (h: object) => ({ mode: 'halo' as const, focused: null, calibSamples: 0, halo: { open: false, canTalk: false, talking: false, arranging: true, ...h } })
+    expect(route('hold', 'ring', st({ canPoint: true }))).toEqual({ do: 'haloDrag', on: true })
+    expect(route('holdRelease', 'ring', st({ dragging: true }))).toEqual({ do: 'haloDrag', on: false })
+    expect(route('click', 'ring', st({ dragging: true }))).toEqual({ do: 'haloDrag', on: false })
+    expect(route('click', 'ring', st({}))).toEqual({ do: 'haloArrangeDone' })
+    expect(route('scrollDown', 'left', st({}))).toEqual({ do: 'none' })
+    expect(route('hold', 'unknown', st({ arranging: false }))).toEqual({ do: 'toggleStatus' })
+  })
 })

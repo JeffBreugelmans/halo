@@ -41,6 +41,8 @@ export type Action =
   | { do: 'haloSkipSetup' }
   | { do: 'haloPoint'; on: boolean }
   | { do: 'grabTap' }
+  | { do: 'haloDrag'; on: boolean }
+  | { do: 'haloArrangeDone' }
 
 export interface RouteState {
   mode: Mode
@@ -53,6 +55,8 @@ export interface RouteState {
     open: boolean; canTalk: boolean; talking: boolean; setup?: boolean; away?: boolean
     /** Look and grab: a hold with no card open points at the laptop; pointing = held now; grab = a grab card waits for a tap. */
     canPoint?: boolean; pointing?: boolean; grab?: boolean
+    /** Arrange mode: icons can be moved; dragging = one is held and follows the gaze. */
+    arranging?: boolean; dragging?: boolean
   }
 }
 
@@ -61,16 +65,21 @@ export function route(kind: GlassesInput, source: InputSource, s: RouteState): A
     case 'double':
       return { do: 'none' }
     case 'holdRelease':
+      if (s.mode === 'halo' && s.halo?.dragging) return { do: 'haloDrag', on: false }
       if (s.mode === 'halo' && s.halo?.pointing) return { do: 'haloPoint', on: false }
       return s.mode === 'halo' && s.halo?.talking ? { do: 'haloTalk', on: false } : { do: 'none' }
     case 'hold':
       // Halo: hold skips first-run setup, and is push-to-talk on an open card (release ends it).
       if (s.mode === 'halo' && s.halo?.setup) return { do: 'haloSkipSetup' }
+      // Arrange mode: hold grabs the icon in the box; release drops it where you look.
+      if (s.mode === 'halo' && s.halo?.arranging) return { do: 'haloDrag', on: !s.halo.dragging }
       if (s.mode === 'halo' && s.halo?.canTalk) return { do: 'haloTalk', on: !s.halo.talking }
       if (s.mode === 'halo' && (s.halo?.canPoint || s.halo?.pointing)) return { do: 'haloPoint', on: !s.halo.pointing }
       return { do: 'toggleStatus' }
     case 'click':
       if (s.mode === 'halo') {
+        // Arrange mode: a tap drops a held icon (in case no release arrives), else finishes.
+        if (s.halo?.arranging) return s.halo.dragging ? { do: 'haloDrag', on: false } : { do: 'haloArrangeDone' }
         if (s.halo?.talking) return { do: 'haloTalk', on: false }
         if (s.halo?.pointing) return { do: 'haloPoint', on: false }
         return s.halo?.grab ? { do: 'grabTap' } : { do: 'haloTap' }
@@ -83,6 +92,8 @@ export function route(kind: GlassesInput, source: InputSource, s: RouteState): A
     case 'scrollUp':
     case 'scrollDown': {
       const dir = kind === 'scrollUp' ? -1 : 1
+      // Arrange mode: swipes do nothing, so a slip can't leave halo mid-drag.
+      if (s.mode === 'halo' && s.halo?.arranging) return { do: 'none' }
       if (s.mode === 'panels' && s.focused) return { do: 'panelScroll', id: s.focused, dir }
       // Halo: any swipe (ring or temple) moves through the open card's options,
       // or through the away list when there is no face (ring-only). During

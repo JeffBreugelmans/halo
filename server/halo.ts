@@ -54,6 +54,8 @@ export function assistPrompt(r: AssistRequest): string {
     `Item: ${r.text}`,
   ]
   if (r.history.length) lines.push('So far:', ...r.history.map(h => `${h.who === 'you' ? 'Jeff' : 'You'}: ${h.text}`))
+  const choices = Array.isArray(r.choices) ? r.choices.filter(c => typeof c === 'string').slice(0, 3) : []
+  if (choices.length) lines.push(`The asker accepts these answers: ${choices.map(c => `"${c}"`).join(', ')}. If what Jeff says picks one of them, make your first draft exactly that answer; otherwise make it his instruction in his own words.`)
   if (r.kind === 'talk' && r.utterance) lines.push(`Jeff just said: ${r.utterance}`)
   else lines.push('He just opened this item.')
   return lines.join('\n')

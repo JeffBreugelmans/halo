@@ -1,0 +1,19 @@
+{
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "node /path/to/spatialG2/scripts/halo-hook.mjs", "timeout": 600 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node /path/to/spatialG2/scripts/halo-hook.mjs", "timeout": 600 }
+        ]
+      }
+    ]
+  }
+}

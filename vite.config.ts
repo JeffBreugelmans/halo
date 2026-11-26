@@ -7,7 +7,10 @@ const page = (name: string) => fileURLToPath(new URL(`./${name}.html`, import.me
 // Halo keys (server/halo.ts) come from the shell or from .env.local, which
 // *.local keeps out of git. Only these names are copied into process.env, and
 // none of them has a VITE_ prefix, so none can reach the browser bundle.
-const HALO_ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY', 'HALO_MODEL', 'HALO_STT_MODEL', 'HALO_STT_LANG']
+const HALO_ENV = [
+  'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY', 'HALO_MODEL', 'HALO_STT_MODEL', 'HALO_STT_LANG',
+  'DISCORD_BOT_TOKEN', 'DISCORD_EVENTS_CHANNEL_ID', 'DISCORD_SLOT', 'DISCORD_KEEP_EMOJI', 'DISCORD_SKIP_EMOJI', 'DISCORD_POLL_SEC', 'DISCORD_LOOKBACK_HOURS',
+]
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')

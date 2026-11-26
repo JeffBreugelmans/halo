@@ -3,7 +3,7 @@ import { normalize, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec
 import { GLYPH, composeFrame } from '../shared/hud'
 import type { AssistRequest } from '../shared/protocol'
 import { screenPoint, type HudModel, type ScreenSetup } from './geometry'
-import { DWELL_MS, GESTURE_AFTER_MS, Halo, RELEASE_MS, SEEN_MS, type AssistFn } from './halo'
+import { DWELL_MS, GESTURE_AFTER_MS, Halo, RELEASE_MS, SEEN_MS, matchChoice, type AssistFn } from './halo'
 import { MockFeed, SCRIPT, SLOTS, followUp, type HaloItem } from './haloSources'
 import { HeadGestures } from './gesture'
 
@@ -334,5 +334,76 @@ describe('head gestures', () => {
     expect(feed(g, t => [0, -bump(t, 500, 12)], 600)).toBe('nod')
     expect(feed(g, t => [0, -bump(t, 500, 12)], 600, 700)).toBeNull()
     expect(feed(g, t => [0, -bump(t, 500, 12)], 600, 2500)).toBe('nod')
+  })
+})
+
+describe('halo live items', () => {
+  const ask = (over: Partial<HaloItem> = {}): HaloItem => ({
+    id: 'x1', slot: 'repo', from: 'Claude Code · app', text: 'Allow Bash: npm test?', at: 0, choices: ['Allow', 'Deny'], live: 'ask', ...over,
+  })
+
+  it('offers the asker\'s own answers instead of Claude\'s drafts, and reports the pick', async () => {
+    const h = setup(async () => ({ summary: 'Wants to run the tests.', say: '', drafts: ['Sure, go ahead'] }))
+    const got: unknown[] = []
+    h.onResolve = (it, o) => got.push([it.id, it.live, o])
+    h.add(ask())
+    await flush()
+    const t = open(h, 'repo')
+    const text = composeFrame(h.card())
+    expect(text).toContain(`${GLYPH.diamond} Allow`)
+    expect(text).toContain('Deny')
+    expect(text).not.toContain('Sure, go ahead')
+    h.move(1)
+    h.tap(t)
+    expect(got).toEqual([['x1', 'ask', { do: 'send', text: 'Deny' }]])
+  })
+
+  it('what you say picks a choice, or goes back as your own words', async () => {
+    const h = setup()
+    h.add(ask())
+    const t = open(h, 'repo')
+    h.talkStart(t); h.talkEnd()
+    await h.speech('yes, allow it', t + 500)
+    expect(composeFrame(h.card())).toContain(`${GLYPH.diamond} Allow`)
+    h.talkStart(t + 1000); h.talkEnd()
+    await h.speech('no, run only the unit tests', t + 1500)
+    expect(composeFrame(h.card())).toContain(`${GLYPH.diamond} no, run only the unit tests`)
+  })
+
+  it('passes the choices to Claude and takes its pick', async () => {
+    const calls: AssistRequest[] = []
+    const h = setup(async r => { calls.push(r); return { summary: 's', say: 'Allowing it.', drafts: r.kind === 'talk' ? ['allow'] : [] } })
+    h.add(ask())
+    await flush()
+    const t = open(h, 'repo')
+    h.talkStart(t); h.talkEnd()
+    await h.speech('go for it', t + 500)
+    expect(calls.at(-1)).toMatchObject({ kind: 'talk', choices: ['Allow', 'Deny'] })
+    expect(composeFrame(h.card())).toContain(`${GLYPH.diamond} Allow`)
+  })
+
+  it('ignores a second copy of an item and takes one back when its source gives up', () => {
+    const h = setup()
+    h.add(ask()); h.add(ask())
+    expect(h.describe().find(d => d.id === 'repo')?.pending).toBe(1)
+    expect(h.remove('x1', 1000, 'timeout')).toBe(true)
+    expect(h.describe().find(d => d.id === 'repo')?.pending).toBe(0)
+    expect(h.remove('x1', 1000)).toBe(false)
+  })
+
+  it('matches spoken words to one choice only', () => {
+    expect(matchChoice('Allow', ['Allow', 'Deny'])).toBe('Allow')
+    expect(matchChoice('ok, deny that', ['Allow', 'Deny'])).toBe('Deny')
+    expect(matchChoice('allow or deny?', ['Allow', 'Deny'])).toBeNull()
+    expect(matchChoice('disallowed', ['Allow', 'Deny'])).toBeNull()
+  })
+
+  it('a mock feed stays quiet in slots a live source fills', () => {
+    const f = new MockFeed()
+    f.live = new Set(['events'])
+    f.restart(0)
+    const all = f.due(10_000_000)
+    expect(all.length).toBeGreaterThan(0)
+    expect(all.some(i => i.slot === 'events')).toBe(false)
   })
 })

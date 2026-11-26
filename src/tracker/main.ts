@@ -19,7 +19,7 @@ import {
 } from '../shared/math'
 import { LINE_H, ROWS, SCREEN_H, SCREEN_W, byteLength, composeFrame, layoutFrame, type HudItem } from '../shared/hud'
 import { RelayLink } from '../shared/link'
-import { HALO_ASSIST_PATH, HALO_STT_PATH, type GlassesInput, type InputSource, type Notify, type ToGlasses, type ToTracker } from '../shared/protocol'
+import { HALO_ASSIST_PATH, HALO_ITEMS_PATH, HALO_OUTCOME_PATH, HALO_STT_PATH, type ExtItem, type GlassesInput, type HaloItems, type HaloPush, type InputSource, type Notify, type ToGlasses, type ToTracker } from '../shared/protocol'
 import {
   aimAt, displayForward, eyePosition, focalPx, hitScreenPlane, hudFootprint, projectToHud, screenPixel, screenPoint,
   type HudModel, type ScreenSetup,
@@ -153,6 +153,32 @@ const assistFn: AssistFn = async r => {
   return res.json()
 }
 const halo = new Halo(assistFn, new MockFeed())
+/** Slot → live source name (from the server), shown in the side panel. */
+let haloSources: Record<string, string> = {}
+
+function addLive(x: ExtItem) {
+  halo.add({ id: x.id, slot: x.slot, from: x.from, text: x.text, meta: x.meta, choices: x.choices, live: x.source, at: performance.now() })
+}
+
+/** Live items still waiting on the server, and which slots have a live source. */
+async function fetchHaloItems() {
+  try {
+    const r = await fetch(HALO_ITEMS_PATH)
+    if (!r.ok) return
+    const j = (await r.json()) as HaloItems
+    haloSources = j.sources
+    if (halo.feed) halo.feed.live = new Set(Object.keys(j.sources))
+    for (const x of j.items) addLive(x)
+  } catch { /* preview without the dev server: mocks only */ }
+}
+
+halo.onResolve = (item, outcome) => {
+  if (!item.live) return
+  void fetch(HALO_OUTCOME_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: item.id, outcome }) })
+    .then(r => r.json() as Promise<{ delivered?: boolean }>)
+    .then(j => note(j.delivered ? `halo: answer sent to ${item.live}` : `halo: ${item.live} item had already gone`))
+    .catch(e => note(`halo: could not reach the server for ${item.live}: ${e}`))
+}
 let haloStarted = false
 const gestures = new HeadGestures()
 let haloNotifyN = 0
@@ -183,11 +209,11 @@ function loadNotes(): string {
 
 // ── Relay ───────────────────────────────────────────────────────────────────
 
-const link = new RelayLink<ToTracker | Notify, ToGlasses>('tracker', onGlassesMessage, () => {})
+const link = new RelayLink<ToTracker | Notify | HaloPush, ToGlasses>('tracker', onGlassesMessage, s => { if (s === 'open') void fetchHaloItems() })
 
 const ema = (prev: number, v: number, k = 0.2) => (prev === 0 ? v : prev + k * (v - prev))
 
-function onGlassesMessage(m: ToTracker | Notify) {
+function onGlassesMessage(m: ToTracker | Notify | HaloPush) {
   const now = performance.now()
   switch (m.t) {
     case 'pong':
@@ -217,6 +243,13 @@ function onGlassesMessage(m: ToTracker | Notify) {
       }
       inbox.push({ from: m.from, text: m.text, at: Date.now() })
       note(`notify from ${m.from}: ${m.text}`)
+      break
+    case 'haloItem':
+      addLive(m.item)
+      note(`halo: ${m.item.source} → ${m.item.slot}: ${m.item.text.slice(0, 60)}`)
+      break
+    case 'haloGone':
+      halo.remove(m.id, now, m.why)
       break
     case 'mic':
       micState = m.on ? (m.ok ? 'listening (glasses)' : 'failed to open') : `closed · ${m.bytes ?? 0} B${m.bytesPerSec ? ` · ${Math.round(m.bytesPerSec)} B/s` : ''}`
@@ -342,6 +375,7 @@ function panelScroll(id: string, dir: 1 | -1) {
 function restartHalo() {
   haloStarted = true
   halo.reset(performance.now())
+  void fetchHaloItems()
   note('halo: demo timeline started')
 }
 
@@ -1034,6 +1068,7 @@ function renderPanel(now: number) {
   el('halo-open').textContent = halo.open ? `${halo.open.label}${halo.isTalking ? ' · talking' : ''}` : 'none'
   el('halo-slots').textContent = halo.describe().map(d => `${d.label} ${d.pending}${d.unseen ? ` (${d.unseen} new)` : ''}`).join(' · ')
   el('halo-claude').textContent = lastAssist
+  el('halo-live').textContent = Object.entries(haloSources).map(([slot, src]) => `${slot}: ${src}`).join(' · ') || 'none (mocks)'
   el('halo-mic').textContent = micState
   el('halo-log').textContent = halo.log.slice(0, 8).map(l => `${l.slot}: ${l.text}`).join('\n')
   for (const m of MODES) el(`mode-${m}`).classList.toggle('active', settings.mode === m)

@@ -8,6 +8,9 @@
  * A mock item carries its own `fallback` summary and drafts, used when the
  * server has no Claude key, so every card still has something to act on.
  */
+import type { Outcome } from '../shared/protocol.ts'
+
+export type { Outcome }
 
 export type SlotKind = 'chat' | 'queue'
 export type SlotPos = 'left' | 'right' | 'topLeft' | 'top' | 'topRight'
@@ -34,13 +37,12 @@ export interface HaloItem {
   fallback?: { summary: string; drafts: string[] }
   /** Queue items: one fact line under the text (date, place, match). */
   meta?: string
+  /** Fixed answers from the source (an ask); shown instead of Claude's drafts. */
+  choices?: string[]
+  /** Set for items from a live source on the server: outcomes go back there. */
+  live?: string
 }
 
-/** What happened to an item, reported back to its source. */
-export type Outcome =
-  | { do: 'send'; text: string }
-  | { do: 'approve' }
-  | { do: 'skip' }
 
 /** Two icons beside the laptop, three above it. */
 export const SLOTS: SlotDef[] = [
@@ -110,6 +112,8 @@ export function followUp(item: HaloItem, o: Outcome): (Omit<HaloItem, 'id' | 'at
 
 /** Mock feed: plays SCRIPT on a clock and queues follow-ups. */
 export class MockFeed {
+  /** Slots with a live source: their scripted items are left out. */
+  live = new Set<string>()
   private start = 0
   private next = 0
   private later: (HaloItem & { due: number })[] = []
@@ -120,13 +124,17 @@ export class MockFeed {
   /** Items due by `now`. Wall-clock ms, so it survives frame-rate changes. */
   due(now: number): HaloItem[] {
     const out: HaloItem[] = []
-    while (this.next < SCRIPT.length && now - this.start >= SCRIPT[this.next].afterMs) out.push(this.make(SCRIPT[this.next++], now))
+    while (this.next < SCRIPT.length && now - this.start >= SCRIPT[this.next].afterMs) {
+      const s = SCRIPT[this.next++]
+      if (!this.live.has(s.slot)) out.push(this.make(s, now))
+    }
     for (const l of [...this.later]) if (now >= l.due) { out.push(l); this.later.splice(this.later.indexOf(l), 1) }
     return out
   }
 
   /** The next scripted item right away (N on the laptop). */
   skip(now: number): HaloItem | null {
+    while (this.next < SCRIPT.length && this.live.has(SCRIPT[this.next].slot)) this.next++
     return this.next < SCRIPT.length ? this.make(SCRIPT[this.next++], now) : null
   }
 

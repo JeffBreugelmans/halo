@@ -54,6 +54,37 @@ export const NOTIFY_PATH = '/notify'
 /** Halo endpoints on the dev server (server/halo.ts). Keys stay on the laptop. */
 export const HALO_ASSIST_PATH = '/halo/assist'
 export const HALO_STT_PATH = '/halo/stt'
+/** Live sources (server/hub.ts): blocking asks, outcomes back to the source, the current items. */
+export const HALO_ASK_PATH = '/halo/ask'
+export const HALO_OUTCOME_PATH = '/halo/outcome'
+export const HALO_ITEMS_PATH = '/halo/items'
+
+/** What Jeff did with an item. 'send' carries a reply (or the choice he picked). */
+export type Outcome =
+  | { do: 'send'; text: string }
+  | { do: 'approve' }
+  | { do: 'skip' }
+
+/** An item from a live source on the server (an ask, Discord), as pushed to trackers. */
+export interface ExtItem {
+  id: string
+  slot: string
+  from: string
+  text: string
+  meta?: string
+  /** Fixed answers (e.g. Allow / Deny); a chat card shows these instead of Claude's drafts. */
+  choices?: string[]
+  /** Which source it came from, for the laptop panel. */
+  source: string
+}
+
+/** Server → tracker pushes about live items. */
+export type HaloPush =
+  | { t: 'haloItem'; item: ExtItem }
+  | { t: 'haloGone'; id: string; why: string }
+
+/** GET /halo/items: items still waiting, and which slots have a live source. */
+export interface HaloItems { items: ExtItem[]; sources: Record<string, string> }
 
 /** What the tracker asks Claude about one halo item (POST /halo/assist). */
 export interface AssistRequest {
@@ -70,6 +101,8 @@ export interface AssistRequest {
   history: { who: 'you' | 'claude'; text: string }[]
   /** What Jeff just said (kind 'talk'). */
   utterance?: string
+  /** Fixed answers the source accepts; if his words pick one, the first draft is exactly it. */
+  choices?: string[]
 }
 
 export interface AssistResult {

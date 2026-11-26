@@ -14,13 +14,18 @@
 import type { IncomingMessage, Server as HttpServer, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { WebSocketServer, WebSocket } from 'ws'
-import { HALO_ASSIST_PATH, HALO_STT_PATH, NOTIFY_PATH, RELAY_PATH, type Notify, type Role } from '../src/shared/protocol.ts'
+import { HALO_ASK_PATH, HALO_ASSIST_PATH, HALO_ITEMS_PATH, HALO_OUTCOME_PATH, HALO_STT_PATH, NOTIFY_PATH, RELAY_PATH, type Notify, type Role } from '../src/shared/protocol.ts'
 import { assistHandler, sttHandler } from './halo.ts'
+import { HaloHub, askHandler, itemsHandler, outcomeHandler } from './hub.ts'
+import { startDiscord } from './discord.ts'
+import { SLOTS } from '../src/tracker/haloSources.ts'
 
 export interface Relay {
   wss: WebSocketServer
   /** Send a message to every client with this role; returns how many got it. */
   sendTo(role: Role, msg: unknown): number
+  /** How many clients with this role are connected. */
+  count(role: Role): number
 }
 
 export function attachRelay(http: HttpServer, log: (msg: string) => void = () => {}): Relay {
@@ -66,7 +71,8 @@ export function attachRelay(http: HttpServer, log: (msg: string) => void = () =>
       })
     })
   })
-  return { wss, sendTo }
+  const count = (role: Role) => [...roles.values()].filter(r => r === role).length
+  return { wss, sendTo, count }
 }
 
 const MAX_TEXT = 300
@@ -122,22 +128,28 @@ export function notifyHandler(relay: Relay) {
   }
 }
 
+/** Everything the dev (and preview) server hosts next to the relay. */
+function mount(m: { use(path: string, fn: (req: IncomingMessage, res: ServerResponse) => void): void }, relay: Relay, log: (msg: string) => void) {
+  const hub = new HaloHub(msg => relay.sendTo('tracker', msg), () => relay.count('tracker'), log)
+  m.use(NOTIFY_PATH, notifyHandler(relay))
+  m.use(HALO_ASSIST_PATH, assistHandler())
+  m.use(HALO_STT_PATH, sttHandler())
+  m.use(HALO_ASK_PATH, askHandler(hub, SLOTS.map(s => s.id)))
+  m.use(HALO_OUTCOME_PATH, outcomeHandler(hub))
+  m.use(HALO_ITEMS_PATH, itemsHandler(hub))
+  startDiscord(hub, process.env, log)
+}
+
 export function relayPlugin(): Plugin {
   const log = (msg: string) => console.log(`  [relay] ${msg}`)
   return {
     name: 'spatialg2-relay',
     configureServer(server) {
       if (!server.httpServer) return
-      const relay = attachRelay(server.httpServer as HttpServer, log)
-      server.middlewares.use(NOTIFY_PATH, notifyHandler(relay))
-      server.middlewares.use(HALO_ASSIST_PATH, assistHandler())
-      server.middlewares.use(HALO_STT_PATH, sttHandler())
+      mount(server.middlewares, attachRelay(server.httpServer as HttpServer, log), log)
     },
     configurePreviewServer(server) {
-      const relay = attachRelay(server.httpServer as HttpServer, log)
-      server.middlewares.use(NOTIFY_PATH, notifyHandler(relay))
-      server.middlewares.use(HALO_ASSIST_PATH, assistHandler())
-      server.middlewares.use(HALO_STT_PATH, sttHandler())
+      mount(server.middlewares, attachRelay(server.httpServer as HttpServer, log), log)
     },
   }
 }

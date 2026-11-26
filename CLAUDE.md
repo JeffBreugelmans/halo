@@ -20,16 +20,27 @@ Track 4, AI Assistants & Work). Mode 9 `halo`: five world-locked icons around
 the monitor (chat left, site right, repo / spark / events above). Facing one
 opens a head-locked card; an unseen item draws an edge arrow toward its icon.
 Chat cards get a Claude summary and drafts; hold to talk sends speech to Claude.
-The events card is a keep/skip queue. Nod = yes, shake = no. All sources are
-scripted mocks (haloSources.ts); `/notify?slot=` is the plug for real ones.
+The events card is a keep/skip queue. Nod = yes, shake = no. Sources are
+scripted mocks (haloSources.ts) plus live ones through server/hub.ts:
+`POST /halo/ask` holds the request until Jeff answers (used by
+scripts/halo-hook.mjs, the Claude Code hook), and server/discord.ts polls a
+channel for the events slot when `DISCORD_BOT_TOKEN` and
+`DISCORD_EVENTS_CHANNEL_ID` are set (setup in README). Items reach the tracker
+as `haloItem` / `haloGone` over the relay; the tracker fetches `/halo/items`
+when the link opens and POSTs `/halo/outcome` when Jeff resolves a live item.
+A slot with a live source gets no mock items. `/notify?slot=` is fire-and-forget.
 
 - **Keys** go in `.env.local` (git-ignored by `*.local`): `ANTHROPIC_API_KEY`,
   `OPENAI_API_KEY`; optional `HALO_MODEL` (default `claude-opus-5-5`),
   `HALO_STT_MODEL` (default `whisper-1`), `HALO_STT_LANG`. Without them the
   endpoints answer 503 `{offline:true}` and the cards use the mocks' fallbacks.
-- **Verified here:** `npm test` (113 tests incl. halo, gestures, routing, server),
-  typecheck, build, and the endpoints on a real dev server (assist and stt 503
-  offline, `/notify?slot=repo` delivered).
+- **Verified here:** `npm test` (134 tests incl. halo, gestures, routing,
+  server, hub, Discord with a fake API, the hook mapping), typecheck, build,
+  and on a real dev server: assist and stt 503 offline, `/notify?slot=repo`
+  delivered, and the hook end to end (hook → `/halo/ask` → a stand-in tracker
+  on the relay → `/halo/outcome` → `{"behavior":"allow"}` on stdout).
+- **Not run against the real thing:** Discord (no token here) and a real
+  Claude Code session using the hook.
 - **Not run yet:** `npm run smoke` (no Chrome in the cloud session; halo
   checks were added to it), any browser run of halo, and anything on the glasses.
 - **Unverified on device:**
@@ -190,6 +201,9 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `src/tracker/haloSources.ts` | `SLOTS`, the scripted demo `SCRIPT`, `followUp`, `MockFeed` |
 | `src/tracker/gesture.ts` | `HeadGestures`: nod / shake from yaw + pitch (out and back within 1 s) |
 | `server/halo.ts` | `/halo/assist` (Claude, loopback only) and `/halo/stt` (OpenAI speech to text; PCM wrapped as WAV) |
+| `server/hub.ts` | `HaloHub` for live items; `/halo/ask` (blocking, LAN), `/halo/outcome` and `/halo/items` (loopback) |
+| `server/discord.ts` | Discord REST polling source for the events slot; keep/skip → reactions, spoken reply → reply |
+| `scripts/halo-hook.mjs` | Claude Code PermissionRequest / Stop hook that asks on the glasses; example config in docs/claude-code-hooks.example.json |
 | `src/tracker/main.ts` | Tracker page: loop, sim head, overlay (head cursor, targets, footprint), map/doc stage, HUD preview, wall map, settings, input routing |
 | `src/glasses/main.ts` | Thin client; forwards taps with their source (ring / left / right) |
 | `src/g2/display.ts`, `src/g2/input.ts` | Copied from headgames (rules inside). Local changes: `push()` returns `'ok' \| 'same' \| 'busy' \| 'fail'`; `inputSource()` |

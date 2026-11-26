@@ -31,7 +31,9 @@ Hackathon track: **AI Assistants & Work** (Claude).
   - Nod and shake detection from the webcam pose ([src/tracker/gesture.ts](src/tracker/gesture.ts)).
   - Claude summaries and reply drafts, and speech to text, on the laptop's own server ([server/halo.ts](server/halo.ts)).
   - Hold-to-talk with the glasses microphone ([src/glasses/main.ts](src/glasses/main.ts)).
-  - `/notify?slot=` for real sources.
+  - Live sources whose answers go back where they came from ([server/hub.ts](server/hub.ts)):
+    a blocking `/halo/ask` endpoint, a Claude Code hook ([scripts/halo-hook.mjs](scripts/halo-hook.mjs))
+    and a Discord bot for event suggestions ([server/discord.ts](server/discord.ts)).
 
 ## How it works
 
@@ -42,7 +44,8 @@ webcam → head pose → which icon you face ──relay──▶ thin client: p
          │
 laptop dev server: /halo/assist → Claude      (API keys stay here, never on the phone)
                    /halo/stt    → speech to text
-                   /notify?slot=repo          ← real sources (a Claude Code hook, a bot, CI)
+                   /halo/ask    ← live sources wait here for your answer (Claude Code hook, Spark job)
+                   Discord      ← polls a channel; keep / skip / reply go back as reactions and replies
 ```
 
 - **Claude** reads every chat item when it arrives and returns a summary of
@@ -52,14 +55,9 @@ laptop dev server: /halo/assist → Claude      (API keys stay here, never on th
   at low effort (it is a glance), with structured JSON output.
 - **Queue slots** (event suggestions) need no AI: one suggestion at a time,
   keep or skip.
-- **Sources.** For the demo, all five slots are scripted mocks with a timeline,
-  so it runs without accounts. Any real source can post an item into a slot:
-
-  ```bash
-  curl -d "tests pass, open a PR?" "localhost:4173/notify?from=Claude%20Code&slot=repo"
-  ```
-
-  Slot ids: `chat`, `web`, `repo`, `spark`, `events`.
+- **Sources.** Out of the box all five slots are scripted mocks with a
+  timeline, so the demo runs without accounts. Live sources sit beside them,
+  and a slot with a live source stops getting mock items. See "Live sources".
 
 ## Running
 
@@ -96,6 +94,74 @@ and drafts, and typed text stands in for speech.
 | next demo item / restart the demo | - | N / R |
 | exit | double-tap | - |
 
+## Live sources
+
+Slot ids: `chat`, `web`, `repo`, `spark`, `events`.
+
+### Ask and wait: `/halo/ask`
+
+Anything that can make an HTTP request can put a question on the glasses and
+wait for the answer. The request is held until you act on the card:
+
+```bash
+curl -s -d '{"slot":"spark","from":"DGX Spark","text":"Loss plateaued at 1.82. Keep training?","choices":["Keep going","Stop"]}' \
+  localhost:4173/halo/ask
+# → {"outcome":{"do":"send","text":"Stop"}}     or {"outcome":{"do":"skip"}} if you dismissed it
+# → {"outcome":null,"why":"timeout"}            after waitSec (default 300, max 590)
+# → {"outcome":null,"why":"no tracker open"}    at once, with status 503
+```
+
+With `choices`, the card offers exactly those answers. Holding to talk still
+works: if your words pick a choice ("yes, keep going") the card selects it,
+otherwise your own words become the answer. If the asker gives up, the card
+goes away. `/notify?slot=` is the fire-and-forget version.
+
+### Claude Code on the glasses
+
+[scripts/halo-hook.mjs](scripts/halo-hook.mjs) is a Claude Code hook with no
+dependencies. Permission prompts land in the repo slot as **Allow / Deny**;
+saying something else denies and hands Claude your words. When Claude stops,
+its last message lands there with **Done**; say what to do next and Claude
+carries on. Skip, a timeout or a closed tracker change nothing: Claude Code
+shows its normal prompt in the terminal.
+
+1. Keep `npm run dev` and the tracker open.
+2. Copy the `hooks` block from [docs/claude-code-hooks.example.json](docs/claude-code-hooks.example.json)
+   into the `.claude/settings.json` of the project you work on (or
+   `~/.claude/settings.json`), with the real path to `halo-hook.mjs`.
+   Leave out the `Stop` entry if you only want permission prompts.
+3. Optional environment: `HALO_URL` (default `http://localhost:4173`),
+   `HALO_SLOT` (default `repo`), `HALO_WAIT_SEC` (default 300; keep it under
+   the hook's `timeout`).
+
+### Discord event suggestions
+
+The events slot can read a Discord channel instead of the mock list. Each new
+message (or embed) becomes a card; keep and skip add a ✅ or ❌ reaction to
+that message, and a spoken reply posts a reply to it. Messages the bot has
+already reacted to are not shown again.
+
+1. In the [Discord Developer Portal](https://discord.com/developers/applications),
+   create an application and add a bot to it.
+2. Under **Bot**, copy the token and switch on **Message Content Intent**.
+3. Invite the bot to your server (OAuth2 → URL Generator, scope `bot`) with
+   **View Channel**, **Read Message History**, **Add Reactions** and
+   **Send Messages**.
+4. In Discord, turn on Developer Mode (Settings → Advanced), right-click the
+   channel and **Copy Channel ID**.
+5. Add to `.env.local` and restart `npm run dev`:
+
+   ```
+   DISCORD_BOT_TOKEN=...
+   DISCORD_EVENTS_CHANNEL_ID=...
+   # optional: DISCORD_KEEP_EMOJI=✅  DISCORD_SKIP_EMOJI=❌  DISCORD_LOOKBACK_HOURS=48
+   #           DISCORD_POLL_SEC=5    DISCORD_SLOT=events
+   ```
+
+The dev server log says `discord: signed in as …` when it works, or what is
+wrong (token, channel, permissions). Without these variables the slot keeps
+its mock suggestions.
+
 ## Without glasses
 
 Press **M** for the simulated head (the mouse is where you look) and open
@@ -107,8 +173,13 @@ side panel shows the exact frame the glasses would get. `npm test` and
 
 - API keys never leave the laptop. `/halo/assist` answers only the laptop
   itself.
-- Nothing is sent anywhere on its own. A reply goes out only when you tap,
-  nod or pick it. In this build "sent" reaches the mock source, which reports
-  back.
-- The dev server is for a network you trust: `/notify` and `/halo/stt` accept
-  requests from the LAN, so that the phone can reach them.
+- Nothing is sent anywhere on its own. A reply, a reaction or a permission
+  goes out only when you tap, nod or pick it. Mock items report back to the
+  mock source; live items go back to their source.
+- The Claude Code hook can only answer a prompt you answered on the glasses.
+  Anything else leaves Claude Code's own prompt in place.
+- Discord replies are posted with mentions switched off.
+- The dev server is for a network you trust: `/notify`, `/halo/ask` and
+  `/halo/stt` accept requests from the LAN, so that the phone and the Spark
+  can reach them. `/halo/assist`, `/halo/outcome` and `/halo/items` answer
+  the laptop only.

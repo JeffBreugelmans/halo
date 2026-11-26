@@ -67,6 +67,8 @@ interface ItemState {
   history: { who: 'you' | 'claude'; text: string }[]
   /** Last thing Jeff said about it, for the card. */
   lastYou?: string
+  /** Items with fixed choices: what his last words picked (a choice, or his own words). */
+  picked?: string
 }
 
 export interface SlotView {
@@ -96,6 +98,9 @@ export class Halo {
   private anchors = new Map<string, Vec3>()
   /** The item whose card was open most recently, so typed or late speech still lands on it. */
   private lastOpen: { id: string; at: number } | null = null
+
+  /** Called when Jeff resolves an item, so a live source hears back. */
+  onResolve: ((item: HaloItem, o: Outcome) => void) | null = null
 
   constructor(private assist: AssistFn, public feed: MockFeed | null = null, readonly slots: SlotDef[] = SLOTS) {
     for (const s of slots) this.queue.set(s.id, [])
@@ -135,11 +140,27 @@ export class Halo {
   /** A new item for a slot (mock feed or /notify). Chat items get a Claude brief right away. */
   add(item: HaloItem) {
     const q = this.queue.get(item.slot)
-    if (!q) return
+    if (!q || this.find(item.id)) return
     const st: ItemState = { item, history: [], brief: { summary: '', say: '', drafts: [], busy: false, by: 'none' } }
     q.push(st)
     this.note(item.at, item.slot, `${item.from}: ${item.text}`)
     if (this.kind(item.slot) === 'chat') void this.ask(st, 'brief')
+  }
+
+  /** Take an item off (its source gave up or it was answered elsewhere). */
+  remove(id: string, now: number, why = ''): boolean {
+    for (const [slot, q] of this.queue) {
+      const i = q.findIndex(s => s.item.id === id)
+      if (i < 0) continue
+      const [st] = q.splice(i, 1)
+      this.seen.delete(id)
+      if (this.talking?.id === id) this.talking = null
+      if (this.transcribing === id) this.transcribing = null
+      if (this.focus.focused === slot && i === 0) this.toast = { text: why ? `gone: ${why}` : 'gone', until: now + TOAST_MS }
+      this.note(now, slot, `gone${why ? ` (${why})` : ''}: ${st.item.from}`)
+      return true
+    }
+    return false
   }
 
   /** Feed the mock source's due items in (call once per frame). */
@@ -182,8 +203,16 @@ export class Halo {
     const st = this.current(), def = this.open
     if (!st || !def) return []
     if (def.kind === 'queue') return [{ label: 'keep', outcome: { do: 'approve' } }, { label: 'skip', outcome: { do: 'skip' } }]
+    const send = (d: string) => ({ label: d, outcome: { do: 'send', text: d } as Outcome })
+    const dismiss = { label: 'dismiss', outcome: { do: 'skip' } as Outcome }
+    const choices = st.item.choices
+    if (choices?.length) {
+      // The source's own answers; what he said goes first (it may be one of them).
+      const list = st.picked ? [st.picked, ...choices.filter(c => c !== st.picked)] : choices
+      return [...list.map(send), dismiss]
+    }
     const drafts = st.brief.drafts.length ? st.brief.drafts : st.item.fallback?.drafts ?? []
-    return [...drafts.map(d => ({ label: d, outcome: { do: 'send', text: d } as Outcome })), { label: 'dismiss', outcome: { do: 'skip' } }]
+    return [...drafts.map(send), dismiss]
   }
 
   selected(): number {
@@ -232,6 +261,7 @@ export class Halo {
     this.toast = { text: o.do === 'send' ? `sent to ${st.item.from}` : `${what}: ${firstWords(st.item.text)}`, until: now + TOAST_MS }
     this.note(now, def.id, `${what} (${st.item.from})`)
     this.feed?.report(st.item, o, now)
+    this.onResolve?.(st.item, o)
   }
 
   // ── Talking to Claude ─────────────────────────────────────────────────────
@@ -280,9 +310,15 @@ export class Halo {
     st.brief.busy = true
     const r = await this.assist({
       kind, slot: def?.label ?? st.item.slot, role: def?.role ?? '', from: st.item.from,
-      text: st.item.text, history: st.history.slice(0, -1), utterance,
+      text: st.item.text, history: kind === 'talk' ? st.history.slice(0, -1) : st.history, utterance,
+      choices: st.item.choices,
     }).catch(e => ({ error: String(e) }))
     st.brief.busy = false
+    const choices = st.item.choices
+    if (kind === 'talk' && utterance && choices?.length) {
+      const first = 'summary' in r ? r.drafts[0] : undefined
+      st.picked = matchChoice(first ?? utterance, choices) ?? matchChoice(utterance, choices) ?? first ?? utterance
+    }
     if ('summary' in r) {
       st.brief = { ...r, busy: false, by: 'claude' }
       if (r.say) st.history.push({ who: 'claude', text: r.say })
@@ -430,6 +466,19 @@ export class Halo {
   static fits(items: HudItem[]): boolean {
     return items.every(i => (i.align === 'left' ? i.x + textWidth(i.text) : i.x + textWidth(i.text) / 2) <= SCREEN_W)
   }
+}
+
+/**
+ * Which fixed choice some words pick: an exact match ignoring case, or the one
+ * choice named as a whole word ("yes, allow it" → Allow). Null when none or
+ * several are named.
+ */
+export function matchChoice(words: string, choices: string[]): string | null {
+  const w = words.trim().toLowerCase()
+  const exact = choices.find(c => c.toLowerCase() === w)
+  if (exact) return exact
+  const named = choices.filter(c => new RegExp(`\\b${c.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(w))
+  return named.length === 1 ? named[0] : null
 }
 
 function firstWords(text: string, n = 4): string {

@@ -227,11 +227,11 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   hints stay on the display centre. Not yet tried on the glasses.
 - **Arrange icons (2026-11-26, Jeff asked for it):** A (or the side panel) starts
   arrange mode: no cards open; the icon in the box is caught; hold grabs it and
-  it follows the sight line (hudRay through  → , so
-  it stays on the screen plane); release, or a tap if no release arrives, drops
-  it; a tap with nothing held finishes. Saved as  (slot →
-  [x, y] cm), applied over the default layout in ; "reset icon
-  positions" clears them. Routing gives arrange mode priority for hold, click
+  it follows the sight line (`hudRay` through `halo.sight`, then
+  `hitScreenPlane`, so it stays on the screen plane); release, or a tap if no
+  release arrives, drops it; a tap with nothing held finishes. Saved as
+  `settings.haloIcons` (slot → [x, y] cm), applied over the default layout in
+  `layout()`; "reset icon positions" clears them. Routing gives arrange mode priority for hold, click
   and swipes (swipes do nothing). Not yet tried on the glasses; ring hold
   events are unverified.
 - **Icon layout (2026-11-25):** a rectangle like the app icon: chat / site at

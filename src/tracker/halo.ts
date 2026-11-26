@@ -61,6 +61,30 @@ export type AssistFn = (r: AssistRequest) => Promise<AssistResult | { offline: t
 export const HIT_DEG = 5
 const HIT_Y_RATIO = 0.6
 
+/**
+ * The open zone's four corners. ┌ ┐ └ ┘ are box drawing, the same Unicode block
+ * as the device-confirmed ─, and pretext measures them 20 px like ─ (a glyph the
+ * font lacks measures 4 px), but they are NOT confirmed on the device yet. If
+ * they show as tofu, set ZONE_CORNERS = false: the zone falls back to "[" "]".
+ */
+const ZONE_CORNERS = true
+const CORNER = { tl: '┌', tr: '┐', bl: '└', br: '┘' } as const
+
+/** Marks for the open zone `box` around the gaze point, drawn under everything else. */
+export function zoneMarks(box: { x: number; y: number }): HudItem[] {
+  const x0 = GAZE.x - box.x, x1 = GAZE.x + box.x
+  if (!ZONE_CORNERS) return [{ x: x0, y: GAZE.y, text: '[' }, { x: x1, y: GAZE.y, text: ']' }]
+  // Keep the corners on text rows: above the hint row, and not past the top.
+  const clampY = (y: number) => Math.max(rowY(0), Math.min(rowY(HINT_ROW - 1), y))
+  const y0 = clampY(GAZE.y - box.y), y1 = clampY(GAZE.y + box.y)
+  return [
+    { x: x0, y: y0, text: CORNER.tl, align: 'left' },
+    { x: x1 - textWidth(CORNER.tr), y: y0, text: CORNER.tr, align: 'left' },
+    { x: x0, y: y1, text: CORNER.bl, align: 'left' },
+    { x: x1 - textWidth(CORNER.br), y: y1, text: CORNER.br, align: 'left' },
+  ]
+}
+
 /** "• • · · ·": how much of the hold has passed, in confirmed glyphs only. */
 export function holdBar(frac: number): string {
   const k = Math.max(0, Math.min(HOLD_STEPS, Math.floor(frac * HOLD_STEPS)))
@@ -766,16 +790,16 @@ export class Halo {
   }
 
   /**
-   * Icons plus the two cues for opening one: the open zone as "[" and "]" at the
-   * gaze row while an icon is near, and a bar under the icon that fills while it
-   * is held there. The brackets go first so an icon wins a crowded row
-   * (composeFrame drops the earlier item).
+   * Icons plus the two cues for opening one: the open zone as a box of four
+   * corners (zoneMarks) while an icon is near, and a bar under the icon that
+   * fills while it is held there. The corners go first so an icon wins a crowded
+   * row (composeFrame drops the earlier item).
    */
   private cues(icons: { def: SlotDef; at: { x: number; y: number } | null }[], box: { x: number; y: number },
     hold: { id: string; frac: number } | null): HudItem[] {
     const items: HudItem[] = []
     const close = icons.some(i => i.at && Math.abs(i.at.x - GAZE.x) <= box.x * APPROACH && Math.abs(i.at.y - GAZE.y) <= box.y * APPROACH)
-    if (close || hold) items.push({ x: GAZE.x - box.x, y: GAZE.y, text: '[' }, { x: GAZE.x + box.x, y: GAZE.y, text: ']' })
+    if (close || hold) items.push(...zoneMarks(box))
     items.push(...this.iconItems(icons))
     const at = hold && icons.find(i => i.def.id === hold.id)?.at
     if (hold && at) items.push({ x: at.x, y: at.y + LINE_H, text: holdBar(hold.frac), clip: true })

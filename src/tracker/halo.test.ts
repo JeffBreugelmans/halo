@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { normalize, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec3 } from '../shared/math'
-import { GLYPH, composeFrame } from '../shared/hud'
+import { GLYPH, composeFrame, layoutFrame } from '../shared/hud'
 import type { AssistRequest } from '../shared/protocol'
 import { screenPoint, type HudModel, type ScreenSetup } from './geometry'
 import { DWELL_MS, GESTURE_AFTER_MS, HIT_DEG, Halo, PAUSE_MS, hitBox, holdBar, queueWord, RELEASE_MS, SEEN_MS, SEND_GRACE_MS, SPLASH_MS, UNDO_MS, localRevise, matchChoice, reviseStyle, type AssistFn } from './halo'
@@ -84,19 +84,29 @@ describe('halo open zone', () => {
     expect(run(tight, shortOf(tight, 'chat', 4), 0, DWELL_MS + 100)).not.toContain('Maya')
   })
 
-  it('shows the zone as brackets near an icon, and a bar under it that fills during the hold', () => {
+  it('shows the zone as a box of four corners near an icon, and a bar under it that fills during the hold', () => {
     const h = setup()
     h.add(item('chat'))
-    // Working on the laptop: no brackets, nothing to fill.
+    // Working on the laptop: no box, nothing to fill.
     const idle = run(h, laptop(), 0, 200)
-    expect(idle).not.toMatch(/[[\]]/)
-    // Turned 2° short of the chat icon: inside the zone. Brackets, icon, empty bar...
+    expect(idle).not.toMatch(/[┌┐└┘]/)
+    // Turned 2° short of the chat icon: inside the zone. Box, icon, empty bar...
     const pose = shortOf(h, 'chat', 2)
     const start = run(h, pose, 300, 300)
-    expect(start).toContain('[')
-    expect(start).toContain(']')
-    expect(start).toContain(`${GLYPH.dot} chat 1`)
-    expect(start).toContain(holdBar(0))
+    const rows = start.split('\n')
+    const top = rows.findIndex(r => r.includes('┌')), bottom = rows.findIndex(r => r.includes('└'))
+    const icon = rows.findIndex(r => r.includes(`${GLYPH.dot} chat 1`))
+    expect(rows[top]).toMatch(/┌\s+┐/)
+    expect(rows[bottom]).toMatch(/└\s+┘/)
+    expect(top).toBeLessThan(icon)
+    expect(bottom).toBeGreaterThan(icon + 1) // the bar's row (icon + 1) sits inside the box
+    expect(rows[icon + 1]).toContain(holdBar(0))
+    // The box is the zone: ±5° sideways at a 25° FOV is ±114 px.
+    const box = hitBox(hud, HIT_DEG)
+    const glyphs = layoutFrame(start)
+    const tl = glyphs.find(g => g.ch === '┌')!, tr = glyphs.find(g => g.ch === '┐')!
+    expect(tr.x - tl.x).toBeGreaterThan(box.x * 2 - 40)
+    expect(tr.x - tl.x).toBeLessThan(box.x * 2 + 10)
     // ...that fills (row under the icon), then the card opens.
     expect(run(h, pose, 350, 800)).toContain(holdBar(500 / DWELL_MS))
     expect(run(h, pose, 300 + DWELL_MS * 0.6 + 50, 300 + DWELL_MS + 50)).toContain('Maya')

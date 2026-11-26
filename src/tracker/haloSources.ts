@@ -177,19 +177,26 @@ export const SCRIPTS: DemoScript[] = [
 
 export const scriptById = (id: string | undefined): DemoScript => SCRIPTS.find(s => s.id === id) ?? SCRIPTS[0]
 
-/** Follow-ups a mock source sends after an outcome, to keep the demo alive. */
+const FOLLOW_PR = 'Opened the pull request. CI is green and one reviewer is assigned. Want me to watch it and fix review comments?'
+const FOLLOW_MAYA = 'Great, see you then. Should I bring the second pair of glasses?'
+
+/**
+ * Follow-ups a mock source sends after an outcome, to keep the demo alive.
+ * Only once per thread: answering a follow-up sends nothing more (Nov 26: Maya's
+ * "second pair of glasses" came back after Jeff had answered it), and only
+ * Maya's chat gets one, not a live Telegram chat in the same slot.
+ */
 export function followUp(item: HaloItem, o: Outcome): (Omit<HaloItem, 'id' | 'at'> & { afterMs: number }) | null {
+  if (item.text === FOLLOW_PR || item.text === FOLLOW_MAYA) return null
   if (item.slot === 'repo' && o.do === 'send' && /pr|pull/i.test(o.text)) {
     return {
-      afterMs: 12000, slot: 'repo', from: 'spatialG2 agent',
-      text: 'Opened the pull request. CI is green and one reviewer is assigned. Want me to watch it and fix review comments?',
+      afterMs: 12000, slot: 'repo', from: 'spatialG2 agent', text: FOLLOW_PR,
       fallback: { summary: 'PR open, CI green. Watch it and fix review comments?', drafts: ['Yes, watch it', 'No, I will review it myself'] },
     }
   }
-  if (item.slot === 'chat' && o.do === 'send') {
+  if (item.slot === 'chat' && item.from === 'Maya' && o.do === 'send') {
     return {
-      afterMs: 15000, slot: 'chat', from: 'Maya',
-      text: 'Great, see you then. Should I bring the second pair of glasses?',
+      afterMs: 15000, slot: 'chat', from: 'Maya', text: FOLLOW_MAYA,
       fallback: { summary: 'Maya asks if she should bring the second glasses.', drafts: ['Yes please', 'No need, I have two'] },
     }
   }
@@ -239,6 +246,8 @@ export class MockFeed {
   }
 
   report(item: HaloItem, o: Outcome, now: number) {
+    // Live items (Telegram, Discord, Claude Code) are not the script's to answer.
+    if (item.live) return
     const f = this.script.followUps ? followUp(item, o) : null
     if (f) this.later.push({ ...this.make(f, now + f.afterMs), due: now + f.afterMs })
   }

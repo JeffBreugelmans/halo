@@ -429,6 +429,24 @@ describe('mock feed', () => {
     expect(followUp(repo, { do: 'send', text: 'Finish the away list first' })).toBeNull()
     expect(followUp(repo, { do: 'skip' })).toBeNull()
   })
+
+  it("asks Maya's follow-up once: not after answering it, and never for a live chat", () => {
+    const send = { do: 'send', text: 'Yes please' } as const
+    const maya = { id: 'm', slot: 'chat', from: 'Maya', text: 'Are we still on for Thursday?', at: 0 }
+    const second = followUp(maya, send)!
+    expect(second.text).toContain('second pair of glasses')
+    // Answering the follow-up asks nothing more (it came back on Nov 26).
+    expect(followUp({ ...second, id: 'm2', at: 0 }, send)).toBeNull()
+    // A real Telegram chat in the same slot gets no scripted Maya reply.
+    expect(followUp({ id: 't', slot: 'chat', from: 'Jeff', text: 'Hi!', at: 0 }, send)).toBeNull()
+    const f = new MockFeed()
+    f.script = { id: 't', label: 't', items: [], followUps: true } // only follow-ups can appear
+    f.restart(0)
+    f.report({ id: 't', slot: 'chat', from: 'Maya', text: 'Are we still on?', at: 0, live: 'telegram' }, send, 1000)
+    expect(f.due(60_000)).toEqual([])
+    f.report(maya, send, 1000) // the scripted Maya still gets hers
+    expect(f.due(60_000).map(i => i.text)).toEqual([second.text])
+  })
 })
 
 describe('head gestures', () => {

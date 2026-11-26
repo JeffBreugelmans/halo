@@ -33,6 +33,16 @@ hidden, and the box corners ┌ ┐ └ ┘ rendering (Jeff saw "the boxes").
 215 passing, `npm run smoke` 0 failures (it now also checks the hidden-tab
 pump), typecheck clean.
 
+**Thu 2026-11-26:** the branch was fast-forwarded to `claude/halo-pairing`
+(cloud work that morning: negated answers, public-repo prep, numbered replies,
+nod by shape + "nod once" setup step, look and grab, pairing by code). On the
+laptop: typecheck clean, 281 tests, build and build:web pass. `npm run smoke`
+failed 20 checks at first: the pairing code crashed the tracker on load
+(RelayLink's constructor calls onState before `link` exists; fixed in
+main.ts by declaring the pairing state first and a `linkReady` guard). After
+the fix smoke is 80/80. None of the morning's features have run on the
+glasses yet.
+
 **Built tonight, not yet tried on the glasses:** the sight point (open zone at
 the natural line of sight); the calibration midpoint prompts and the vertical
 line target; the rectangle layout was tried, the 4° zone and sight point weren't.

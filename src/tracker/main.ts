@@ -398,15 +398,11 @@ function loadNotes(): string {
 }
 
 // ── Relay ───────────────────────────────────────────────────────────────────
-
-const link = new RelayLink<ToTracker | Notify | HaloPush | FromPairing, ToGlasses | Gaze | PairRequest>('tracker', onGlassesMessage, s => {
-  if (s === 'open') { relayEverOpen = true; void fetchHaloItems() }
-  renderPairing()
-}, PREVIEW ? null : RELAY, pairToken.get)
-
-// ── Pairing ─────────────────────────────────────────────────────────────────
-// On the laptop the relay puts this page in `home` with no code. Hosted
-// elsewhere, or with HALO_PAIRING=on, it waits for the code the glasses show.
+// Pairing state is declared before the link: RelayLink's constructor connects
+// at once and reports 'connecting' (or 'closed' in preview) through onState
+// before `link` exists. Reading `link` or these lets from that first callback
+// threw "Cannot access before initialization" and stopped the whole tracker
+// (found by npm run smoke on the laptop, 2026-11-26).
 
 let relayEverOpen = false
 let pairState: 'home' | 'paired' | 'unpaired' | null = null
@@ -414,6 +410,17 @@ let pairMsg = ''
 let pairDismissed = false
 const PAIR_GRACE_MS = 4000
 const loadedAt = performance.now()
+let linkReady = false
+
+const link = new RelayLink<ToTracker | Notify | HaloPush | FromPairing, ToGlasses | Gaze | PairRequest>('tracker', onGlassesMessage, s => {
+  if (s === 'open') { relayEverOpen = true; void fetchHaloItems() }
+  if (linkReady) renderPairing()
+}, PREVIEW ? null : RELAY, pairToken.get)
+linkReady = true
+
+// ── Pairing ─────────────────────────────────────────────────────────────────
+// On the laptop the relay puts this page in `home` with no code. Hosted
+// elsewhere, or with HALO_PAIRING=on, it waits for the code the glasses show.
 
 function onPairing(m: FromPairing) {
   switch (m.t) {

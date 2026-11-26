@@ -224,7 +224,7 @@ export class Halo {
    * Arrange mode: `id` is the icon in the box (or being moved), `drag` while it
    * is held and follows the gaze, `at` where it would land.
    */
-  private arrange: { id: string | null; drag: boolean; at: Vec3 | null } | null = null
+  private arrange: { id: string | null; drag: boolean; at: Vec3 | null; from?: Vec3 } | null = null
   /** An icon was dropped in arrange mode: save its new place. */
   onArranged: ((id: string, at: Vec3) => void) | null = null
   /** The item whose card was open most recently, so typed or late speech still lands on it. */
@@ -340,7 +340,19 @@ export class Halo {
     if (!a.id) { this.toast = { text: 'look at an icon first, then hold', until: now + TOAST_MS }; return false }
     a.drag = true
     a.at = this.anchor(a.id)
+    a.from = a.at
     return true
+  }
+
+  /** Esc while holding: put the icon back where it was, saving nothing. */
+  dragCancel(now: number) {
+    const a = this.arrange
+    if (!a?.drag) return
+    a.drag = false
+    a.at = null
+    // Back where it started (layout() would agree: nothing was saved).
+    if (a.id && a.from) this.anchors.set(a.id, a.from)
+    this.toast = { text: 'move cancelled', until: now + TOAST_MS }
   }
 
   /** Release: drop the held icon where it is now. Its id, or null. */

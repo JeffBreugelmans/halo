@@ -1119,6 +1119,23 @@ describe('halo arrange', () => {
     expect(h.anchor('chat')).toEqual(home)
   })
 
+  it('Esc while holding puts the icon back and saves nothing', () => {
+    const h = setup()
+    const moved: string[] = []
+    h.onArranged = id => moved.push(id)
+    h.startArrange(0)
+    const home = h.anchor('chat')
+    run(h, lookAt(home), 0, 100)
+    h.dragStart(100)
+    run(h, lookAt([home[0] + 6, home[1], 0]), 150, 300)
+    expect(h.anchor('chat')[0]).toBeCloseTo(home[0] + 6, 1)
+    h.dragCancel(300)
+    expect(h.dragging).toBe(false)
+    expect(h.anchor('chat')).toEqual(home)
+    expect(moved).toEqual([])
+    expect(run(h, lookAt(home), 350, 400)).toContain('move cancelled')
+  })
+
   it('says to look at an icon first when nothing is in the box', () => {
     const h = setup()
     h.startArrange(0)

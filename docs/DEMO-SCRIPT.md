@@ -36,6 +36,9 @@ differences on camera:
   the take no longer needs the tracker window visible.
 - **Discord keep/skip are Halo Bot's own reactions** (a separate bot), which
   Confetti counts without any change on its side.
+- **Icons can be moved** (Nov 26): arrange mode (A) grabs an icon with a hold
+  and drops it where he looks, e.g. on a real object. New beat below: "Make
+  it yours".
 
 ## Beats
 
@@ -86,6 +89,29 @@ The tally in beat 10 becomes "12 answered · 3 spoken · 0 windows switched".
 The honest line adds "focus mode's busy stretch" to the scripted list (it is
 a timed window in the film, not real input detection), and "speech to text on
 my DGX Spark" to the live list.
+
+## Make it yours: put an icon on a real thing (Nov 26, 6 to 8 s)
+
+Jeff's favourite on the glasses: in arrange mode an icon can be grabbed and
+dropped anywhere, so it can sit on the real object it stands for. On the road
+the obvious one is **chat on the phone** lying beside the laptop (the chat
+slot is the phone's chat). At home, the **spark icon on the real DGX Spark**
+is even better; film that as a pickup for the LinkedIn cut.
+
+Best placed right after beat 2, while the five icons are fresh: "and they go
+where I want them". It needs 6 to 8 s from elsewhere: beat 9 (step away,
+16 s) or the optional pairing shot are the easiest to trim. Jeff decides.
+
+| Camera | HUD | Jeff does | VO or on screen |
+| --- | --- | --- | --- |
+| POV | "arrange icons", the box, "hold to move chat · tap when done" | Presses A on the laptop, looks at the chat icon | VO: "And they go where I want them." |
+| POV (+ A wide for the head turn) | "moving chat · let go to drop it"; ● chat slides across the desk | Holds the temple, turns to the phone, lets go when ● chat sits on it | VO: "Chat lives on my phone." GFX: "look, hold, let go" |
+| POV | ● chat 1 resting on the real phone; then its card | Taps (done), glances at the phone: the box catches it, the card opens | None |
+
+Set up before the take: move chat once in rehearsal so the drop spot is
+known, then "reset icon positions" (or R while arranging) so the take starts
+from the default rectangle. The POV shot needs the capture page lined up with
+the glasses (capture.html), or the icon won't visibly land on the phone.
 
 ## Pairing shot (Nov 26, 4 to 6 s, in beat 11)
 

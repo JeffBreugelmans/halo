@@ -1757,6 +1757,12 @@ document.addEventListener('keydown', e => {
     else if (halo.gesture(e.key === 'y' ? 'nod' : 'shake', now, true)) note(`halo: ${e.key === 'y' ? 'nod' : 'shake'} (key)`)
   }
   else if (mode === 'halo' && e.key === 'n') { const it = halo.feed?.skip(performance.now()); if (it) halo.add(it) }
+  // While arranging: R resets the icon positions, Esc cancels a move or finishes.
+  else if (mode === 'halo' && halo.arranging && e.key === 'r') resetIconPositions()
+  else if (mode === 'halo' && halo.arranging && e.key === 'Escape') {
+    if (halo.dragging) halo.dragCancel(performance.now())
+    else halo.endArrange(performance.now())
+  }
   else if (mode === 'halo' && e.key === 'r') restartHalo()
   else if (e.key === 'g') startTake()
   else if (e.key === 'k') saveHudStill()

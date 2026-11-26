@@ -231,9 +231,13 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   `hitScreenPlane`, so it stays on the screen plane); release, or a tap if no
   release arrives, drops it; a tap with nothing held finishes. Saved as
   `settings.haloIcons` (slot → [x, y] cm), applied over the default layout in
-  `layout()`; "reset icon positions" clears them. Routing gives arrange mode priority for hold, click
-  and swipes (swipes do nothing). Not yet tried on the glasses; ring hold
-  events are unverified.
+  `layout()`; "reset icon positions" clears them. Routing gives arrange mode
+  priority for hold, click and swipes (swipes do nothing). Keys while
+  arranging: R resets positions (outside arrange R still restarts the demo),
+  Esc cancels a move (`dragCancel`, back to `from`) or finishes, A toggles.
+  **Works on the glasses** (Nov 26): Jeff put icons on real objects around him
+  and wants it in the film (DEMO-SCRIPT "Make it yours"; at home: the spark
+  icon on the real DGX Spark). Ring hold events still unverified.
 - **Icon layout (2026-11-25):** a rectangle like the app icon: chat / site at
   mid height beside the screen, repo / events straight above them, level with
   spark, all `panelGapCm` out (top row 0.9 × gap above the top edge). Jeff found

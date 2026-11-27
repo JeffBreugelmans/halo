@@ -223,6 +223,15 @@ Setup for this timeline (TODO-JEFF.md, "Film"):
   every time he touches Blender and break the cues. The film uses the timed
   stretch instead.
 
+## Where the video goes
+
+The final cut (3 minutes or less) goes on **YouTube** first, and that one
+copy is linked everywhere else: the **DoraHacks Build** ("+ Video", and
+optionally embedded in the description) and the **Halo project website**
+(jeffxr.pages.dev/halo). Test recordings from Nov 27 on are for checking the
+takes, not the final version. The LinkedIn square cut (below) is a separate
+native upload.
+
 ## Voiceover changes
 
 Add, in order, to the long page's full read:

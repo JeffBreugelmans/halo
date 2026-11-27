@@ -250,7 +250,16 @@ restart `npm run dev`.
       the temple hold while you say "warmer".
 - [ ] Pick "demo video (4 min)" under Halo in the side panel; press **G**
       (or `curl -X POST $HALO_URL/halo/take` from the Spark) to start each take.
+- [ ] Test recordings first (from Fri Nov 27): try takes to check framing,
+      timing and the HUD capture. They don't have to be the final cut.
 - [ ] Shoot, edit to 3 minutes or less, and upload.
+- [ ] **Where the final video goes (all three):**
+      1. **YouTube** (public or unlisted): the one copy everything links to.
+      2. **DoraHacks Build:** the "+ Video" link, and optionally embedded in
+         the description.
+      3. **The Halo project website** (jeffxr.pages.dev/halo, the resume repo's
+         `site/src/raw/halo.html`): the same YouTube video. Not added yet; do
+         it once the final cut is up.
 - [ ] LinkedIn post (Tue Dec 1, 8 AM): while filming Saturday, grab the
       square-cut pickups in [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md),
       "LinkedIn short cut" (POV with the HUD at 50 % and centred, the nod
@@ -297,7 +306,9 @@ stills to the store.
 - [ ] The README says what existed before Nov 23 (it does: "What existed
       before the hackathon"). Check it still matches.
 - [ ] Short description, and pick Track 4 (AI Assistants & Work).
-- [ ] Demo video link.
+- [ ] Demo video: the YouTube link under "+ Video" on the Build (and
+      optionally embedded in the description). Same video on
+      jeffxr.pages.dev/halo (section 7, "Where the final video goes").
 - [ ] Optional: up to 5 Even Hub API feature requests (no yaw from the IMU,
       documented IMU units, axes and pace codes, a
       way to know the touch source on text events, and others from the

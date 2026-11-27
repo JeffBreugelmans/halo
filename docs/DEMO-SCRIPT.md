@@ -44,8 +44,8 @@ differences on camera:
   "keeping... swipe to cancel" for 1.5 s), finger swipe "skip" on FOSDEM.
   Keep the hand in the webcam's view, about chest height, not down at the
   keyboard. Finger swipes up and down move the ◆ like the ring: Halo works
-  with or without the ring (at the desk the webcam stands in for its swipes;
-  on the move the ring or temple is the input; hold to talk stays on the ring
+  with or without the ring (in Desk the webcam stands in for its swipes;
+  in Roam, on the move, the ring or temple is the input; hold to talk stays on the ring
   or temple). The rendered placeholder cut still shows a head shake; it gets
   re-rendered with the next round of changes.
 - **Icons can be moved** (Nov 26): arrange mode (A) grabs an icon with a hold
@@ -65,7 +65,7 @@ differences on camera:
 | 6 | 1:12-1:26 | Training run: hold and speak | Voice becomes a reply |
 | 7 | 1:26-1:38 | **Link the repo icon to Claude Code on the Spark** | Setting up a slot: pick a backend, one command, the icon lights up |
 | 8 | 1:38-2:04 | Live Claude Code agent on the Spark | A real remote agent waits for a nod, then takes spoken orders |
-| 9 | 2:04-2:20 | Step away, come back, clear two | Away list, nothing lost |
+| 9 | 2:04-2:20 | Step away (Roam), sit down (Desk: rows fly to their icons), clear two | Roam list, nothing lost; the switch to Desk |
 | 10 | 2:20-2:30 | The render finishes; tally | Focus kept |
 | 11 | 2:30-2:48 | How it works | Webcam head pose, relay, Claude, Whisper on the Spark, hooks |
 | 12 | 2:48-2:58 | Honest line, safety line, end card | What is live and what is scripted |
@@ -174,6 +174,26 @@ even when the page is localhost, so only show the SCR shot on the hosted page
 if it is up by then, or crop the address bar. In the honest line, pairing is
 live; per-user keys on the phone are the plan, not built.
 
+## Sit-down shot: Roam to Desk (Nov 27, 4 to 6 s, in beat 9 or opening beat 2)
+
+Jeff's idea: he walks through the room in the G2, the HUD shows Roam
+(every slot stacked, five rows), he sits at the desk, the webcam finds his
+face, and each row flies to where its icon lives: chat slides left, spark
+goes up, site goes right (as edge arrows "< chat", "^ spark", "site >" when
+the icon is outside the display). It shows the hand-off from "glance from
+anywhere" to "spatial at the desk" in one motion.
+
+| Camera | HUD | Jeff does | VO or on screen |
+| --- | --- | --- | --- |
+| POV through the lens (phone) | Roam, "roam · 3 waiting" | Walks in from behind the camera | None |
+| POV | rows fly out to their sides over 0.8 s, then the icons | Sits, faces the laptop | VO: "When I sit down, everything goes back to where it lives." |
+
+- "Stay in Roam" must be **unticked**, or the webcam is ignored and Halo
+  never switches to Desk. Stay out of the webcam's view while walking, or it switches early.
+- Best in beat 9 (coming back), where it replaces the plain return; it adds
+  no time. Rehearse with **L** on the laptop (Roam and Desk, plays the
+  hand-off both ways); "rows fly to icons (ms)" sets the speed, 0 = instant.
+
 ## Possible closing shot: look and grab (optional, if it works on the day)
 
 A 6 to 8 s beat after the tally, before the end card. POV over the laptop with
@@ -266,7 +286,7 @@ LinkedIn autoplays muted in the feed, so every beat has to read without sound:
 the captions carry the story and the VO is not used.
 
 What it leaves out, on purpose: the launch screen, the event picks, the site
-visitor, linking the repo icon, the away list and "how it works". They are
+visitor, linking the repo icon, the Roam list and "how it works". They are
 good in the 3-minute video but slow in a feed. The cut keeps the five moments
 a stranger understands in a second each.
 

@@ -3,7 +3,7 @@ import { normalize, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec
 import { GLYPH, composeFrame, layoutFrame } from '../shared/hud'
 import type { AssistRequest } from '../shared/protocol'
 import { screenPoint, type HudModel, type ScreenSetup } from './geometry'
-import { DWELL_MS, GESTURE_AFTER_MS, HIT_DEG, Halo, PAUSE_MS, hitBox, holdBar, queueWord, sightPoint, RELEASE_MS, SEEN_MS, SEND_GRACE_MS, SPLASH_MS, UNDO_MS, localRevise, matchChoice, pickNumber, reviseStyle, type AssistFn } from './halo'
+import { DWELL_MS, GESTURE_AFTER_MS, HANDOFF_MS, HANDOFF_STEP_MS, HIT_DEG, Halo, easeInOut, PAUSE_MS, hitBox, holdBar, queueWord, sightPoint, RELEASE_MS, SEEN_MS, SEND_GRACE_MS, SPLASH_MS, UNDO_MS, localRevise, matchChoice, pickNumber, reviseStyle, type AssistFn } from './halo'
 import { FILM_FOCUS, FILM_SCRIPT, MockFeed, SCRIPT, SCRIPTS, SLOTS, followUp, scriptById, type HaloItem } from './haloSources'
 import { HeadGestures } from './gesture'
 
@@ -356,10 +356,96 @@ describe('halo away list', () => {
     h.add(item('chat'))
     h.add({ id: 'r', slot: 'repo', from: 'spatialG2 agent', text: 'Open a PR?', at: 0 })
     const text = composeFrame(h.frame(null, hud, 0))
-    expect(text).toContain('away · 2 waiting')
+    expect(text).toContain('roam · 2 waiting')
     expect(text).toContain(`${GLYPH.diamond} chat  1  Maya:`)
     expect(text).toContain(`${GLYPH.dot} repo  1  spatialG2 agent: Open a PR?`)
     expect(text).toContain(`${GLYPH.mid} spark  nothing waiting`)
+  })
+})
+
+describe('halo hand-off between the away list and the icons', () => {
+  /** The item drawn for `label` in a frame (the row's "· site" or the arrow "site >"). */
+  const find = (items: { x: number; y: number; text: string }[], label: string) =>
+    items.find(i => new RegExp(`(^|\\s)${label}(\\s|$)`).test(i.text))
+
+  /** Away list until t = 500, then the face is found: the frames from 550 on, every 25 ms. */
+  function sitDown(h: Halo) {
+    for (let t = 0; t <= 500; t += 50) h.frame(null, hud, t)
+    const frames: { t: number; items: ReturnType<Halo['frame']> }[] = []
+    for (let t = 550; t <= 550 + HANDOFF_MS + 100; t += 25) frames.push({ t, items: h.frame(laptop(), hud, t) })
+    return frames
+  }
+
+  it('flies each row to its icon in a few eased steps when the face is found', () => {
+    const h = setup()
+    h.add(item('chat'))
+    h.add(item('web', { id: 'w', from: 'Visitor' }))
+    const frames = sitDown(h)
+    const during = frames.filter(f => f.t - 550 < HANDOFF_MS)
+    // No away-list header or card while flying: only the five slots.
+    for (const f of during) {
+      expect(composeFrame(f.items)).not.toContain('roam')
+      expect(f.items).toHaveLength(SLOTS.length)
+    }
+    // Stepped, so each glasses push shows a new position: about HANDOFF_MS / HANDOFF_STEP_MS of them.
+    const distinct = new Set(during.map(f => composeFrame(f.items)))
+    expect(distinct.size).toBe(Math.round(HANDOFF_MS / HANDOFF_STEP_MS))
+    // The site row (left, row 3) slides right toward its icon; spark goes up.
+    const site = during.map(f => find(f.items, 'site')!.x)
+    for (let i = 1; i < site.length; i++) expect(site[i]).toBeGreaterThanOrEqual(site[i - 1])
+    expect(site.at(-1)!).toBeGreaterThan(site[0] + 200)
+    const spark = during.map(f => find(f.items, 'spark')!.y)
+    expect(spark.at(-1)!).toBeLessThan(spark[0])
+    // Afterwards, exactly the frame the instant switch would draw.
+    const instant = setup()
+    instant.handoffMs = 0
+    instant.add(item('chat'))
+    instant.add(item('web', { id: 'w', from: 'Visitor' }))
+    const ref = sitDown(instant)
+    expect(composeFrame(frames.at(-1)!.items)).toBe(composeFrame(ref.at(-1)!.items))
+  })
+
+  it('switches at once with handoffMs 0 (the old behaviour)', () => {
+    const h = setup()
+    h.handoffMs = 0
+    h.add(item('web', { id: 'w', from: 'Visitor' }))
+    const first = sitDown(h)[0]
+    const text = composeFrame(first.items)
+    expect(text).toContain('site >')
+    expect(text).not.toContain('roam')
+  })
+
+  it('flies back into the stack when the face is lost, then shows the away list', () => {
+    const h = setup()
+    h.add(item('chat'))
+    let t = 0
+    for (; t <= 2000; t += 50) h.frame(laptop(), hud, t)
+    const lost = t
+    const first = h.frame(null, hud, lost)
+    expect(composeFrame(first)).not.toContain('roam')
+    expect(first).toHaveLength(SLOTS.length)
+    let text = ''
+    for (t = lost; t <= lost + HANDOFF_MS + 50; t += 25) text = composeFrame(h.frame(null, hud, t))
+    expect(text).toContain('roam · 1 waiting')
+  })
+
+  it('turns round from where the rows are when the face comes and goes mid-flight', () => {
+    // Mid-flight: lose the face. The next frame starts from the drawn positions, not from the icons.
+    const h2 = setup()
+    for (let t = 0; t <= 500; t += 50) h2.frame(null, hud, t)
+    let mid: ReturnType<Halo['frame']> = []
+    for (let t = 550; t <= 550 + HANDOFF_MS / 2; t += 25) mid = h2.frame(laptop(), hud, t)
+    const back = h2.frame(null, hud, 550 + HANDOFF_MS / 2 + 25)
+    const midSite = find(mid, 'site')!, backSite = find(back, 'site')!
+    expect(Math.abs(backSite.x - midSite.x)).toBeLessThan(30)
+  })
+
+  it('eases slow at both ends', () => {
+    expect(easeInOut(0)).toBe(0)
+    expect(easeInOut(1)).toBe(1)
+    expect(easeInOut(0.5)).toBeCloseTo(0.5, 5)
+    expect(easeInOut(0.1)).toBeLessThan(0.1)
+    expect(easeInOut(0.9)).toBeGreaterThan(0.9)
   })
 })
 

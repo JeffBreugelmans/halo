@@ -36,7 +36,7 @@ import type { City } from './cities'
 import { docHudItems, markdownToHtml, noteLines, termsIn, type DocGeom } from './doc'
 import { CALIB_POINTS, PoseHistory, glyphCentre, judgeCalibration, solveCalibration, type CalibSample } from './calib'
 import { route } from './routing'
-import { DWELL_MS, HIT_DEG, Halo, sightPoint, type AssistFn } from './halo'
+import { DWELL_MS, HANDOFF_MS, HIT_DEG, Halo, sightPoint, type AssistFn } from './halo'
 import { MockFeed, SCRIPTS, scriptById } from './haloSources'
 import { HeadGestures } from './gesture'
 import { NOD_MEASURE, NodDetector, nodConfig, tuneFromNod, type NodTune } from './nod'
@@ -108,7 +108,7 @@ interface Settings {
   haloOnboarded: boolean
   /** Halo focus mode: hold non-urgent items while he is busy on the laptop. */
   haloFocus: boolean
-  /** Halo without head tracking: the ring scrolls the away list. */
+  /** Halo stays in Roam (the stacked list, webcam ignored); unticked, Desk whenever the webcam sees a face. Key kept from "ring only" so saved setups keep working. */
   haloRingOnly: boolean
   /** Halo without head tracking: nod down / chin up from the glasses' IMU (ring still works). */
   haloImu: boolean
@@ -118,6 +118,8 @@ interface Settings {
   haloOpenDeg: number
   /** Halo: hold an icon in the open zone this long to open it (halo.ts DWELL_MS). */
   haloHoldMs: number
+  /** Halo: rows fly from the away list to their icons when the face is found, this long (halo.ts HANDOFF_MS); 0 = instant. */
+  haloHandoffMs: number
   /**
    * Halo: the natural line of sight relative to the head (halo.ts Sight), from
    * setup's "look at the middle of your screen" tap once the aim is measured.
@@ -165,6 +167,7 @@ const DEFAULTS: Settings = {
   haloCornerIcon: true,
   haloOpenDeg: HIT_DEG,
   haloHoldMs: DWELL_MS,
+  haloHandoffMs: HANDOFF_MS,
   haloSight: null,
   haloIcons: {},
   nodTune: null,
@@ -627,7 +630,7 @@ function onGlassesMessage(m: ToTracker | Notify | HaloPush | FromPairing) {
       if (!m.ok) note(`glasses corner icon ${iconState}`)
       break
     case 'imuState':
-      imuState = m.on ? (m.ok ? 'on, waiting for samples' : `unavailable${m.error ? `: ${m.error}` : ''}, ring only`) : 'off'
+      imuState = m.on ? (m.ok ? 'on, waiting for samples' : `unavailable${m.error ? `: ${m.error}` : ''}, ring input only`) : 'off'
       note(`glasses imu ${imuState}`)
       if (m.on && !m.ok) imuAsked = false
       break
@@ -1407,6 +1410,7 @@ function updateLayer() {
     halo.imuGestures = imuAsked && now - imuLastAt < 1500
     halo.hitDeg = settings.haloOpenDeg > 0 ? settings.haloOpenDeg : HIT_DEG
     halo.focus.dwellMs = settings.haloHoldMs >= 0 ? settings.haloHoldMs : DWELL_MS
+    halo.handoffMs = settings.haloHandoffMs >= 0 ? settings.haloHandoffMs : HANDOFF_MS
     halo.sight = sightPoint(hud, settings.haloSight)
     layer = halo.frame(settings.haloRingOnly ? null : pose, hud, now)
     grab.extension = (link.peers.pointer ?? 0) > 0
@@ -1718,7 +1722,7 @@ function renderPanel(now: number) {
 
 // ── Settings form ───────────────────────────────────────────────────────────
 
-const NUMERIC: (keyof Settings)[] = ['widthCm', 'cameraAboveTopCm', 'depthScale', 'hfovDeg', 'outsetCm', 'panelGapCm', 'leadMs', 'haloOpenDeg', 'haloHoldMs']
+const NUMERIC: (keyof Settings)[] = ['widthCm', 'cameraAboveTopCm', 'depthScale', 'hfovDeg', 'outsetCm', 'panelGapCm', 'leadMs', 'haloOpenDeg', 'haloHoldMs', 'haloHandoffMs']
 const BOOLEAN: (keyof Settings)[] = ['outline', 'status', 'smooth', 'footprint', 'sim', 'gestures', 'haloHands', 'haloFocus', 'haloRingOnly', 'haloImu', 'haloCornerIcon']
 
 function setBool(k: (typeof BOOLEAN)[number], v: boolean) {
@@ -1850,6 +1854,8 @@ document.addEventListener('keydown', e => {
   else if (mode === 'halo' && e.key === 'b') { halo.activity(performance.now()); note('halo: busy (B)') }
   else if (mode === 'halo' && e.key === 'u') { settings.haloOnboarded = false; restartHalo() }
   else if (mode === 'halo' && e.key === 'a') toggleArrange()
+  // L ("leave the desk"): stay in Roam on/off, so the Roam to Desk hand-off plays without walking away.
+  else if (mode === 'halo' && e.key === 'l') { setBool('haloRingOnly', !settings.haloRingOnly); note(`halo: ${settings.haloRingOnly ? 'Roam (stacked list)' : 'Desk (icons when the webcam sees you)'}`) }
   else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault()
     const dir = e.key === 'ArrowUp' ? -1 : 1

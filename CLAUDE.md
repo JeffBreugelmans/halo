@@ -196,8 +196,8 @@ formal"…) on hold rewrites the selected draft (assist kind `revise`,
 replies (2026-11-26): a chat card numbers its first `MAX_NUMBERED` (3)
 replies; a spoken "three" / "number 2" / "the first one" / "#3" moves the ◆
 there (`pickNumber`, local, no Claude) and "2, shorter" picks and revises;
-"to" / "too" / "for" count only alone or after "number". Ring-only
-(`haloRingOnly`, or no pose): the away list lists all slots, swipe and tap
+"to" / "too" / "for" count only alone or after "number". Roam (was "ring only"; setting key still
+`haloRingOnly`, or no pose): the stacked list lists all slots, swipe and tap
 open a pinned card with "back". Glasses-only gestures (`haloImu`, default on):
 without tracking the tracker asks the glasses for IMU samples (`imu` over the
 relay) and src/tracker/imuGesture.ts reads nod down = send / keep, chin up =
@@ -232,6 +232,22 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   on). Wording, Jeff Nov 27: Halo "works with or without the ring"; never
   "no ring needed" (Even Realities sells it). Unknown until tried: the
   thresholds, the extra GPU load next to the face model, false triggers.
+- **Hand-off (2026-11-27, Jeff's idea for a walk-in shot; not tried on the
+  glasses):** the switch between Roam (no face, or "stay in Roam") and Desk (the icons)
+  was already automatic on face found / lost, but instant. Now each
+  slot flies between its away-list row and its spatial spot (the icon if it
+  is on the display, else its edge arrow from `indicator`) over `HANDOFF_MS`
+  (800) in steps of `HANDOFF_STEP_MS` (130, about one sparse push each),
+  eased (`easeInOut`); back into the stack when the face is lost. halo.ts
+  `handoffFrame`, `drawnAt` (where each slot was last drawn, so a flip
+  mid-flight turns round from there), `view`. Only between away and icons:
+  not after splash, setup, arrange, a pinned card, or with a card open.
+  Setting `haloHandoffMs` ("rows fly to icons (ms)", 0 = instant). **L** in
+  halo toggles Roam / Desk, so the preview plays it without leaving the desk.
+  Names (Jeff, Nov 27): **Desk** = spatial icons with the webcam tracking,
+  **Roam** = the stacked list on the move; HUD header "roam · n waiting".
+  Unknown until the device: whether 6 steps read as motion at the real push
+  rate.
 - **Card icon (2026-11-27, not tried on the glasses):** Jeff asked for
   pixel-art icons instead of "· chat" labels floating in space. Checked
   against SDK 0.0.14: an image container's position is fixed when the page is
@@ -592,6 +608,7 @@ Space on the laptop acts like a tap.
 | pin / clear pins | P / C | — |
 | demo notification | N | — |
 | halo: focus mode / busy ping / setup again | W / B / U | hold skips setup |
+| halo: Roam / Desk (plays the hand-off) | L | — |
 | HUD still, 576×288 PNG (listing screenshots) | K | — |
 | hide side panel (filming) / fullscreen | H / F | — |
 | exit | — | double-tap |

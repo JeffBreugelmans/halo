@@ -32,8 +32,12 @@
  *           Asks and urgent items still get their arrow.
  *  revise   on a chat card, "shorter", "warmer", "more formal" rewrites the
  *           selected draft; it still only goes out on a tap or nod.
- *  ring     with no face (no camera, tracking lost) the away list lists every
+ *  roam     Roam (no face: no camera, tracking lost, or the Roam setting) lists every
  *           slot: swipe moves the ◆, tap pins that card open, "back" closes it.
+ *  handoff  Roam to Desk: when the face is found, each row flies to its icon (or to
+ *           the display edge toward it, as the arrow "< chat"), and back into the
+ *           stack when the face is lost: HANDOFF_MS in a few eased steps, so the
+ *           glasses' slow redraws still show each one. handoffMs = 0 switches at once.
  *  imu      the glasses' own IMU on that card (imuGesture.ts): a deliberate nod
  *           down sends after "sending..." (SEND_GRACE_MS, a tap cancels), a chin
  *           lift dismisses with "tap to undo" (UNDO_MS). Nothing is passed on
@@ -164,6 +168,25 @@ type Setup =
 /** A slot's backend, for the icons and the launch line. null: nothing fills it. */
 export interface SlotLink { source: string; state: 'connected' | 'waiting' | 'missing' }
 
+/**
+ * The hand-off between the away list and the icons (see "handoff" above).
+ * 800 ms in steps of about HANDOFF_STEP_MS: a sparse frame pushes in roughly
+ * 100 to 160 ms on the G2 (full-screen text is about 6 fps), so each step is
+ * one push and the motion reads as a move, not a blur the BLE link drops.
+ */
+export const HANDOFF_MS = 800
+export const HANDOFF_STEP_MS = 130
+
+/** Eased 0..1, slow at both ends. */
+export function easeInOut(t: number): number {
+  const u = Math.max(0, Math.min(1, t))
+  return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2
+}
+
+type Pt = { x: number; y: number }
+/** Where a slot is drawn in the spatial view: its icon, or its edge arrow when the icon is off the display. */
+interface Spot extends Pt { text: string }
+
 /** Card text width and rows. Row ROWS-1 is the status row. */
 const CARD_W = 540
 const LEFT = (SCREEN_W - CARD_W) / 2
@@ -264,6 +287,14 @@ export class Halo {
   private awaySel = 0
   private pinned: string | null = null
   private lastPose = false
+  /** Hand-off animation length (side panel: "rows fly to icons"); 0 = the instant switch. */
+  handoffMs = HANDOFF_MS
+  /** A hand-off in flight: 'in' = away list → icons (face found), 'out' = back. */
+  private handoff: { dir: 'in' | 'out'; start: number; from: Map<string, Pt> } | null = null
+  /** Where each slot was last drawn (row, icon, arrow, or mid-flight), centred: where a hand-off starts. */
+  private drawnAt = new Map<string, Pt>()
+  /** What the last frame showed: the away list, the icons, or anything else (card, setup...). */
+  private view: 'away' | 'icons' | 'other' = 'other'
   /** A glasses-IMU answer waiting out its cancel / undo line, already off its queue. */
   private later: { slot: string; st: ItemState; o: Outcome; until: number; hand?: boolean } | null = null
   /** IMU gestures are coming in from the glasses, so pinned cards say "nod down · chin up". */
@@ -962,10 +993,13 @@ export class Halo {
     this.iconSlot = null
     this.tick(now)
     this.lastPose = !!pose
-    if (this.splashUntil) return this.splashFrame()
-    if (this.setup) return this.setupFrame(pose, hud, now)
-    if (this.arrange) return this.arrangeFrame(pose, hud)
+    const was = this.view
+    this.view = 'other'
+    if (this.splashUntil) { this.handoff = null; return this.splashFrame() }
+    if (this.setup) { this.handoff = null; return this.setupFrame(pose, hud, now) }
+    if (this.arrange) { this.handoff = null; return this.arrangeFrame(pose, hud) }
     if (this.pinned) {
+      this.handoff = null
       // Ring-only: the pinned card stays open whatever the head does.
       this.focus.force(this.pinned, now)
       const st = this.current()
@@ -973,7 +1007,27 @@ export class Halo {
       if (st && this.focus.heldFor(now) >= SEEN_MS) this.seen.add(st.item.id)
       return this.card()
     }
-    if (!pose) { this.focus.update(null, now); return this.awayList() }
+    // The face came or went since the last frame: fly the rows to the icons, or back.
+    const want = pose ? 'icons' : 'away'
+    if (this.handoffMs > 0 && was !== 'other' && was !== want && !this.focus.focused) {
+      this.handoff = { dir: pose ? 'in' : 'out', start: now, from: new Map(this.drawnAt) }
+    }
+    if (this.handoff) {
+      const t = now - this.handoff.start
+      if (t >= this.handoffMs || this.handoffMs <= 0) this.handoff = null
+      else {
+        this.view = want
+        this.focus.update(null, now)
+        return this.handoffFrame(pose, hud, t)
+      }
+    }
+    if (!pose) {
+      this.focus.update(null, now)
+      this.view = 'away'
+      const items = this.awayList()
+      this.rows().forEach((r, id) => this.drawnAt.set(id, r))
+      return items
+    }
 
     const icons = this.slots.map(def => ({ def, at: projectToHud(pose, hud, this.anchor(def.id)) }))
     // Aiming is measured from the sight point (where he naturally looks), not the display centre.
@@ -996,6 +1050,8 @@ export class Halo {
     if (st) this.lastOpen = { id: st.item.id, at: now }
     if (st && this.focus.heldFor(now) >= SEEN_MS) this.seen.add(st.item.id)
     if (focused) return this.card()
+    this.view = 'icons'
+    for (const def of this.slots) this.drawnAt.set(def.id, this.spot(pose, hud, def))
 
     const p = this.focus.pending(now)
     const items = this.cues(icons, box, p && { id: p.id, frac: p.ms / this.focus.dwellMs })
@@ -1037,12 +1093,62 @@ export class Halo {
     const items: HudItem[] = []
     for (const { def, at } of icons) {
       if (!at) continue
-      const n = this.queue.get(def.id)?.length ?? 0
-      const linked = this.links.size === 0 || this.links.get(def.id)?.state === 'connected'
-      const text = this.flash.has(def.id) ? `${GLYPH.star} ${def.label} linked`
-        : n ? `${GLYPH.dot} ${def.label} ${n}`
-          : linked ? `${GLYPH.mid} ${def.label}` : `${GLYPH.cross} ${def.label}`
-      items.push({ x: at.x, y: at.y, text, clip: true })
+      items.push({ x: at.x, y: at.y, text: this.iconText(def), clip: true })
+    }
+    return items
+  }
+
+  private iconText(def: SlotDef): string {
+    const n = this.queue.get(def.id)?.length ?? 0
+    const linked = this.links.size === 0 || this.links.get(def.id)?.state === 'connected'
+    return this.flash.has(def.id) ? `${GLYPH.star} ${def.label} linked`
+      : n ? `${GLYPH.dot} ${def.label} ${n}`
+        : linked ? `${GLYPH.mid} ${def.label}` : `${GLYPH.cross} ${def.label}`
+  }
+
+  /** Where a slot sits in the spatial view: its icon when it is on the display, else its edge arrow ("< chat"). */
+  private spot(pose: Pose, hud: HudModel, def: SlotDef): Spot {
+    const edge = indicator(pose, hud, this.anchor(def.id), def.label)
+    if (!edge) {
+      const at = projectToHud(pose, hud, this.anchor(def.id))!
+      return { x: at.x, y: at.y, text: this.iconText(def) }
+    }
+    const w = textWidth(edge.text)
+    return { x: edge.align === 'left' ? edge.x + w / 2 : edge.x, y: edge.y, text: edge.text }
+  }
+
+  /** Each slot's away-list row as a centred point for its icon text, keyed by slot id. */
+  private rows(): Map<string, Pt> {
+    const out = new Map<string, Pt>()
+    this.slots.slice(0, HINT_ROW - 2).forEach((def, i) => {
+      out.set(def.id, { x: LEFT + textWidth(this.iconText(def)) / 2, y: rowY(i + 2) })
+    })
+    return out
+  }
+
+  /**
+   * A hand-off frame, `t` ms in: every slot's line between where it was drawn
+   * and where it goes, eased and stepped (HANDOFF_STEP_MS), so on the glasses
+   * the chat row slides left toward the chat icon, spark goes up, site goes
+   * right. 'in' flies to the icons (or their edge arrows), 'out' back to the rows.
+   */
+  private handoffFrame(pose: Pose | null, hud: HudModel, t: number): HudItem[] {
+    const h = this.handoff!
+    const steps = Math.max(1, Math.round(this.handoffMs / HANDOFF_STEP_MS))
+    const k = Math.min(steps - 1, Math.floor((t / this.handoffMs) * steps))
+    const e = easeInOut(k / steps)
+    const rows = this.rows()
+    const items: HudItem[] = []
+    for (const def of this.slots) {
+      const row = rows.get(def.id)
+      const to: Spot | null = h.dir === 'in'
+        ? (pose ? this.spot(pose, hud, def) : null)
+        : row ? { ...row, text: this.iconText(def) } : null
+      if (!to) continue
+      const from = h.from.get(def.id) ?? (h.dir === 'in' ? row : null) ?? to
+      const at = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e }
+      this.drawnAt.set(def.id, at)
+      items.push({ x: at.x, y: at.y, text: to.text, clip: true })
     }
     return items
   }
@@ -1197,7 +1303,7 @@ export class Halo {
   awayList(): HudItem[] {
     const views = this.views()
     const n = views.reduce((k, v) => k + v.pending, 0)
-    const items: HudItem[] = [{ x: GAZE.x, y: rowY(0), text: n ? `away ${GLYPH.mid} ${n} waiting` : `away ${GLYPH.mid} nothing waiting` }]
+    const items: HudItem[] = [{ x: GAZE.x, y: rowY(0), text: n ? `roam ${GLYPH.mid} ${n} waiting` : `roam ${GLYPH.mid} nothing waiting` }]
     views.slice(0, HINT_ROW - 2).forEach((v, i) => {
       const it = this.queue.get(v.def.id)![0]?.item
       const mark = i === this.awaySel ? GLYPH.diamond : v.pending ? GLYPH.dot : GLYPH.mid

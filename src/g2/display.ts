@@ -1,5 +1,6 @@
 /**
- * The glasses display: one full-screen text container, driven safely.
+ * The glasses display: one full-screen text container, driven safely, and
+ * optionally one fixed image container (showImage) for the Halo card's icon.
  *
  * Three rules, all learned on device:
  *
@@ -30,6 +31,9 @@
  */
 import {
   CreateStartUpPageContainer,
+  ImageContainerProperty,
+  ImageRawDataUpdate,
+  ImageRawDataUpdateResult,
   RebuildPageContainer,
   TextContainerProperty,
   TextContainerUpgrade,
@@ -39,6 +43,12 @@ import { SCREEN_W, SCREEN_H } from '../shared/hud'
 
 /** Why a push did or did not reach the glasses. */
 export type PushResult = 'ok' | 'same' | 'busy' | 'fail'
+
+/** A fixed image container beside the text one (the Halo card's corner icon). */
+export type ImageBox = { x: number; y: number; w: number; h: number }
+
+const IMAGE_ID = 2
+const IMAGE_NAME = 'icon'
 
 export type DisplayOptions = {
   containerId?: number
@@ -54,6 +64,8 @@ export class Display {
   private busy = false
   private onScreenLen = 0
   private lastPushed = ''
+  /** The image container this page has, once showImage() added it. */
+  private image: ImageBox | null = null
 
   createStatus = '-'
   pushOk = 0
@@ -74,8 +86,60 @@ export class Display {
       containerID: this.id, containerName: this.name,
       content,
       isEventCapture: 1,
+      // zOrderIndex goes on every container or on none (SDK rule); the image
+      // draws in front so a stray glyph can't cover it.
+      ...(this.image ? { zOrderIndex: 1 } : {}),
     })
   }
+
+  private imageContainer(b: ImageBox): ImageContainerProperty {
+    return new ImageContainerProperty({
+      xPosition: b.x, yPosition: b.y, width: b.w, height: b.h,
+      containerID: IMAGE_ID, containerName: IMAGE_NAME, zOrderIndex: 2,
+    })
+  }
+
+  /** The page has an image container (a resync takes it away again). */
+  get hasImage(): boolean { return this.image !== null }
+
+  /**
+   * Show an encoded image (PNG bytes) in a fixed image container at `box`.
+   * The first call rebuilds the page with the text container plus the image
+   * container (once per session; the text is put back as it was), later calls
+   * only send the new bitmap. One bridge call at a time, like push().
+   * Returns 'fail' with the reason in lastImageError.
+   */
+  async showImage(png: number[], box: ImageBox): Promise<'ok' | 'busy' | 'fail'> {
+    if (this.busy) return 'busy'
+    this.busy = true
+    try {
+      if (!this.image) {
+        this.image = box
+        const ok = await this.bridge.rebuildPageContainer(
+          new RebuildPageContainer({
+            containerTotalNum: 2,
+            textObject: [this.container(this.lastPushed)],
+            imageObject: [this.imageContainer(box)],
+          })
+        )
+        if (!ok) { this.image = null; this.lastImageError = 'rebuild refused'; return 'fail' }
+        this.onScreenLen = this.lastPushed.length
+      }
+      const r = ImageRawDataUpdateResult.normalize(await this.bridge.updateImageRawData(
+        new ImageRawDataUpdate({ containerID: IMAGE_ID, containerName: IMAGE_NAME, imageData: png })
+      ))
+      if (ImageRawDataUpdateResult.isSuccess(r)) { this.lastImageError = ''; return 'ok' }
+      this.lastImageError = String(r)
+      return 'fail'
+    } catch (e) {
+      this.lastImageError = String(e).slice(0, 80)
+      return 'fail'
+    } finally {
+      this.busy = false
+    }
+  }
+
+  lastImageError = ''
 
   /** Rule 1: create with a small seed, never with a full frame. */
   async create(seed = 'loading...'): Promise<number> {
@@ -129,6 +193,8 @@ export class Display {
     if (this.busy) return false
     this.busy = true
     try {
+      // Text only: an image container comes back on the next showImage().
+      this.image = null
       await this.bridge.rebuildPageContainer(
         new RebuildPageContainer({
           containerTotalNum: 1,

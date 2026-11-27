@@ -27,6 +27,7 @@ import { AudioInputSource, ImuReportPace, waitForEvenAppBridge, type EvenAppBrid
 import { Display } from '../g2/display'
 import { inputSource, normalize } from '../g2/input'
 import { composeFrame, rowY, SCREEN_W } from '../shared/hud'
+import { ICON_BOX, iconPng } from '../shared/icons'
 import { RelayLink, sessionStore } from '../shared/link'
 import { HALO_STT_PATH, type FromPairing, type GlassesInput, type InputSource, type PairRequest, type ToGlasses, type ToTracker } from '../shared/protocol'
 import '../ui.css'
@@ -61,6 +62,15 @@ let imuLastSent = 0
 let imuCount = 0
 /** At most this often to the tracker; the detector needs ~50 Hz, not every sample. */
 const IMU_MIN_GAP_MS = 15
+
+// Corner icon (halo: the open card's slot as pixel art, top right). Sent
+// through pump() like the mic. undefined = nothing to do; iconShown undefined
+// = not known (after a resync or coming back to the foreground).
+let iconWanted: string | null | undefined
+let iconShown: string | null | undefined = null
+let iconFails = 0
+/** After this many failures the image stays off until the page reloads. */
+const ICON_MAX_FAILS = 2
 
 const el = (id: string) => document.getElementById(id) as HTMLElement
 const log: string[] = []
@@ -191,6 +201,10 @@ function onMessage(m: ToGlasses | FromPairing) {
       imuWanted = { on: m.on, pace: m.pace ?? 500 }
       void pump()
       break
+    case 'icon':
+      iconWanted = m.slot
+      void pump()
+      break
   }
 }
 
@@ -199,9 +213,10 @@ async function pump() {
   if (pumping || !display) return
   pumping = true
   try {
-    while (pending || micWanted !== null || imuWanted !== null) {
+    while (pending || micWanted !== null || imuWanted !== null || iconWanted !== undefined) {
       if (micWanted !== null) { const on = micWanted; micWanted = null; await setMic(on); continue }
       if (imuWanted !== null) { const w = imuWanted; imuWanted = null; await setImu(w.on, w.pace); continue }
+      if (iconWanted !== undefined) { const s = iconWanted; iconWanted = undefined; await setIcon(s); continue }
       const f = pending!
       pending = null
       const t0 = performance.now()
@@ -239,6 +254,30 @@ async function setMic(on: boolean) {
   note(`mic closed: ${micBytes} B in ${secs.toFixed(1)} s`)
   void uploadSpeech(concat(micChunks))
   micChunks = []
+}
+
+/** The corner icon: one image update (the first also adds the container). */
+async function setIcon(slot: string | null) {
+  if (!display || slot === iconShown || iconFails >= ICON_MAX_FAILS) return
+  // Nothing to clear on a page that never had the image.
+  if (slot === null && !display.hasImage) { iconShown = null; return }
+  const r = await display.showImage(iconPng(slot), ICON_BOX)
+  // Another call (a foreground re-push or a resync) holds the bridge: try again shortly.
+  if (r === 'busy') { iconWanted ??= slot; await new Promise(res => setTimeout(res, 50)); return }
+  if (r === 'ok') { iconShown = slot; link.send({ t: 'iconState', slot, ok: true }); return }
+  iconFails++
+  iconShown = undefined
+  const off = iconFails >= ICON_MAX_FAILS
+  note(`icon ${slot ?? 'clear'} failed: ${display.lastImageError}${off ? ' (icons off)' : ''}`)
+  link.send({ t: 'iconState', slot, ok: false, error: display.lastImageError, off })
+}
+
+/** After a rebuild or a return to the foreground the image may be gone: send it again. */
+function iconAgain() {
+  if (iconShown === undefined || iconWanted !== undefined) return
+  const s = iconShown
+  iconShown = undefined
+  iconWanted = s
 }
 
 /** imuControl, one bridge call like any other. Its answer goes to the tracker, so a host without an IMU leaves halo on the ring. */
@@ -325,7 +364,7 @@ async function boot() {
         forward(ev.kind, inputSource(raw))
         return
       case 'foregroundEnter':
-        if (display) void display.push(lastText, true)
+        if (display) void display.push(lastText, true).then(() => { iconAgain(); void pump() })
         return
     }
   })
@@ -346,7 +385,7 @@ async function boot() {
 setInterval(() => {
   if (display && display.failStreak >= 4) {
     note('push failures — resyncing container')
-    void display.resync(lastText)
+    void display.resync(lastText).then(() => { iconAgain(); void pump() })
   }
 }, 1000)
 

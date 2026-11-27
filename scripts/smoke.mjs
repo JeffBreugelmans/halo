@@ -213,8 +213,13 @@ async function browserChecks(chromePath, outDir) {
 
     // Fake glasses: record every frame the tracker sends.
     const frames = []
+    const icons = []
     const gl = new WebSocket(`${WSB}/relay?role=glasses`)
-    gl.on('message', d => { const m = JSON.parse(d.toString()); if (m.t === 'frame') frames.push(m.text) })
+    gl.on('message', d => {
+      const m = JSON.parse(d.toString())
+      if (m.t === 'frame') frames.push(m.text)
+      if (m.t === 'icon') icons.push(m.slot)
+    })
     await new Promise(r => gl.once('open', r))
     const tap = (kind, source) => gl.send(JSON.stringify({ t: 'input', kind, source }))
     const frame = () => frames.at(-1) ?? ''
@@ -358,11 +363,13 @@ async function browserChecks(chromePath, outDir) {
     await look(HA.repo)
     ok(await frameMatches(f => f.includes('repo · smoke')), 'looking at the repo icon opens its card', JSON.stringify(frame()))
     ok(await frameMatches(f => f.includes('tests pass, open a PR?')), 'the card shows the item (no Claude key in smoke)')
+    ok(await until(() => icons.at(-1) === 'repo'), 'the open card asks the glasses for its corner icon', JSON.stringify(icons))
     await shot('halo-card')
     tap('click', 'unknown')
     ok(await frameMatches(f => f.includes('Nothing waiting.')), 'a tap acts on the card')
     await mouse(W / 2, H / 2)
     ok(await frameMatches(f => !f.includes('Nothing waiting.') && !f.includes('^ repo'), 3000), 'looking away closes the card; no arrow once handled')
+    ok(await until(() => icons.at(-1) === null), 'closing the card clears the corner icon', JSON.stringify(icons))
 
     // Hidden page (another tab in front): requestAnimationFrame stops, and the
     // camera-frame pump has to keep the glasses fed. The test pattern's counter

@@ -86,19 +86,25 @@ function relayUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${RELAY_PATH}?role=viewer`
 }
 
+/** Halo's corner icon (the open card's slot), drawn where the glasses' image container is. */
+let hudIcon: string | null = null
+
 function connect() {
   const ws = new WebSocket(relayUrl())
   stats.link = 'connecting'
   ws.onopen = () => { stats.link = 'open' }
   ws.onclose = () => { stats.link = 'closed'; setTimeout(connect, 1000) }
   ws.onmessage = ev => {
-    let m: { t?: string; seq?: number; text?: string; ok?: boolean; kind?: string; source?: string; tracker?: number; glasses?: number }
+    let m: { t?: string; seq?: number; text?: string; ok?: boolean; kind?: string; source?: string; tracker?: number; glasses?: number; slot?: string | null }
     try { m = JSON.parse(String(ev.data)) } catch { return }
     const now = performance.now()
     switch (m.t) {
       case 'frame':
         stats.frames++
         gate.onFrame(Number(m.seq) || 0, String(m.text ?? ''), now)
+        break
+      case 'icon':
+        hudIcon = typeof m.slot === 'string' ? m.slot : null
         break
       case 'shown':
         if (m.ok) stats.shown++
@@ -205,7 +211,7 @@ function draw() {
     ctx.drawImage(video, f.x, f.y, f.w, f.h)
     ctx.restore()
   }
-  drawHud(ctx, gate.text, hudRect(w, h, settings.place), settings.style)
+  drawHud(ctx, gate.text, hudRect(w, h, settings.place), settings.style, hudIcon)
 
   const now = performance.now()
   if (touch && now < touch.until) {
@@ -375,7 +381,7 @@ function saveStills() {
   const d = new Date()
   const hud = document.createElement('canvas')
   hud.width = SCREEN_W; hud.height = SCREEN_H
-  drawHudStill(hud.getContext('2d')!, gate.text)
+  drawHudStill(hud.getContext('2d')!, gate.text, false, hudIcon)
   download(hud, stillName(d, 'hud'))
   const r = wideCrop(canvas.width, canvas.height, hudRect(canvas.width, canvas.height, settings.place))
   const wide = document.createElement('canvas')

@@ -47,6 +47,12 @@ run `npm run smoke` on the laptop after pulling cloud work (no Chrome there).
 - Checks on `main`: typecheck clean, 286 tests, smoke 80/80, build and
   build:web pass.
 
+**New Fri Nov 27 (cloud):** the card icon, pixel art in the HUD's top
+right while a card is open (see "Card icon" below; try it first on the
+glasses, untick "card icon in the corner" if it misbehaves). 292 tests,
+typecheck, build and build:web pass; smoke's relay checks pass in the cloud,
+its browser checks (two new icon checks) need `npm run smoke` on the laptop.
+
 **Open, in order:** `.env.local` still has `HALO_PAIRING=on` (set back to
 `auto` with a full restart, or stay paired; check a reload keeps the pair);
 calibration numbers and world-mode corners; the panel gap Jeff likes (make it
@@ -192,6 +198,30 @@ match what the app renders on device (simulator export: 576×288 RGBA PNG).
 **K** in the tracker, **S** in capture.html and `npm run stills` (ffmpeg, from a
 recording) make them; TODO-JEFF.md lists the film beats to grab.
 
+- **Card icon (2026-11-27, not tried on the glasses):** Jeff asked for
+  pixel-art icons instead of "· chat" labels floating in space. Checked
+  against SDK 0.0.14: an image container's position is fixed when the page is
+  built (moving it = `rebuildPageContainer` + a new bitmap over BLE), a page
+  takes at most 4 image containers (Halo has 5 slots) and 20..288 × 20..144
+  px each, and a rebuild in flight makes the host unreliable. So the floating
+  icons stay text. Built instead (Jeff's follow-up): the open card shows its
+  slot's 16 × 16 pixel art (×3 = 48 px, src/shared/icons.ts) in one fixed
+  image container at the HUD's top right (`ICON_BOX`). The tracker sends
+  `{t:'icon', slot}` (null clears) when the card changes; the glasses page
+  adds the image container with one rebuild on the first one
+  (`Display.showImage`, text put back, zOrder text 1 / image 2), then only
+  sends PNG bytes (`iconPng`, 8-bit gray, stored deflate; the host converts
+  to gray4). Two failures turn it off until the phone page reloads
+  (`iconState` back to the tracker, shown in the side panel). A resync or
+  foregroundEnter sends it again. Card rows 0 and 1 stop at
+  `ICON_TEXT_RIGHT`. Setting `haloCornerIcon` (default on; untick = the old
+  all-text page, no image container is ever made). Tracker preview, K
+  stills and capture.html draw it too. Unknown until the device: whether the
+  host takes a PNG (the simulator decodes encoded images; newer SDKs also
+  take raw Gray8 / packed Gray4), whether the rebuild blinks, and whether
+  the image sits in front of the text. Floating glyph icons (█ ▄ ╭ ╮ etc.
+  have widths in pretext but aren't device-confirmed) would need a glyph test
+  first.
 - **Pairing (2026-11-26, on `main`; worked on the glasses the same day with
   `HALO_PAIRING=on`, code shown on HUD and phone, typed on the tracker):** the glasses
   show "Link your laptop · K7Q 4PM" (HUD and phone page) when they aren't in a
@@ -451,6 +481,7 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | path | what |
 | --- | --- |
 | `src/shared/math.ts` | Frames C/S/F/H, angle conventions, `poseFromMediaPipe`. **Read its header first.** |
+| `src/shared/icons.ts` | Halo card icons: 16 × 16 pixel art per slot, `ICON_BOX` (top right image container), `iconPng` (PNG encoder), `drawIcon` for the laptop previews |
 | `src/shared/hud.ts` | 576×288 HUD: `composeFrame` (glyphs at px → text; `clip` cuts text at the edge), `layoutFrame` (inverse, for the preview), `wrapText` / `truncate`, confirmed glyphs |
 | `src/shared/link.ts` | Relay client used by both pages (auto-reconnect) |
 | `src/tracker/geometry.ts` | Monitor model (width cm + camera offset), ray/plane hit, `HudModel` pinhole projection and its inverse (`hudRay`, `hudFootprint`), `aimAt` |

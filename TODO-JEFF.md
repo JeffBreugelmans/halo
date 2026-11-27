@@ -51,6 +51,17 @@ Next: the open items below, rehearse "Make it yours" with the printed props
       positions, **Esc** while holding cancels that move. Jeff placed icons on
       real objects around him; it's a beat in the film now (DEMO-SCRIPT, "Make
       it yours": chat onto the phone).
+- [ ] **Card icon (new Nov 27, try first; reload the phone page):** open a
+      card. Its slot's pixel-art icon (speech bubble, globe, GitHub-style cat,
+      spark, calendar) should appear in the **top right corner**, and go
+      away when the card closes. It is a real image on the glasses (an image
+      container, added the first time a card opens: expect one blink then).
+      Check: it shows at all (side panel Halo line "card icon in the corner"
+      says `glasses: ok (chat)` or the error), it is readable, the card text
+      doesn't run under it, and frames still flow after it. If it misbehaves,
+      **untick "card icon in the corner"** and reload the phone page: the
+      glasses go back to text only. The floating icons stay text (see the
+      note in CLAUDE.md, "Card icon").
 - [ ] Ring: does a hold on the ring grab too? (The ring's hold events are
       untested; the temple works.)
 - [ ] **Look and grab (optional):** load

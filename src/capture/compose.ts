@@ -4,6 +4,7 @@
  * use. Kept free of DOM state so it can be tested.
  */
 import { LINE_H, SCREEN_H, SCREEN_W, layoutFrame } from '../shared/hud'
+import { ICON_BOX, drawIcon } from '../shared/icons'
 
 export type Sync = 'auto' | 'sent' | 'shown'
 
@@ -104,6 +105,8 @@ export function drawHud(
   text: string,
   rect: { x: number; y: number; w: number; h: number },
   style: HudStyle,
+  /** The corner icon's slot (halo's open card), drawn where the glasses' image container is. */
+  icon: string | null = null,
 ) {
   const k = rect.w / SCREEN_W
   ctx.save()
@@ -129,6 +132,7 @@ export function drawHud(
     if (g.y + LINE_H > SCREEN_H + 1) continue // rows past 270 px never reach the device
     ctx.fillText(g.ch, g.x, g.y + LINE_H / 2)
   }
+  if (icon) drawIcon(ctx, icon, ICON_BOX.x, ICON_BOX.y)
   ctx.restore()
 }
 
@@ -170,14 +174,14 @@ export function stillName(d: Date, tag: string) {
 export const STILL_STYLE: HudStyle = { color: '#00ff00', opacity: 1, glow: 0, outline: false }
 
 /** One HUD frame as a 576x288 listing still: green on black, or on transparent like the simulator. */
-export function drawHudStill(ctx: CanvasRenderingContext2D, text: string, transparent = false) {
+export function drawHudStill(ctx: CanvasRenderingContext2D, text: string, transparent = false, icon: string | null = null) {
   ctx.save()
   ctx.globalCompositeOperation = 'source-over'
   ctx.globalAlpha = 1
   if (transparent) ctx.clearRect(0, 0, SCREEN_W, SCREEN_H)
   else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, SCREEN_W, SCREEN_H) }
   ctx.restore()
-  drawHud(ctx, text, { x: 0, y: 0, w: SCREEN_W, h: SCREEN_H }, STILL_STYLE)
+  drawHud(ctx, text, { x: 0, y: 0, w: SCREEN_W, h: SCREEN_H }, STILL_STYLE, icon)
 }
 
 /**

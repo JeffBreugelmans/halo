@@ -43,6 +43,7 @@
  * tests drive it with a fake clock and a fake assistant.
  */
 import { GLYPH, LINE_H, ROWS, SCREEN_W, hudSafe, rowY, textWidth, truncate, wrapText, type HudItem } from '../shared/hud'
+import { ICON_BOX, ICON_SLOTS, ICON_TEXT_RIGHT } from '../shared/icons'
 import { IDENTITY, dirFromYawPitch, scale, type Pose, type Vec3 } from '../shared/math'
 import type { AssistRequest, AssistResult } from '../shared/protocol'
 import { hitScreenPlane, hudRay, projectToHud, screenPoint, type HudModel, type ScreenSetup } from './geometry'
@@ -246,6 +247,13 @@ export class Halo {
   private flash = new Map<string, number>()
   /** Focus mode is switched on (it only holds items while he is active). */
   focusMode = false
+  /**
+   * Show the open card's slot as pixel art in the top right corner (setting
+   * haloCornerIcon). The card then keeps its top two rows clear of it.
+   */
+  cornerIcon = false
+  /** The slot whose card the last frame() drew, when cornerIcon is on: the corner icon to show. */
+  iconSlot: string | null = null
   private activeUntil = 0
   private wasWorking = false
   /** Ring-only: the ◆ in the away list, and the card pinned open from it. */
@@ -927,6 +935,7 @@ export class Halo {
    * frame. Without a face, the away list.
    */
   frame(pose: Pose | null, hud: HudModel, now: number): HudItem[] {
+    this.iconSlot = null
     this.tick(now)
     this.lastPose = !!pose
     if (this.splashUntil) return this.splashFrame()
@@ -1090,10 +1099,14 @@ export class Halo {
     const q = this.queue.get(def.id) ?? []
     const st = q[0]
     const items: HudItem[] = []
-    const line = (r: number, text: string, x = LEFT) => items.push({ x, y: rowY(r), text: truncate(text, CARD_W - (x - LEFT)), align: 'left' })
+    const icon = this.cornerIcon && ICON_SLOTS.includes(def.id)
+    this.iconSlot = icon ? def.id : null
+    // Rows the corner icon reaches stop short of it.
+    const right = (r: number) => (icon && r * LINE_H < ICON_BOX.y + ICON_BOX.h ? ICON_TEXT_RIGHT : LEFT + CARD_W)
+    const line = (r: number, text: string, x = LEFT) => items.push({ x, y: rowY(r), text: truncate(text, right(r) - x), align: 'left' })
     const more = q.length > 1 ? `  1/${q.length}` : ''
     const header = st ? `${def.label} ${GLYPH.mid} ${hudSafe(st.item.from)}${more}` : def.label
-    items.push({ x: GAZE.x, y: rowY(0), text: truncate(header, CARD_W) })
+    items.push({ x: GAZE.x, y: rowY(0), text: truncate(header, icon ? 2 * (right(0) - GAZE.x) : CARD_W) })
 
     if (!st) {
       line(2, 'Nothing waiting.')

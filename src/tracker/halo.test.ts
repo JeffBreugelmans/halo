@@ -1144,3 +1144,28 @@ describe('halo arrange', () => {
     expect(run(h, laptop(), 150, 200)).toContain('look at an icon first')
   })
 })
+
+describe('halo corner icon', () => {
+  it('names the open card when on, and keeps the top rows clear of the icon', async () => {
+    const { ICON_TEXT_RIGHT } = await import('../shared/icons')
+    const h = setup()
+    h.cornerIcon = true
+    h.add(item('chat', { from: 'Maya with a very long name that would run all the way across the card' }))
+    open(h, 'chat')
+    expect(h.iconSlot).toBe('chat')
+    const glyphs = layoutFrame(composeFrame(h.card()))
+    expect(glyphs.some(g => g.y === 0)).toBe(true)
+    for (const g of glyphs.filter(g => g.y < 54)) expect(g.x).toBeLessThan(ICON_TEXT_RIGHT)
+  })
+
+  it('names nothing when off, or when no card is open', () => {
+    const h = setup()
+    h.add(item('chat'))
+    open(h, 'chat')
+    expect(h.iconSlot).toBeNull()
+    h.cornerIcon = true
+    run(h, laptop(), 0, 2000)
+    expect(h.open).toBeNull()
+    expect(h.iconSlot).toBeNull()
+  })
+})

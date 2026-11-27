@@ -43,6 +43,13 @@ export type ToGlasses =
    * down / chin up). `pace` is the SDK's ImuReportPace code, 100 to 1000.
    */
   | { t: 'imu'; on: boolean; pace?: number }
+  /**
+   * The open Halo card's slot, for the pixel-art icon in the HUD's top right
+   * corner (src/shared/icons.ts); null clears it. Latest wins. The glasses add
+   * the image container on the first one, so a tracker that never sends this
+   * leaves the page as plain text.
+   */
+  | { t: 'icon'; slot: string | null }
 
 export type GlassesInput = 'click' | 'double' | 'scrollUp' | 'scrollDown' | 'hold' | 'holdRelease'
 
@@ -55,6 +62,8 @@ export type ToTracker =
   | { t: 'shown'; seq: number; ok: boolean; pushMs: number; fps: number }
   | { t: 'input'; kind: GlassesInput; source?: InputSource }
   | { t: 'status'; bridge: 'waiting' | 'ready'; created?: number }
+  /** How the last corner icon went. After two failures the glasses stop trying for this session. */
+  | { t: 'iconState'; slot: string | null; ok: boolean; error?: string; off?: boolean }
   /** Mic state changes, so the tracker can show "listening". bytesPerSec helps check the PCM rate on device. */
   | { t: 'mic'; on: boolean; ok: boolean; bytes?: number; bytesPerSec?: number }
   /** What the glasses mic heard, transcribed by the server, or why not. */

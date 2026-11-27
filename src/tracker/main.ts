@@ -18,6 +18,7 @@ import {
   eulerFromRotation, normalize, poseFromMediaPipe, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec3,
 } from '../shared/math'
 import { LINE_H, ROWS, SCREEN_H, SCREEN_W, byteLength, composeFrame, layoutFrame, type HudItem } from '../shared/hud'
+import { ICON_BOX, drawIcon } from '../shared/icons'
 import { RelayLink, sessionStore } from '../shared/link'
 import { HALO_ASSIST_PATH, HALO_ITEMS_PATH, HALO_LINK_PATH, HALO_OUTCOME_PATH, HALO_STT_PATH, LINK_SOURCES, type ExtItem, type Gaze, type LinkSource, type LinkState, type GlassesInput, type HaloItems, type HaloPush, type InputSource, type Notify, type ToGlasses, type ToTracker, type FromPairing, type PairRequest } from '../shared/protocol'
 import {
@@ -107,6 +108,8 @@ interface Settings {
   haloRingOnly: boolean
   /** Halo without head tracking: nod down / chin up from the glasses' IMU (ring still works). */
   haloImu: boolean
+  /** Halo: the open card's slot as pixel art in the HUD's top right corner (an image container). */
+  haloCornerIcon: boolean
   /** Halo: an icon opens within this many degrees of the gaze (halo.ts HIT_DEG). */
   haloOpenDeg: number
   /** Halo: hold an icon in the open zone this long to open it (halo.ts DWELL_MS). */
@@ -154,6 +157,7 @@ const DEFAULTS: Settings = {
   haloFocus: true,
   haloRingOnly: false,
   haloImu: true,
+  haloCornerIcon: true,
   haloOpenDeg: HIT_DEG,
   haloHoldMs: DWELL_MS,
   haloSight: null,
@@ -228,6 +232,10 @@ const inbox = new Inbox()
 const timer = new FocusTimer()
 const notes = new Notes(loadNotes())
 let layer: HudItem[] = []
+/** The corner icon the HUD should show now (halo's open card), and the last one sent; undefined = send again. */
+let haloIcon: string | null = null
+let sentIcon: string | null | undefined
+let iconState = 'not used yet'
 let panels: Panel[] = []
 let gazeCity: City | null = null
 
@@ -561,6 +569,7 @@ function onGlassesMessage(m: ToTracker | Notify | HaloPush | FromPairing) {
     case 'status':
       // A (re)connected glasses page starts with its IMU off: ask again if needed.
       imuAsked = false
+      sentIcon = undefined
       stats.bridge = m.bridge + (m.created !== undefined ? ` (create=${m.created})` : '')
       note(`glasses: bridge ${stats.bridge}`)
       break
@@ -608,6 +617,10 @@ function onGlassesMessage(m: ToTracker | Notify | HaloPush | FromPairing) {
       if (g && halo.imuGesture(g, now)) note(`halo: ${g === 'down' ? 'nod down' : 'chin up'} (glasses IMU)`)
       break
     }
+    case 'iconState':
+      iconState = m.ok ? `ok (${m.slot ?? 'cleared'})` : `failed: ${m.error ?? '?'}${m.off ? ', off until the glasses page reloads' : ''}`
+      if (!m.ok) note(`glasses corner icon ${iconState}`)
+      break
     case 'imuState':
       imuState = m.on ? (m.ok ? 'on, waiting for samples' : `unavailable${m.error ? `: ${m.error}` : ''}, ring only`) : 'off'
       note(`glasses imu ${imuState}`)
@@ -756,7 +769,7 @@ function restartHalo() {
 function saveHudStill() {
   const c = document.createElement('canvas')
   c.width = SCREEN_W; c.height = SCREEN_H
-  drawHudStill(c.getContext('2d')!, lastFrameText, true)
+  drawHudStill(c.getContext('2d')!, lastFrameText, true, sentIcon ?? null)
   c.toBlob(b => {
     if (!b) return
     const a = document.createElement('a')
@@ -1329,6 +1342,7 @@ function updateLayer() {
     // Halo also draws without a face: the away list.
     halo.layout(s, settings.panelGapCm)
     halo.focusMode = settings.haloFocus
+    halo.cornerIcon = settings.haloCornerIcon
     const now = performance.now()
     wantImu(now)
     halo.imuGestures = imuAsked && now - imuLastAt < 1500
@@ -1337,9 +1351,11 @@ function updateLayer() {
     halo.sight = sightPoint(hud, settings.haloSight)
     layer = halo.frame(settings.haloRingOnly ? null : pose, hud, now)
     grab.extension = (link.peers.pointer ?? 0) > 0
-    if (grab.active(now)) layer = grab.frame(now)
+    haloIcon = halo.iconSlot
+    if (grab.active(now)) { layer = grab.frame(now); haloIcon = null }
     return
   }
+  haloIcon = null
   if (!pose) return
 
   if (settings.mode === 'panels') {
@@ -1398,6 +1414,8 @@ function sendFrame(now: number) {
         }
       : undefined,
   }))
+  // The corner icon goes with the frame that leaves room for it.
+  if (haloIcon !== sentIcon && link.send({ t: 'icon', slot: haloIcon })) sentIcon = haloIcon
   // Unchanged frames are not re-sent, but a 1 s keepalive covers a phone that
   // reconnected and missed the last one.
   if (lastFrameText === lastSentText && now - lastSentAt < 1000) return
@@ -1520,6 +1538,7 @@ function drawHudPreview() {
   hctx.font = '20px "Segoe UI Symbol", "Segoe UI", system-ui, sans-serif'
   hctx.textBaseline = 'middle'
   for (const g of layoutFrame(lastFrameText)) hctx.fillText(g.ch, g.x, g.y + LINE_H / 2)
+  if (sentIcon) drawIcon(hctx, sentIcon, ICON_BOX.x, ICON_BOX.y)
 }
 
 /**
@@ -1631,6 +1650,7 @@ function renderPanel(now: number) {
   el('halo-live').textContent = Object.entries(haloSources).map(([slot, src]) => `${slot}: ${src}`).join(' · ') || 'none (mocks)'
   el('halo-mic').textContent = micState
   el('halo-imu').textContent = imuAsked && performance.now() - imuLastAt < 1500 ? 'streaming' : imuState
+  el('halo-icon-state').textContent = settings.haloCornerIcon ? `glasses: ${iconState}` : 'off: the glasses page stays all text'
   el('halo-log').textContent = halo.log.slice(0, 8).map(l => `${l.slot}: ${l.text}`).join('\n')
   for (const m of MODES) el(`mode-${m}`).classList.toggle('active', settings.mode === m)
   el('log').textContent = log.join('\n')
@@ -1639,7 +1659,7 @@ function renderPanel(now: number) {
 // ── Settings form ───────────────────────────────────────────────────────────
 
 const NUMERIC: (keyof Settings)[] = ['widthCm', 'cameraAboveTopCm', 'depthScale', 'hfovDeg', 'outsetCm', 'panelGapCm', 'leadMs', 'haloOpenDeg', 'haloHoldMs']
-const BOOLEAN: (keyof Settings)[] = ['outline', 'status', 'smooth', 'footprint', 'sim', 'gestures', 'haloFocus', 'haloRingOnly', 'haloImu']
+const BOOLEAN: (keyof Settings)[] = ['outline', 'status', 'smooth', 'footprint', 'sim', 'gestures', 'haloFocus', 'haloRingOnly', 'haloImu', 'haloCornerIcon']
 
 function setBool(k: (typeof BOOLEAN)[number], v: boolean) {
   (settings[k] as boolean) = v

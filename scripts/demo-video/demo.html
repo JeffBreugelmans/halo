@@ -1,0 +1,903 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Halo demo render</title>
+<style>
+  html, body { margin: 0; background: #000; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+'use strict'
+/*
+ * Halo demo video, rendered (scripts/demo-video). Every shot of
+ * docs/DEMO-SCRIPT.md is drawn here frame by frame: render.py loads this page
+ * in headless Chrome, calls renderAt(shot, t) for each frame and pipes the
+ * canvas to ffmpeg. Nothing here is filmed: the HUD text follows the build's
+ * layouts (src/tracker/halo.ts card(), awayList(), splashFrame()) and the film
+ * timeline (FILM_SCRIPT in src/tracker/haloSources.ts). Shots that need real
+ * footage carry a "film:" tag naming the shot that replaces them.
+ *
+ * Inputs (query string): bg = desk photo (optional; a drawn desk otherwise),
+ * icons = icons.json (the pixel art from src/shared/icons.ts), arch = the
+ * architecture SVG, logo = the Halo icon PNG.
+ */
+const W = 1920, H = 1080, FPS = 30
+const cv = document.getElementById('c')
+const g = cv.getContext('2d')
+const Q = new URLSearchParams(location.search)
+
+// ── Look ─────────────────────────────────────────────────────────────────────
+const GREEN = '#4dff7a', GREEN_DIM = '#2b7a4b', INK = '#e5ede9', MUTED = '#92a29b'
+const HUD_FONT = '500 21px Inter, "DejaVu Sans", sans-serif'
+const UI = 'Inter, "DejaVu Sans", sans-serif'
+const MONO = '"DejaVu Sans Mono", "Liberation Mono", monospace'
+
+// ── HUD constants (src/shared/hud.ts, src/tracker/halo.ts) ──────────────────
+const HW = 576, HH = 288, LINE = 27, HINT_ROW = 8, CARD_W = 540, LEFT = (HW - CARD_W) / 2
+const rowY = r => r * LINE + LINE / 2
+const G = { dot: '●', dia: '◆', bul: '•', mid: '·', star: '★', cross: '×', dash: '─' }
+const BOX = { x: 91, y: 55 }                 // HIT_DEG 4 at a 25° FOV, 0.6 up/down
+const ICON_PX = 48, ICON_BOX = { x: HW - ICON_PX - 8, y: 2 }
+const ICON_TEXT_RIGHT = ICON_BOX.x - 8
+
+// Where the HUD sits in the camera frame (capture.html's placement, a bit larger).
+const HUD_RECT = { w: 1100, cx: W / 2, cy: 470 }
+HUD_RECT.h = HUD_RECT.w / 2; HUD_RECT.x = HUD_RECT.cx - HUD_RECT.w / 2; HUD_RECT.y = HUD_RECT.cy - HUD_RECT.h / 2
+const HK = HUD_RECT.w / HW
+
+// ── Assets ───────────────────────────────────────────────────────────────────
+const img = src => new Promise(res => { if (!src) return res(null); const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src })
+let DESK = null, ICONS = {}, ARCH = null, LOGO = null
+const screenCv = document.createElement('canvas'); screenCv.width = 1600; screenCv.height = 1000
+const sg = screenCv.getContext('2d')
+const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H
+const tg = tmp.getContext('2d')
+
+// The desk, in the photo's pixels (desk.jpg: 3975 x 2422, prepared by prep_photo.py).
+// Without a photo a plain desk of the same size is drawn, with the same numbers.
+const DW = 3975, DH = 2422
+const SCREEN = { tl: [1390, 984], tr: [2574, 984], br: [2574, 1718], bl: [1390, 1718] }
+const HOME = [1982, 1385]
+const SLOTS = {
+  chat:   { label: 'chat',   at: [1000, 1330], art: 'chat' },
+  repo:   { label: 'repo',   at: [1000, 650],  art: 'repo' },
+  spark:  { label: 'spark',  at: [1985, 600],  art: 'spark' },
+  events: { label: 'events', at: [2960, 650],  art: 'events' },
+  site:   { label: 'site',   at: [2960, 1330], art: 'web' },
+}
+const ORDER = ['chat', 'repo', 'spark', 'events', 'site']
+
+function drawnDesk() {
+  const c = document.createElement('canvas'); c.width = DW; c.height = DH
+  const d = c.getContext('2d')
+  const wall = d.createLinearGradient(0, 0, 0, 1750); wall.addColorStop(0, '#d9d6cf'); wall.addColorStop(1, '#bdb8ae')
+  d.fillStyle = wall; d.fillRect(0, 0, DW, 1780)
+  d.fillStyle = '#9a6a3c'; d.fillRect(0, 1780, DW, DH - 1780)
+  d.fillStyle = '#16181b'; d.beginPath(); d.moveTo(1380, 1730); d.lineTo(2590, 1730); d.lineTo(2800, 2180); d.lineTo(1180, 2180); d.fill()
+  d.fillStyle = '#0d0e10'; d.fillRect(1380, 980, 1210, 760)
+  return c
+}
+
+// ── Small helpers ────────────────────────────────────────────────────────────
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+const lerp = (a, b, k) => a + (b - a) * k
+const ease = k => { k = clamp(k, 0, 1); return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2 }
+const within = (t, a, b) => t >= a && t < b
+/** 0..1..0 fade for something visible from a to b. */
+const fade = (t, a, b, f = 0.25) => clamp(Math.min((t - a) / f, (b - t) / f), 0, 1)
+/** Value of a step track [[t, v], ...] at t. */
+function step(track, t, init) { let v = init; for (const [at, x] of track || []) if (t >= at) v = x; return v }
+
+function tw(s, font = HUD_FONT) { g.font = font; return g.measureText(s).width }
+function truncate(s, w) {
+  if (tw(s) <= w) return s
+  let t = s
+  while (t.length && tw(t + '...') > w) t = t.slice(0, -1)
+  return t.trimEnd() + '...'
+}
+function wrap(s, w, font = HUD_FONT) {
+  const out = []; let line = ''
+  for (const word of s.split(' ')) {
+    const next = line ? line + ' ' + word : word
+    if (tw(next, font) <= w) line = next
+    else { if (line) out.push(line); line = word }
+  }
+  if (line) out.push(line)
+  return out
+}
+
+// ── Camera: the head-mounted view of the desk ────────────────────────────────
+// cam = { x, y, w }: the desk point at the frame's HUD centre and the view's width in desk px.
+const VIEW_W = 1650
+function camFor(target) {
+  const p = typeof target === 'string' ? (target === 'home' ? HOME : SLOTS[target].at) : target
+  return { x: p[0], y: p[1], w: VIEW_W }
+}
+/** Desk px → frame px. The HUD centre (HUD_RECT.cx, cy) looks at (cam.x, cam.y). */
+function toFrame(cam, p) {
+  const k = W / cam.w
+  return [HUD_RECT.cx + (p[0] - cam.x) * k, HUD_RECT.cy + (p[1] - cam.y) * k]
+}
+/** Camera path: keys [[t0, t1, target]] move from the previous target to this one between t0 and t1. */
+function camAt(keys, t) {
+  let cur = camFor(keys[0][2])
+  for (let i = 1; i < keys.length; i++) {
+    const [a, b, tgt] = keys[i]
+    if (t < a) break
+    const next = camFor(tgt)
+    const k = ease((t - a) / Math.max(1e-3, b - a))
+    cur = { x: lerp(cur.x, next.x, k), y: lerp(cur.y, next.y, k), w: lerp(cur.w, next.w, k) }
+  }
+  return cur
+}
+/** A nod: down and back up over 0.55 s; a shake: left, right, back over 0.7 s. In frame px. */
+function headMotion(spec, t) {
+  let dx = 0, dy = 0
+  for (const n of spec.nods || []) if (within(t, n, n + 0.55)) dy += Math.sin((t - n) / 0.55 * Math.PI) * 70
+  for (const s of spec.shakes || []) if (within(t, s, s + 0.8)) dx += Math.sin((t - s) / 0.8 * Math.PI * 2) * 80
+  return [dx, dy]
+}
+
+function drawDesk(cam, motion, opt = {}) {
+  const k = W / cam.w
+  // Head motion moves the world against the head-locked HUD.
+  const ox = HUD_RECT.cx - cam.x * k - motion[0], oy = HUD_RECT.cy - cam.y * k - motion[1]
+  g.save()
+  g.fillStyle = '#111'; g.fillRect(0, 0, W, H)
+  g.setTransform(k, 0, 0, k, ox, oy)
+  g.drawImage(DESK, 0, 0)
+  drawScreenQuad(g)
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  if (opt.blur) { g.filter = `blur(${opt.blur}px)`; g.drawImage(cv, 0, 0); g.filter = 'none' }
+  // Through the lens: a touch darker, so the green reads on a white wall.
+  g.fillStyle = `rgba(0,8,4,${opt.dim ?? 0.34})`; g.fillRect(0, 0, W, H)
+  const v = g.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H * 1.05)
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.55)')
+  g.fillStyle = v; g.fillRect(0, 0, W, H)
+  g.restore()
+}
+
+/** The laptop screen, drawn into the photo's screen quad in horizontal strips (a cheap perspective). */
+function drawScreenQuad(ctx) {
+  const N = 48, sw = screenCv.width, sh = screenCv.height
+  const { tl, tr, br, bl } = SCREEN
+  for (let i = 0; i < N; i++) {
+    const a = i / N, b = (i + 1) / N
+    const yl0 = lerp(tl[1], bl[1], a), yr0 = lerp(tr[1], br[1], a)
+    const yl1 = lerp(tl[1], bl[1], b)
+    const x0 = lerp(tl[0], bl[0], a), x1 = lerp(tr[0], br[0], a)
+    const y0 = (yl0 + yr0) / 2, h = yl1 - yl0
+    ctx.drawImage(screenCv, 0, a * sh, sw, sh / N + 0.5, x0, y0, x1 - x0, h + 0.8)
+  }
+}
+
+// ── The laptop: a modelling app with a desk lamp (stands in for Blender) ─────
+function drawLaptopScreen(mode, t) {
+  const d = sg, w = 1600, h = 1000
+  d.save()
+  d.fillStyle = '#1d1f22'; d.fillRect(0, 0, w, h)
+  // Title bar, tool shelf, outliner, timeline.
+  d.fillStyle = '#2a2d31'; d.fillRect(0, 0, w, 44)
+  d.fillStyle = '#9aa3ad'; d.font = `500 20px ${UI}`; d.textBaseline = 'middle'
+  ;['File', 'Edit', 'Add', 'Object', 'Render'].forEach((s, i) => d.fillText(s, 24 + i * 92, 22))
+  d.fillText('desk-lamp.blend', w - 230, 22)
+  d.fillStyle = '#25282c'; d.fillRect(0, 44, 70, h - 44); d.fillRect(w - 300, 44, 300, h - 44); d.fillRect(70, h - 120, w - 370, 120)
+  for (let i = 0; i < 8; i++) { d.fillStyle = i === 2 ? '#3b6ea5' : '#33373c'; d.fillRect(14, 70 + i * 58, 42, 42) }
+  d.font = `400 18px ${UI}`
+  ;['Scene', '  Camera', '  Key light', '  lamp_base', '  lamp_arm_lower', '  lamp_arm_upper', '  lamp_head', '  bulb'].forEach((s, i) => {
+    d.fillStyle = i === 6 ? '#3b6ea5' : 'transparent'; d.fillRect(w - 296, 66 + i * 34, 292, 32)
+    d.fillStyle = '#c4ccd4'; d.fillText(s, w - 284, 82 + i * 34)
+  })
+  // Timeline ticks.
+  d.strokeStyle = '#3a3f45'; d.lineWidth = 1
+  for (let i = 0; i < 40; i++) { const x = 90 + i * 30; d.beginPath(); d.moveTo(x, h - 100); d.lineTo(x, h - 80); d.stroke() }
+  d.fillStyle = '#3b6ea5'; d.fillRect(90 + ((t * 40) % 1170), h - 112, 3, 100)
+  // Viewport.
+  const vx = 70, vy = 44, vw = w - 370, vh = h - 164
+  if (mode === 'render' || mode === 'rendering') {
+    const lit = mode === 'render'
+    const bg = d.createRadialGradient(vx + vw * 0.55, vy + vh * 0.55, 30, vx + vw * 0.55, vy + vh * 0.55, vw * 0.7)
+    bg.addColorStop(0, lit ? '#4a3a25' : '#26282b'); bg.addColorStop(1, '#0e0f10')
+    d.fillStyle = bg; d.fillRect(vx, vy, vw, vh)
+    drawLamp(d, vx + vw / 2, vy + vh * 0.62, 1.15, 0.35, true, lit)
+    if (!lit) {
+      const p = clamp(t / 3, 0, 1)
+      d.fillStyle = 'rgba(0,0,0,0.5)'; d.fillRect(vx, vy + vh * p, vw, vh * (1 - p))
+      d.fillStyle = '#c4ccd4'; d.font = `500 20px ${UI}`; d.fillText(`Rendering ${Math.round(p * 100)}%`, vx + 20, vy + 26)
+    }
+  } else {
+    d.fillStyle = '#393c40'; d.fillRect(vx, vy, vw, vh)
+    d.save(); d.beginPath(); d.rect(vx, vy, vw, vh); d.clip()
+    d.strokeStyle = '#45494e'; d.lineWidth = 1.5
+    const cx = vx + vw / 2, cy = vy + vh * 0.7
+    for (let i = -12; i <= 12; i++) {
+      d.beginPath(); d.moveTo(cx + i * 80, cy - 10); d.lineTo(cx + i * 220, cy + 400); d.stroke()
+      d.beginPath(); d.moveTo(cx - 1200, cy + i * i * 3 + i * 26); d.lineTo(cx + 1200, cy + i * i * 3 + i * 26); d.stroke()
+    }
+    const busy = mode === 'busy' ? 1 : 0.35
+    drawLamp(d, cx, cy, 1, 0.35 + Math.sin(t * 0.7 * busy) * 0.25, false, false)
+    // The cursor, dragging a handle.
+    const mx = cx + 120 + Math.sin(t * 1.9 * busy) * 160, my = cy - 330 + Math.cos(t * 1.3 * busy) * 90
+    d.fillStyle = '#fff'; d.beginPath(); d.moveTo(mx, my); d.lineTo(mx + 16, my + 40); d.lineTo(mx + 26, my + 26); d.lineTo(mx + 42, my + 18); d.closePath(); d.fill()
+    d.restore()
+  }
+  // The bezel: the photo's blurred screen sits a little wider than the panel.
+  d.strokeStyle = '#0b0c0e'; d.lineWidth = 18; d.strokeRect(0, 0, w, h)
+  d.restore()
+}
+/** A desk lamp: base, two arms, a cone head. Lines in the viewport, shaded in the render. */
+function drawLamp(d, x, y, s, bend, shaded, lit) {
+  const a1 = -1.15 - bend * 0.2, a2 = 0.55 + bend * 0.6
+  const j1 = [x, y - 40 * s], j2 = [j1[0] + Math.cos(a1) * 260 * s, j1[1] + Math.sin(a1) * 260 * s]
+  const j3 = [j2[0] + Math.cos(a2) * 230 * s, j2[1] + Math.sin(a2) * 230 * s]
+  if (lit) {
+    const glow = d.createRadialGradient(j3[0] + 30 * s, j3[1] + 110 * s, 10, j3[0] + 30 * s, j3[1] + 160 * s, 420 * s)
+    glow.addColorStop(0, 'rgba(255,214,140,0.85)'); glow.addColorStop(1, 'rgba(255,214,140,0)')
+    d.fillStyle = glow; d.fillRect(x - 700, y - 600, 1400, 900)
+  }
+  d.lineCap = 'round'
+  d.strokeStyle = shaded ? '#d7dbe0' : '#e8a33d'; d.lineWidth = shaded ? 18 * s : 4
+  d.beginPath(); d.ellipse(x, y, 110 * s, 26 * s, 0, 0, Math.PI * 2); shaded ? (d.fillStyle = '#9aa0a8', d.fill()) : d.stroke()
+  d.beginPath(); d.moveTo(...j1); d.lineTo(...j2); d.lineTo(...j3); d.stroke()
+  d.fillStyle = shaded ? '#c9ced4' : 'transparent'
+  d.beginPath(); d.moveTo(j3[0] - 20 * s, j3[1] - 10 * s); d.lineTo(j3[0] + 110 * s, j3[1] + 70 * s); d.lineTo(j3[0] + 20 * s, j3[1] + 140 * s); d.closePath()
+  shaded ? d.fill() : d.stroke()
+  if (!shaded) { d.fillStyle = '#e8a33d'; for (const p of [j1, j2, j3]) { d.beginPath(); d.arc(p[0], p[1], 7, 0, 7); d.fill() } }
+  if (lit) { d.fillStyle = '#fff3d6'; d.beginPath(); d.arc(j3[0] + 62 * s, j3[1] + 100 * s, 26 * s, 0, 7); d.fill() }
+}
+
+// ── HUD items → pixels ───────────────────────────────────────────────────────
+/** Draws HUD items ({x, y, text, align}) in HUD px, with the glow of capture.html. */
+function drawHud(items, opt = {}) {
+  g.save()
+  // A soft dark patch behind the display area keeps the text readable on video.
+  const sc = g.createRadialGradient(HUD_RECT.cx, HUD_RECT.cy, 60, HUD_RECT.cx, HUD_RECT.cy, HUD_RECT.w * 0.62)
+  sc.addColorStop(0, `rgba(0,0,0,${opt.scrim ?? 0.5})`); sc.addColorStop(1, 'rgba(0,0,0,0)')
+  g.fillStyle = sc; g.fillRect(0, 0, W, H)
+  g.translate(HUD_RECT.x, HUD_RECT.y); g.scale(HK, HK)
+  g.globalCompositeOperation = 'lighter'
+  g.fillStyle = GREEN; g.font = HUD_FONT; g.textBaseline = 'middle'
+  g.shadowColor = GREEN; g.shadowBlur = 8 * HK
+  for (const it of items) {
+    if (it.y > 270) continue
+    g.globalAlpha = it.alpha ?? 0.95
+    g.textAlign = it.align === 'left' ? 'left' : 'center'
+    g.fillText(it.text, it.x, it.y)
+  }
+  g.globalAlpha = 0.95; g.shadowBlur = 4 * HK
+  if (opt.icon) drawPixelIcon(opt.icon, ICON_BOX.x, ICON_BOX.y)
+  g.restore()
+}
+function cellSpans(n) {
+  const s = Math.round(ICON_PX / n), off = Math.floor((ICON_PX - n * s) / 2)
+  return Array.from({ length: n }, (_, i) => [Math.max(0, off + i * s), Math.min(ICON_PX, off + (i + 1) * s)])
+}
+/** The corner icon (src/shared/icons.ts): '#' full, '+' half. */
+function drawPixelIcon(name, x, y, color = GREEN, ctx = g, px = ICON_PX) {
+  const art = ICONS[name]; if (!art) return
+  const sp = cellSpans(art.length), k = px / ICON_PX
+  ctx.save(); ctx.fillStyle = color
+  art.forEach((row, r) => [...row].forEach((ch, c) => {
+    if (ch !== '#' && ch !== '+') return
+    ctx.globalAlpha = ch === '#' ? 1 : 0.5
+    ctx.fillRect(x + sp[c][0] * k, y + sp[r][0] * k, (sp[c][1] - sp[c][0]) * k, (sp[r][1] - sp[r][0]) * k)
+  }))
+  ctx.restore()
+}
+
+// ── Halo's frames, as the build composes them ───────────────────────────────
+const zoneMarks = (c = { x: HW / 2, y: HH / 2 }) => {
+  const y0 = clamp(c.y - BOX.y, rowY(0), rowY(HINT_ROW - 1)), y1 = clamp(c.y + BOX.y, rowY(0), rowY(HINT_ROW - 1))
+  return [
+    { x: c.x - BOX.x, y: y0, text: '┌', align: 'left' }, { x: c.x + BOX.x - tw('┐'), y: y0, text: '┐', align: 'left' },
+    { x: c.x - BOX.x, y: y1, text: '└', align: 'left' }, { x: c.x + BOX.x - tw('┘'), y: y1, text: '┘', align: 'left' },
+  ]
+}
+const holdBar = f => Array.from({ length: 5 }, (_, i) => (i < Math.floor(clamp(f, 0, 1) * 5) ? G.bul : G.mid)).join(' ')
+
+/** Frame px → HUD px. */
+const toHud = p => ({ x: (p[0] - HUD_RECT.x) / HK, y: (p[1] - HUD_RECT.y) / HK })
+
+/** The icons around the laptop, the edge arrows and the open-zone cues (halo.ts cues(), indicator()). */
+function iconFrame(cam, motion, st, t) {
+  const items = []
+  const c = { x: HW / 2, y: HH / 2 }
+  let near = false
+  const pos = {}
+  for (const id of ORDER) {
+    const f = toFrame(cam, SLOTS[id].at)
+    const h = toHud([f[0] - motion[0], f[1] - motion[1]])
+    pos[id] = h
+    if (Math.abs(h.x - c.x) <= BOX.x * 2.5 && Math.abs(h.y - c.y) <= BOX.y * 2.5) near = true
+  }
+  if (near || st.dwell) items.push(...zoneMarks(c))
+  for (const id of ORDER) {
+    const h = pos[id], s = SLOTS[id]
+    const inView = h.x > -20 && h.x < HW + 20 && h.y > 0 && h.y < rowY(HINT_ROW)
+    const n = st.count[id] || 0
+    if (inView) {
+      const text = st.flash === id ? `${G.star} ${s.label} linked`
+        : n ? `${G.dot} ${s.label} ${n}` : st.unlinked.includes(id) ? `${G.cross} ${s.label}` : `${G.mid} ${s.label}`
+      items.push({ x: h.x, y: h.y, text, alpha: st.unlinked.includes(id) && !n && st.flash !== id ? 0.55 : 0.95 })
+      if (st.dwell === id) items.push({ x: h.x, y: h.y + LINE, text: holdBar(st.dwellFrac) })
+    } else if (n && !st.held.includes(id)) {
+      items.push(indicator(h, s.label))
+    }
+  }
+  return items
+}
+function indicator(h, label) {
+  const cx = HW / 2, cy = HH / 2
+  let dx = h.x - cx, dy = h.y - cy
+  if (Math.abs(dx) * cy >= Math.abs(dy) * cx) {
+    const text = dx < 0 ? `< ${label}` : `${label} >`
+    const y = clamp(cy + (dy / Math.abs(dx)) * cx, rowY(0), rowY(HINT_ROW - 1))
+    return { x: dx < 0 ? 6 : HW - 6 - tw(text), y, text, align: 'left' }
+  }
+  const text = dy < 0 ? `^ ${label}` : `v ${label}`
+  const w = tw(text)
+  return { x: clamp(cx + (dx / Math.abs(dy)) * cy, w / 2 + 6, HW - w / 2 - 6), y: rowY(dy < 0 ? 0 : HINT_ROW - 1), text }
+}
+
+/**
+ * An open card (halo.ts card()): header, summary or item text, a status line,
+ * numbered options with the ◆ on the selected one, and the hint row.
+ */
+function cardFrame(c) {
+  const items = []
+  const right = r => (r * LINE < ICON_BOX.y + ICON_PX ? ICON_TEXT_RIGHT : LEFT + CARD_W)
+  const line = (r, text) => items.push({ x: LEFT, y: rowY(r), text: truncate(text, right(r) - LEFT), align: 'left' })
+  const header = c.from ? `${c.label} ${G.mid} ${c.from}${c.more ? `  ${c.more}` : ''}` : c.label
+  items.push({ x: HW / 2, y: rowY(0), text: truncate(header, 2 * (ICON_TEXT_RIGHT - HW / 2)) })
+  let r = 1
+  if (c.empty) {
+    line(2, 'Nothing waiting.')
+  } else if (c.queue) {
+    for (const l of wrap(c.text, ICON_TEXT_RIGHT - LEFT).slice(0, 3)) line(r++, l)
+    if (c.meta) line(r++, c.meta)
+    r = Math.max(r, 5) + 1
+  } else {
+    for (const l of wrap(c.summary, ICON_TEXT_RIGHT - LEFT).slice(0, 2)) line(r++, l)
+    if (c.status) line(3, c.status)
+    r = 4
+  }
+  if (!c.empty) {
+    const opts = c.queue ? ['keep', 'skip'] : [...c.opts, 'dismiss']
+    const room = HINT_ROW - r
+    opts.slice(0, room).forEach((o, i) => {
+      const num = !c.queue && i < c.opts.length && i < 3 ? `${i + 1} ` : ''
+      line(r + i, `${num}${i === (c.sel || 0) ? G.dia : G.bul} ${o}`)
+    })
+  }
+  const hint = c.hint ?? (c.empty ? 'look away to close' : c.queue ? 'tap · nod keep · shake skip · hold to say it' : 'tap send · swipe next · hold to talk · nod yes')
+  items.push({ x: HW / 2, y: rowY(HINT_ROW), text: truncate(hint, CARD_W) })
+  return items
+}
+
+function splashFrame(line) {
+  const c = HW / 2, u = 20, at = b => c + (b - 5.5) * u
+  return [
+    ...[0.5, 5.5, 10.5].map(b => ({ x: at(b), y: rowY(1), text: G.dot })),
+    { x: c, y: rowY(2), text: G.dash.repeat(6) },
+    ...[0.5, 3, 8, 10.5].map(b => ({ x: at(b), y: rowY(3), text: G.dot })),
+    { x: c, y: rowY(4), text: G.dash.repeat(6) },
+    { x: c, y: rowY(5), text: G.dash.repeat(8) },
+    { x: c, y: rowY(7), text: 'Halo' },
+    { x: c, y: rowY(HINT_ROW), text: line },
+  ]
+}
+
+function awayFrame(rows, sel = -1) {
+  const n = rows.reduce((k, r) => k + r.n, 0)
+  const items = [{ x: HW / 2, y: rowY(0), text: n ? `away ${G.mid} ${n} waiting` : `away ${G.mid} nothing waiting` }]
+  rows.forEach((v, i) => {
+    const mark = i === sel ? G.dia : v.n ? G.dot : G.mid
+    const what = v.n ? `${v.n}  ${v.what}` : 'nothing waiting'
+    items.push({ x: LEFT, y: rowY(i + 2), text: truncate(`${mark} ${v.label}  ${what}`, CARD_W), align: 'left' })
+  })
+  return items
+}
+
+// ── Overlays: captions, GFX, labels ──────────────────────────────────────────
+function caption(text, alpha = 1, who = null) {
+  if (!text || alpha <= 0) return
+  g.save(); g.globalAlpha = alpha
+  g.font = `500 40px ${UI}`
+  const lines = wrap(who ? `${who}: “${text}”` : text, 1500, g.font)
+  const lh = 54, h = lines.length * lh + 30, y = H - 70 - h
+  const w = Math.max(...lines.map(l => g.measureText(l).width)) + 60
+  g.fillStyle = 'rgba(6,10,8,0.78)'; roundRect(g, W / 2 - w / 2, y, w, h, 14); g.fill()
+  g.fillStyle = who ? GREEN : '#f2f5f3'; g.textAlign = 'center'; g.textBaseline = 'middle'
+  lines.forEach((l, i) => g.fillText(l, W / 2, y + 15 + lh / 2 + i * lh))
+  g.restore()
+}
+function gfx(text, alpha = 1) {
+  if (!text || alpha <= 0) return
+  g.save(); g.globalAlpha = alpha
+  g.font = `600 34px ${UI}`
+  const w = g.measureText(text).width + 56
+  g.fillStyle = 'rgba(4,16,9,0.85)'; roundRect(g, 70, 760, w, 64, 32); g.fill()
+  g.strokeStyle = GREEN; g.lineWidth = 2; g.stroke()
+  g.fillStyle = GREEN; g.textBaseline = 'middle'; g.fillText(text, 98, 793)
+  g.restore()
+}
+/** "SIMULATED" on every rendered HUD shot; "film:" names the real shot that replaces a stand-in. */
+function tags(sim, film) {
+  g.save(); g.textBaseline = 'middle'
+  if (sim) {
+    g.font = `700 22px ${UI}`
+    const t = 'SIMULATED · rendered from the demo script', w = g.measureText(t).width + 36
+    g.fillStyle = 'rgba(0,0,0,0.55)'; roundRect(g, 40, 36, w, 44, 22); g.fill()
+    g.fillStyle = '#cfd8d3'; g.fillText(t, 58, 58)
+  }
+  if (film) {
+    g.font = `600 22px ${UI}`
+    const t = `placeholder · film: ${film}`, w = g.measureText(t).width + 36
+    g.fillStyle = 'rgba(120,70,0,0.7)'; roundRect(g, W - 40 - w, 36, w, 44, 22); g.fill()
+    g.fillStyle = '#ffe2a8'; g.fillText(t, W - 22 - w, 58)
+  }
+  g.restore()
+}
+function roundRect(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r) }
+
+/** Timed text tracks: [[t0, t1, text, who?], ...] */
+function track(list, t, fn) { for (const [a, b, s, who] of list || []) if (within(t, a, b)) fn(s, fade(t, a, b), who) }
+
+// ── A POV shot: camera path + Halo state over time ──────────────────────────
+/*
+ * spec: {
+ *   cam: [[t0, t1, target], ...]          (first entry: [0, 0, start])
+ *   count: { slot: [[t, n], ...] }         items waiting per slot
+ *   held: [[t, [slots]]]                   focus mode: no arrow for these
+ *   unlinked: [[t, [slots]]], flash: [[t, slot|null]]
+ *   dwell: [[t0, t1, slot]]                the hold bar fills from t0 to t1
+ *   cards: [[t0, t1, card | (t) => card]]  an open card (head-locked)
+ *   hint: [[t0, t1, text]]                 the hint row when no card is open
+ *   nods, shakes: [t, ...]
+ *   screen: [[t, mode]]                    the laptop: model, busy, rendering, render
+ *   vo, say, gfx: [[t0, t1, text]]         captions (voiceover, his live voice) and lower thirds
+ *   film: [[t0, t1, shot]]                 placeholder tags
+ * }
+ */
+function pov(spec, t, opt = {}) {
+  const cam = camAt(spec.cam, t)
+  const motion = headMotion(spec, t)
+  drawLaptopScreen(step(spec.screen, t, 'model'), t + (opt.t0 || 0))
+  drawDesk(cam, motion, { blur: opt.blur, dim: opt.dim })
+  let items = []
+  let icon = null
+  const card = (spec.cards || []).find(([a, b]) => within(t, a, b))
+  if (opt.hud) items = opt.hud(t)
+  else if (card) {
+    const c = typeof card[2] === 'function' ? card[2](t - card[0]) : card[2]
+    items = cardFrame(c); icon = c.icon
+  } else {
+    const st = { count: {}, held: step(spec.held, t, []), unlinked: step(spec.unlinked, t, []), flash: step(spec.flash, t, null), dwell: null, dwellFrac: 0 }
+    for (const id of ORDER) st.count[id] = step(spec.count?.[id], t, 0)
+    const d = (spec.dwell || []).find(([a, b]) => within(t, a, b))
+    if (d) { st.dwell = d[2]; st.dwellFrac = (t - d[0]) / (d[1] - d[0]) }
+    items = iconFrame(cam, motion, st, t)
+    track(spec.hint, t, s => items.push({ x: HW / 2, y: rowY(HINT_ROW), text: truncate(s, CARD_W) }))
+  }
+  drawHud(items, { icon })
+  track(spec.gfx, t, (s, a) => gfx(s, a))
+  track(spec.vo, t, (s, a) => caption(s, a))
+  track(spec.say, t, (s, a) => caption(s, a, 'Jeff'))
+  let film = null; track(spec.film, t, s => { film = s })
+  if (!opt.noTags) tags(true, film)
+}
+
+// ── Other shot kinds ─────────────────────────────────────────────────────────
+function titleCard(t, dur, lines) {
+  g.fillStyle = '#030604'; g.fillRect(0, 0, W, H)
+  const a = fade(t, 0, dur, 0.5)
+  g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle'
+  if (LOGO) { g.save(); g.shadowColor = GREEN; g.shadowBlur = 30; g.drawImage(LOGO, W / 2 - 110, 220, 220, 220); g.restore() }
+  g.fillStyle = GREEN; g.shadowColor = GREEN; g.shadowBlur = 18
+  g.font = `600 120px "Inter Display", ${UI}`; g.fillText(lines[0], W / 2, 560)
+  g.shadowBlur = 0; g.fillStyle = INK; g.font = `500 46px ${UI}`
+  lines.slice(1).forEach((l, i) => g.fillText(l, W / 2, 680 + i * 64))
+  g.restore()
+}
+
+/** The desk, wide (camera A stands in), with each icon drawn where it floats. */
+function wideShot(t, spec) {
+  const cam = { x: 1990, y: 1250, w: 3300 }
+  drawLaptopScreen(step(spec.screen, t, 'model'), t)
+  drawDesk(cam, [0, 0], { dim: 0.15 })
+  if (spec.icons) {
+    for (const id of ORDER) {
+      const a = fade(t, spec.icons + ORDER.indexOf(id) * 0.25, 999, 0.4)
+      const [x, y] = toFrame(cam, SLOTS[id].at)
+      g.save(); g.globalAlpha = a; g.shadowColor = GREEN; g.shadowBlur = 14
+      drawPixelIcon(SLOTS[id].art, x - 36, y - 60, GREEN, g, 72)
+      g.font = `600 30px ${UI}`; g.fillStyle = GREEN; g.textAlign = 'center'; g.fillText(SLOTS[id].label, x, y + 46)
+      g.restore()
+    }
+  }
+  track(spec.vo, t, (s, a) => caption(s, a))
+  let film = null; track(spec.film, t, s => { film = s }); tags(false, film)
+}
+
+/** A terminal (the Spark's): lines appear at their times. */
+function terminal(ctx, x, y, w, h, title, lines, t, opt = {}) {
+  ctx.save()
+  ctx.fillStyle = '#0b0e0d'; roundRect(ctx, x, y, w, h, 16); ctx.fill()
+  ctx.fillStyle = '#1b201e'; ctx.beginPath(); ctx.roundRect(x, y, w, 54, [16, 16, 0, 0]); ctx.fill()
+  ;['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + 32 + i * 30, y + 27, 9, 0, 7); ctx.fill() })
+  ctx.fillStyle = MUTED; ctx.font = `500 22px ${UI}`; ctx.textBaseline = 'middle'; ctx.fillText(title, x + 130, y + 28)
+  ctx.font = `${opt.size || 26}px ${MONO}`
+  const lh = (opt.size || 26) * 1.45
+  const shown = lines.filter(l => t >= l[0])
+  const maxRows = Math.floor((h - 80) / lh)
+  shown.slice(-maxRows).forEach((l, i) => {
+    const full = l[1], k = l[3] ? clamp((t - l[0]) / l[3], 0, 1) : 1
+    ctx.fillStyle = l[2] || '#d6e2dc'
+    ctx.fillText(full.slice(0, Math.ceil(full.length * k)), x + 30, y + 90 + i * lh)
+  })
+  ctx.restore()
+}
+
+/** The tracker page's side panel, Halo section (a stand-in for the screen recording). */
+function sidePanel(t, spec) {
+  g.fillStyle = '#0f1412'; g.fillRect(0, 0, W, H)
+  // The tracker page on the left, dimmed: the HUD preview.
+  g.fillStyle = '#060908'; roundRect(g, 80, 160, 1100, 560, 18); g.fill()
+  g.save(); g.translate(80 + 1100 / 2 - 576, 160 + 280 - 288); g.scale(2, 2)
+  g.fillStyle = GREEN; g.font = HUD_FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = 0.85
+  g.fillText(`${G.cross} repo`, 288, 60); g.fillText(`${G.mid} spark`, 430, 40); g.fillText(`${G.mid} chat`, 120, 170)
+  g.restore()
+  g.fillStyle = MUTED; g.font = `500 26px ${UI}`; g.fillText('tracker.html · HUD preview', 80, 130)
+  // Panel.
+  const px = 1260, py = 120, pw = 580
+  g.fillStyle = '#161d1a'; roundRect(g, px, py, pw, 820, 18); g.fill()
+  g.fillStyle = INK; g.font = `700 34px ${UI}`; g.fillText('Halo', px + 36, py + 60)
+  g.font = `500 26px ${UI}`; g.fillStyle = MUTED
+  const rows = [['chat', 'telegram · connected'], ['repo', step(spec.repoState, t, 'not linked')], ['spark', 'demo'], ['events', 'discord · connected'], ['site', 'demo']]
+  rows.forEach(([s, v], i) => { g.fillStyle = INK; g.fillText(s, px + 36, py + 130 + i * 48); g.fillStyle = v.startsWith('waiting') ? '#ffd27a' : v === 'not linked' ? '#ff9a8a' : MUTED; g.fillText(v, px + 190, py + 130 + i * 48) })
+  g.fillStyle = INK; g.font = `600 28px ${UI}`; g.fillText('link', px + 36, py + 420)
+  const box = (x, y, w, txt, hi) => { g.fillStyle = hi ? '#244a35' : '#0f1412'; roundRect(g, x, y, w, 56, 10); g.fill(); g.strokeStyle = hi ? GREEN : '#33413a'; g.lineWidth = 2; g.stroke(); g.fillStyle = INK; g.font = `500 25px ${UI}`; g.fillText(txt, x + 18, y + 29) }
+  box(px + 36, py + 450, 160, 'repo ▾', false)
+  box(px + 210, py + 450, 334, 'Claude Code (Spark) ▾', within(t, 0.8, 1.6))
+  box(px + 36, py + 520, 140, 'link', within(t, 1.6, 2.2))
+  if (t >= 2.0) {
+    g.fillStyle = '#ffd27a'; g.font = `600 25px ${UI}`; g.fillText('waiting · run this on the Spark', px + 36, py + 625)
+    g.fillStyle = '#0b0e0d'; roundRect(g, px + 36, py + 650, pw - 72, 130, 10); g.fill()
+    g.fillStyle = '#c8e6d4'; g.font = `19px ${MONO}`
+    wrap('mkdir -p ~/.claude && curl -fo ~/.claude/halo-hook.mjs http://laptop:4173/halo/hook.mjs && HALO_URL=http://laptop:4173 node ~/.claude/halo-hook.mjs --install', pw - 110, g.font)
+      .forEach((l, i) => g.fillText(l, px + 54, py + 680 + i * 28))
+  }
+  // Pointer.
+  const p = t < 0.8 ? [lerp(900, px + 380, ease(t / 0.8)), lerp(800, py + 478, ease(t / 0.8))] : t < 1.6 ? [px + 380, py + 478] : [lerp(px + 380, px + 100, ease((t - 1.6) / 0.4)), lerp(py + 478, py + 548, ease((t - 1.6) / 0.4))]
+  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[0] + 14, p[1] + 36); g.lineTo(p[0] + 22, p[1] + 23); g.lineTo(p[0] + 37, p[1] + 16); g.closePath(); g.fill()
+  tags(false, 'SCR, the tracker side panel')
+}
+
+function archShot(t, dur, spec) {
+  g.fillStyle = '#f6f8f7'; g.fillRect(0, 0, W, H)
+  if (ARCH) {
+    const s = Math.min((W - 160) / ARCH.width, (H - 240) / ARCH.height)
+    const z = 1 + 0.04 * (t / dur)
+    const w = ARCH.width * s * z, h = ARCH.height * s * z
+    g.drawImage(ARCH, (W - w) / 2, 60 + (H - 240 - h) / 2, w, h)
+  }
+  track(spec.vo, t, (s, a) => caption(s, a))
+  tags(false, null)
+}
+
+function placeholder(t, dur, title, sub, spec = {}) {
+  g.fillStyle = '#07100b'; g.fillRect(0, 0, W, H)
+  g.strokeStyle = GREEN_DIM; g.lineWidth = 3; g.setLineDash([18, 14]); roundRect(g, 160, 150, W - 320, 620, 24); g.stroke(); g.setLineDash([])
+  g.textAlign = 'center'; g.textBaseline = 'middle'
+  g.fillStyle = '#ffd27a'; g.font = `700 30px ${UI}`; g.fillText('PLACEHOLDER · FILM THIS SHOT', W / 2, 260)
+  g.fillStyle = INK; g.font = `600 56px ${UI}`; wrap(title, 1400, g.font).forEach((l, i) => g.fillText(l, W / 2, 380 + i * 72))
+  g.fillStyle = MUTED; g.font = `500 34px ${UI}`; wrap(sub, 1400, g.font).forEach((l, i) => g.fillText(l, W / 2, 560 + i * 48))
+  g.textAlign = 'left'
+  track(spec.vo, t, (s, a) => caption(s, a))
+}
+
+function tally(t, dur) {
+  drawLaptopScreen('render', t + 10)
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H)
+  g.drawImage(screenCv, 0, 0, 1600, 1000, (W - 1728) / 2, 0, 1728, 1080)
+  g.fillStyle = `rgba(0,0,0,${0.55 * fade(t, 0, 99, 0.6)})`; g.fillRect(0, 0, W, H)
+  g.save(); g.globalAlpha = fade(t, 0.2, dur, 0.4); g.textAlign = 'center'; g.textBaseline = 'middle'
+  g.fillStyle = GREEN; g.shadowColor = GREEN; g.shadowBlur = 20; g.font = `600 84px "Inter Display", ${UI}`
+  g.fillText(`12 answered ${G.mid} 3 spoken ${G.mid} 0 windows switched`, W / 2, H / 2 - 40)
+  g.restore()
+}
+
+function honest(t, dur) {
+  g.fillStyle = '#030604'; g.fillRect(0, 0, W, H)
+  const a = fade(t, 0, dur, 0.5)
+  g.save(); g.globalAlpha = a; g.textBaseline = 'top'
+  g.fillStyle = GREEN; g.font = `600 44px "Inter Display", ${UI}`; g.fillText('What is real', 160, 150)
+  g.fillStyle = INK; g.font = `500 36px ${UI}`
+  const body = [
+    'This cut is simulated: every frame is drawn from Halo’s demo script, and no shot was filmed on the glasses.',
+    'On the G2 today: head tracking from the laptop webcam, Telegram chat, Conference Confetti picks from Discord, voice through Whisper on my DGX Spark, and pairing by code.',
+    'Nothing goes out until I nod, tap or say so.',
+  ]
+  let y = 240
+  for (const p of body) { for (const l of wrap(p, 1600, g.font)) { g.fillText(l, 160, y); y += 52 } y += 34 }
+  g.restore()
+}
+
+function endCard(t, dur) {
+  g.fillStyle = '#030604'; g.fillRect(0, 0, W, H)
+  g.save(); g.globalAlpha = fade(t, 0, dur + 1, 0.5); g.textAlign = 'center'; g.textBaseline = 'middle'
+  if (LOGO) { g.shadowColor = GREEN; g.shadowBlur = 24; g.drawImage(LOGO, W / 2 - 90, 230, 180, 180); g.shadowBlur = 0 }
+  g.fillStyle = GREEN; g.font = `600 96px "Inter Display", ${UI}`; g.fillText('Halo', W / 2, 520)
+  g.fillStyle = INK; g.font = `500 38px ${UI}`
+  g.fillText('Jeff Breugelmans · github.com/JeffBreugelmans/spatialG2', W / 2, 630)
+  g.fillStyle = MUTED; g.fillText('Even Realities Heads Up · Track 4: AI Assistants & Work', W / 2, 700)
+  g.restore()
+}
+
+// ── The cards of the film ────────────────────────────────────────────────────
+const C = {
+  maya: { label: 'chat', from: 'Maya', icon: 'chat', summary: 'Maya asks if Thursday still works, 3 or 5 pm.', opts: ['Yes, 3 pm works', '5 pm is better for me', 'Can we move it to Friday?'] },
+  ev1: { label: 'events', from: 'Conference Confetti', more: '1/3', icon: 'events', queue: true, text: 'Factory Innovation Week Tokyo 2027, Wearable Expo. AR and wearable devices at Tokyo Big Sight.', meta: 'Feb 17-19, 2027 · Tokyo' },
+  ev2: { label: 'events', from: 'Conference Confetti', more: '1/2', icon: 'events', queue: true, text: 'AI EXPO KOREA 2027. Korea\'s AI exhibition at COEX, about 330 companies last year.', meta: 'Apr 14-16, 2027 · Seoul' },
+  ev3: { label: 'events', from: 'Conference Confetti', icon: 'events', queue: true, text: 'FOSDEM 2027. Free open source developer event, no XR or glasses focus.', meta: 'Jan 30-31, 2027 · Brussels' },
+  site: { label: 'site', from: 'jeffxr.com bot', icon: 'web', summary: 'Visitor asks about AR retail consulting. Bot has a draft.', opts: ['Send the bot draft', 'Yes, and share my calendar link', 'Ask what their timeline is'] },
+  disk: { label: 'spark', from: 'DGX Spark', icon: 'spark', summary: 'Spark disk 96% full. Delete old checkpoints?', opts: ['Delete runs 1 and 2', 'Keep them, pause run 3'] },
+  sam: { label: 'chat', from: 'Sam', icon: 'chat', summary: 'Sam sent the booth renders, no rush.', opts: ['Thanks, looking now', 'Will look tonight'] },
+  run: { label: 'spark', from: 'DGX Spark', icon: 'spark', summary: 'Run 3 done, eval up 4.1 points. Start run 4?', opts: ['Start run 4', 'Wait, send me the eval report', 'Stop here for today'] },
+  ask1: { label: 'repo', from: 'Claude Code · spatialG2', icon: 'repo', summary: 'Claude Code wants to run npm test.', opts: ['Allow', 'Deny'] },
+  done: { label: 'repo', from: 'Claude Code · spatialG2', icon: 'repo', summary: 'All tests passed. Done, or what next?', opts: ['Done'] },
+  maya2: { label: 'chat', from: 'Maya', icon: 'chat', summary: 'Maya asks if she should bring the second glasses.', opts: ['Yes please', 'No need, I have two'] },
+  ask2: { label: 'repo', from: 'Claude Code · spatialG2', icon: 'repo', summary: 'Claude Code wants to run git add and git commit.', opts: ['Allow', 'Deny'] },
+}
+const w = (base, more) => Object.assign({}, base, more)
+/** A card that answers by nod at `nod` (local time): "sending... tap to cancel", then gone. */
+const sending = (base, nod, to, extra = {}) => t => t < nod + 0.45 ? w(base, extra) : w(base, extra, { hint: `sending to ${to}... tap to cancel` })
+
+// ── Shots ────────────────────────────────────────────────────────────────────
+// Each: { id, dur, draw(t) }. Times in seconds, local to the shot.
+const SHOTS = []
+const shot = (id, dur, draw, label) => SHOTS.push({ id, dur, draw, label })
+
+// 1. Cold open: glance at chat, nod, back to work.
+const S1 = {
+  cam: [[0, 0, 'home'], [3.0, 4.1, 'chat'], [7.3, 8.4, 'home']],
+  count: { chat: [[0.9, 1], [6.9, 0]] },
+  dwell: [[4.0, 4.8, 'chat']],
+  cards: [[4.8, 7.6, sending(C.maya, 6.0, 'Maya')]],
+  nods: [6.0],
+  hint: [[7.6, 9.6, 'sent to Maya']],
+  vo: [[7.7, 10, 'That was a text from Maya. I answered it with a nod.']],
+}
+shot('01-cold-open', 10, t => pov(S1, t), 'Cold open: glance at chat, nod')
+
+// 2. Title, then Halo launching.
+shot('02a-title', 4, t => titleCard(t, 4, ['Halo', 'A taskbar in the room.', 'For Even Realities G2.']), 'Title')
+shot('02b-launch', 3.5, t => pov({ cam: [[0, 0, 'home']] }, t, {
+  hud: tt => splashFrame(`4 slots ready ${G.mid} repo not linked`),
+}) || caption('When Halo starts, it shows what’s connected.', fade(t, 0.2, 3.5)), 'Halo launching on the glasses')
+// (02c, the room in 3D, is rendered by room3d; render.py splices it in.)
+
+// 3. Event picks: keep, keep, skip.
+const S3 = {
+  cam: [[0, 0, 'home'], [1.0, 2.1, 'events'], [12.6, 13.7, 'home']],
+  count: { events: [[0, 3], [13, 0]] },
+  dwell: [[2.0, 2.8, 'events']],
+  cards: [
+    [2.8, 5.4, sending(C.ev1, 4.2, '', { hint: undefined })],
+    [5.4, 8.4, C.ev2],
+    [8.4, 12.6, t => t < 2.65 ? C.ev3 : w(C.ev3, { hint: `skipped ${G.mid} tap to undo` })],
+  ],
+  nods: [4.2, 7.2], shakes: [10.6],
+  vo: [[0.3, 2.8, 'Event picks come one at a time.']],
+  gfx: [[3.6, 6.4, 'nod = keep'], [10.3, 12.8, 'shake = skip']],
+}
+S3.cards[0][2] = t => t < 1.85 ? C.ev1 : w(C.ev1, { hint: 'keeping... tap to cancel' })
+S3.cards[1][2] = t => t < 2.25 ? C.ev2 : w(C.ev2, { hint: 'keeping... tap to cancel' })
+S3.cards.push([12.6, 13.2, w(C.ev3, { empty: true, more: '', from: '' })])
+shot('03-event-picks', 14, t => pov(S3, t), 'Event picks: keep, keep, skip')
+
+// 4. Site visitor: ring swipe to a better reply, tap.
+const S4 = {
+  cam: [[0, 0, 'home'], [0.9, 2.0, 'site'], [10.0, 11.1, 'home']],
+  count: { site: [[0, 1], [9.4, 0]] },
+  dwell: [[1.9, 2.7, 'site']],
+  cards: [[2.7, 10.3, t => t < 2.9 ? C.site : t < 5.3 ? w(C.site, { sel: 1 }) : w(C.site, { sel: 1, hint: 'sending to jeffxr.com bot... tap to cancel' })]],
+  hint: [[10.3, 12, 'sent to jeffxr.com bot']],
+  vo: [[0.2, 4.6, 'A visitor on my website asks about consulting. The bot drafted an answer, but I want a better one.']],
+  gfx: [[5.2, 7.6, 'ring swipe = next reply'], [7.9, 10.2, 'tap = send']],
+  film: [[5.2, 8.6, 'C, thumb on the ring']],
+}
+shot('04-site-visitor', 12, t => pov(S4, t), 'Site visitor: ring swipe, tap')
+
+// 5. Focus mode, then "warmer".
+const S5 = {
+  cam: [[0, 0, 'home'], [6.6, 7.7, 'spark'], [10.4, 11.4, 'home'], [12.4, 13.5, 'chat'], [19.6, 20.6, 'home']],
+  screen: [[0, 'busy'], [11.6, 'model']],
+  count: { chat: [[1.0, 1], [19.0, 0]], spark: [[5.8, 1], [9.9, 0]] },
+  held: [[0, ['chat']], [11.5, []]],
+  dwell: [[7.6, 8.4, 'spark'], [13.4, 14.2, 'chat']],
+  cards: [
+    [8.4, 10.6, t => t < 1.15 ? C.disk : w(C.disk, { hint: 'sending to DGX Spark... tap to cancel' })],
+    [14.2, 19.8, t => t < 0.6 ? C.sam
+      : t < 2.2 ? w(C.sam, { status: `${G.dot} listening... release to send` })
+        : t < 2.8 ? w(C.sam, { status: `${G.mid} hearing you...` })
+          : t < 3.4 ? w(C.sam, { status: `${G.mid} Claude is thinking...` })
+            : t < 4.65 ? w(C.sam, { status: 'Claude: warmer: rewritten, nod to send', opts: ['Thanks so much, looking now!', 'Will look tonight'] })
+              : w(C.sam, { status: 'Claude: warmer: rewritten, nod to send', opts: ['Thanks so much, looking now!', 'Will look tonight'], hint: 'sending to Sam... tap to cancel' })],
+  ],
+  nods: [9.1, 18.2],
+  hint: [[1.0, 6.0, `focus ${G.mid} 1 held`], [10.6, 11.6, 'sent to DGX Spark'], [11.6, 13.4, `focus paused ${G.mid} 1 waiting`], [19.8, 21, 'sent to Sam']],
+  vo: [[0.4, 5.6, 'While I’m modelling, Halo holds anything that can wait.'], [5.9, 8.2, 'Unless it can’t wait.']],
+  say: [[14.9, 16.6, 'warmer']],
+  gfx: [[6.2, 9.4, 'urgent breaks through'], [14.6, 17.4, 'say how to change it'], [17.6, 20.6, 'nothing sends without a nod']],
+  film: [[14.6, 16.6, 'C, finger holding the temple']],
+}
+shot('05-focus-mode', 21, t => pov(S5, t), 'Focus mode, urgent alert, reply made warmer by voice')
+
+// 6. Training run: hold and speak.
+const S6 = {
+  cam: [[0, 0, 'home'], [0.6, 1.7, 'spark'], [12.4, 13.5, 'home']],
+  count: { spark: [[0, 1], [11.6, 0]] },
+  dwell: [[1.6, 2.4, 'spark']],
+  cards: [[2.4, 12.6, t => t < 1.6 ? C.run
+    : t < 5.6 ? w(C.run, { status: `${G.dot} listening... release to send` })
+      : t < 6.4 ? w(C.run, { status: `${G.mid} hearing you...` })
+        : t < 7.4 ? w(C.run, { status: `${G.mid} Claude is thinking...` })
+          : t < 9.2 ? w(C.run, { status: 'Claude: Got it, holding run 4.', opts: ['Send the eval report, start run 4 tomorrow', 'Start run 4', 'Wait, send me the eval report'] })
+            : w(C.run, { status: 'Claude: Got it, holding run 4.', opts: ['Send the eval report, start run 4 tomorrow', 'Start run 4', 'Wait, send me the eval report'], hint: 'sending to DGX Spark... tap to cancel' })]],
+  hint: [[12.6, 14, 'sent to DGX Spark']],
+  vo: [[0.2, 4.0, 'My Spark finished a training run. None of these is quite right, so I just say it.']],
+  say: [[4.1, 8.0, 'Send me the eval report and hold run 4 until tomorrow.']],
+  gfx: [[4.0, 7.6, 'hold = talk to Claude'], [11.6, 13.4, 'tap = send']],
+}
+shot('06-training-run', 14, t => pov(S6, t), 'Training run: hold and speak')
+
+// 7. Link the repo icon to Claude Code on the Spark.
+const REPO_PEEK = [1000, 760]
+const S7a = {
+  cam: [[0, 0, 'home'], [0.5, 1.6, REPO_PEEK]],
+  unlinked: [[0, ['repo']]],
+  vo: [[0.2, 4, 'The repo icon isn’t linked yet. Setting one up takes ten seconds.']],
+}
+shot('07a-repo-unlinked', 4, t => pov(S7a, t), 'Repo icon, not linked')
+shot('07b-link-panel', 3.5, t => sidePanel(t, { repoState: [[0, 'not linked'], [2.0, 'waiting · claude-code']] }), 'Link repo to Claude Code (side panel)')
+const LINK_CMD = 'mkdir -p ~/.claude && curl -fo ~/.claude/halo-hook.mjs http://laptop:4173/halo/hook.mjs && HALO_URL=http://laptop:4173 node ~/.claude/halo-hook.mjs --install'
+shot('07c-spark-install', 2.5, t => {
+  g.fillStyle = '#0a0d0c'; g.fillRect(0, 0, W, H)
+  terminal(g, 120, 120, W - 240, H - 300, 'jeff@spark: ~', [
+    [0, 'jeff@spark:~$ ', '#7fd6a0'], [0.2, `jeff@spark:~$ ${LINK_CMD}`, '#e8f1ec', 0.6],
+    [1.1, 'Halo hook installed in ~/.claude/settings.json (PermissionRequest, Stop)', '#9ad8b2'],
+    [1.4, `asks go to ${'http://laptop:4173'}/halo/ask`, '#9ad8b2'],
+  ], t, { size: 24 })
+  tags(false, 'SPARK, the terminal')
+}, 'Install the hook on the Spark')
+const S7d = {
+  cam: [[0, 0, REPO_PEEK]],
+  unlinked: [[0, []]], flash: [[0, 'repo'], [1.9, null]],
+  hint: [[0.1, 2.5, `${G.star} repo linked to claude-code`]],
+  vo: [[0, 2.5, 'No keys on the glasses. The laptop holds them.']],
+}
+shot('07d-repo-linked', 2.5, t => pov(S7d, t), 'Repo linked')
+
+// 8. The live Claude Code agent on the Spark (split: POV left, Spark right).
+const S8 = {
+  cam: [[0, 0, 'home'], [0.9, 2.0, 'repo'], [6.4, 7.5, 'home'], [13.2, 14.3, 'repo'], [21.4, 22.5, 'home']],
+  count: { repo: [[0.4, 1], [5.6, 0], [12.6, 1], [20.6, 0]] },
+  dwell: [[1.9, 2.7, 'repo'], [14.2, 15.0, 'repo']],
+  cards: [
+    [2.7, 6.6, t => t < 2.45 ? C.ask1 : w(C.ask1, { hint: 'sending to Claude Code · spatialG2... tap to cancel' })],
+    [15.0, 21.6, t => t < 1.0 ? C.done
+      : t < 4.9 ? w(C.done, { status: `${G.dot} listening... release to send` })
+        : t < 5.6 ? w(C.done, { status: `${G.mid} hearing you...` })
+          : w(C.done, { status: 'you: Nice. Add a line about Halo to the changelog and commit it.', hint: 'sending to Claude Code · spatialG2... tap to cancel' })],
+  ],
+  nods: [5.0],
+  hint: [[6.6, 8.6, 'sent to Claude Code · spatialG2'], [21.6, 24, 'sent to Claude Code · spatialG2']],
+}
+const SPARK_LINES = [
+  [0, '> run the tests and tell me how it looks', '#9fb7ab'],
+  [0.4, '● Bash(npm test)', '#e8f1ec'],
+  [0.5, '  ⎿ waiting for Halo (glasses)...', '#ffd27a'],
+  [5.4, '  ⎿ allowed from the glasses', GREEN],
+  [5.9, '  ✓ src/shared/hud.test.ts (31)', '#9ad8b2'], [6.4, '  ✓ src/tracker/halo.test.ts (68)', '#9ad8b2'],
+  [7.0, '  ✓ src/tracker/nod.test.ts (12)', '#9ad8b2'], [7.6, '  ✓ server/hub.test.ts (24)', '#9ad8b2'],
+  [8.6, '  Tests  292 passed (292)', GREEN],
+  [10.0, '● All tests passed. Done, or what next?', '#e8f1ec'],
+  [12.4, '  ⎿ waiting for Halo (glasses)...', '#ffd27a'],
+  [21.0, '> (from the glasses) Nice. Add a line about Halo to the changelog and commit it.', GREEN],
+  [22.0, '● Update(CHANGELOG.md)', '#e8f1ec'],
+  [22.8, '  ⎿ + Halo: world-locked inbox for Even Realities G2', '#9ad8b2'],
+]
+function splitAgent(t) {
+  // POV into the left half, then the Spark's terminal on the right.
+  pov(Object.assign({}, S8, { vo: [], say: [], gfx: [], film: [] }), t, { noTags: true })
+  tg.drawImage(cv, 0, 0)
+  g.fillStyle = '#050706'; g.fillRect(0, 0, W, H)
+  g.drawImage(tmp, 384, 0, 1152, 1080, 0, 120, 960 * 0.98, 900 * 0.98)
+  terminal(g, 975, 120, 905, 840, 'DGX Spark · claude · spatialG2', SPARK_LINES, t, { size: 20 })
+  g.fillStyle = GREEN; g.font = `700 24px ${UI}`; g.textBaseline = 'middle'; g.fillText('DGX Spark, live', 990, 100)
+  track([[0, 5.4, 'This one is live. A Claude Code session on my Spark asks before it runs anything, and it waits for me.'], [7.4, 11.4, 'If I don’t answer, nothing runs.'], [12.2, 14.8, 'When it’s finished, I tell it what’s next.']], t, (s, a) => caption(s, a))
+  track([[16.2, 20.0, 'Nice. Add a line about Halo to the changelog and commit it.']], t, (s, a) => caption(s, a, 'Jeff'))
+  track([[5.2, 7.4, 'nod = allow']], t, (s, a) => gfx(s, a))
+  tags(true, 'SPARK terminal beside the POV')
+}
+shot('08-live-agent', 24, splitAgent, 'Live Claude Code agent on the Spark')
+
+// 9. Step away, come back, clear two.
+shot('09a-walk-away', 2.5, t => wideShot(t, { vo: [[0, 2.5, 'When I walk away, the webcam loses me, and Halo turns into a short list.']], film: [[0, 2.5, 'A wide, he walks out of frame']] }), 'Walk away (wide)')
+const AWAY = t => awayFrame([
+  { label: 'chat', n: t > 1.6 ? 1 : 0, what: 'Maya: Great, see you Thursday at 3. Should I bring the second pair?' },
+  { label: 'repo', n: t > 0.6 ? 1 : 0, what: 'Claude Code · spatialG2: Allow Bash: git add CHANGELOG.md && git commit' },
+  { label: 'spark', n: 0 }, { label: 'events', n: 0 }, { label: 'site', n: 0 },
+])
+shot('09b-away-list', 4, t => {
+  pov({ cam: [[0, 0, [600, 700]]] }, t, { hud: AWAY, blur: 26, dim: 0.5 })
+  caption('When I walk away, the webcam loses me, and Halo turns into a short list.', fade(t, 0, 2.2))
+  tags(true, 'POV in the kitchen')
+}, 'Away list')
+const S9 = {
+  cam: [[0, 0, 'home'], [1.6, 2.6, 'chat'], [5.4, 6.4, 'repo'], [8.8, 9.6, 'home']],
+  count: { chat: [[0, 1], [4.6, 0]], repo: [[0, 1], [8.4, 0]] },
+  dwell: [[2.5, 3.3, 'chat'], [6.3, 7.1, 'repo']],
+  cards: [
+    [3.3, 5.5, t => t < 0.9 ? C.maya2 : w(C.maya2, { hint: 'sending to Maya... tap to cancel' })],
+    [7.1, 9.0, t => t < 0.6 ? C.ask2 : w(C.ask2, { hint: 'sending to Claude Code · spatialG2... tap to cancel' })],
+  ],
+  nods: [4.2, 7.7],
+  hint: [[9.0, 9.5, 'sent to Claude Code · spatialG2']],
+  vo: [[0.1, 3.2, 'Back at the desk, the arrows show me what’s waiting.']],
+}
+shot('09c-back-clear-two', 9.5, t => pov(S9, t), 'Back at the desk, clear two')
+
+// 10. The render finishes; the tally.
+shot('10a-render', 5, t => {
+  drawLaptopScreen(t < 2.6 ? 'rendering' : 'render', t)
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H)
+  g.drawImage(screenCv, 0, 0, 1600, 1000, (W - 1728) / 2, 0, 1728, 1080)
+  caption('Twelve decisions, three of them spoken, and I never switched a window.', fade(t, 0.3, 5))
+  tags(false, 'SCR, the final render of the lamp')
+}, 'The render finishes')
+shot('10b-tally', 4.5, t => tally(t, 4.5), 'Tally')
+
+// 11. How it works.
+shot('11a-tracker', 4, t => placeholder(t, 4, 'tracker.html with the face mesh and the yaw and pitch numbers', 'SCR · turn your head while the numbers move', { vo: [[0, 4, 'The G2 has no camera and no compass. My laptop’s webcam tracks my head.']] }), 'Webcam head tracking')
+shot('11b-architecture', 6.5, t => archShot(t, 6.5, { vo: [[0, 6.5, 'The laptop works out which icon I face, Claude writes the summaries and drafts, my DGX Spark turns my voice into text, and my phone pushes each frame to the glasses.']] }), 'Architecture')
+shot('11c-hooks', 4.5, t => {
+  g.fillStyle = '#0a0d0c'; g.fillRect(0, 0, W, H)
+  terminal(g, 120, 110, W - 240, H - 300, 'any agent, bot or script', [
+    [0, '$ cat ~/.claude/settings.json', '#7fd6a0'],
+    [0.2, '"PermissionRequest": [{ "hooks": [{ "command": "node ~/.claude/halo-hook.mjs" }] }],', '#e8f1ec'],
+    [0.3, '"Stop":              [{ "hooks": [{ "command": "node ~/.claude/halo-hook.mjs" }] }]', '#e8f1ec'],
+    [1.6, '', '#fff'],
+    [1.8, '$ curl -d "build passed" "localhost:4173/notify?slot=repo&from=CI"', '#7fd6a0', 0.8],
+    [2.8, 'ok', GREEN],
+  ], t, { size: 26 })
+  caption('Any agent, bot or script can post into a slot with one hook or one request.', fade(t, 0, 4.5))
+  tags(false, null)
+}, 'Hooks and /notify')
+
+// 12. Honest line, safety line, end card.
+shot('12a-honest', 6, t => { honest(t, 6); caption('Halo is for people who run agents and still have their own work to do. Nothing goes out until I nod, tap or say so.', fade(t, 0.3, 6)) }, 'Honest line')
+shot('12b-end', 3, t => endCard(t, 3), 'End card')
+
+// Not in the main cut: "Make it yours" (arrange an icon onto a real object). Needs the real desk.
+shot('xx-make-it-yours', 7, t => placeholder(t, 7, 'Make it yours: drag the chat icon onto the phone', 'POV + A wide · press A, look at chat, hold the temple, turn to the phone, let go · "look, hold, let go"', { vo: [[0, 7, 'And they go where I want them. Chat lives on my phone.']] }), 'Make it yours (placeholder, optional)')
+
+// ── API for render.py ────────────────────────────────────────────────────────
+window.SHOTS = SHOTS.map(s => ({ id: s.id, dur: s.dur, label: s.label }))
+window.renderAt = (id, t) => { const s = SHOTS.find(x => x.id === id); g.save(); s.draw(t); g.restore(); return true }
+window.frameJpeg = q => cv.toDataURL('image/jpeg', q ?? 0.93)
+window.ready = (async () => {
+  const [desk, logo, arch] = await Promise.all([img(Q.get('bg')), img(Q.get('logo')), img(Q.get('arch'))])
+  DESK = desk || drawnDesk(); LOGO = logo; ARCH = arch
+  if (Q.get('icons')) ICONS = await (await fetch(Q.get('icons'))).json()
+  await document.fonts.load(HUD_FONT, '◆●★'); await document.fonts.load(`600 120px "Inter Display"`)
+  return true
+})()
+</script>
+</body>
+</html>

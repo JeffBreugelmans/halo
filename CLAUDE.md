@@ -115,6 +115,11 @@ Telegram reply; mic B/s for `MIC_RATE`.
 - If the world-mode corner dots drift outward: calibration option B (move 4 of
   the 7 targets to the screen corners so tracker gain / depth errors stop
   hiding in the fitted FOV). Agreed with Jeff to measure first.
+- After the hackathon: fill the glasses' context menu (SDK `menuObject`, up to
+  10 items: Arrange, Reset icons, Focus, Quiet 30 min, Run setup, How to use,
+  Unpair...) and make the phone and laptop pages less "dev". Plan in
+  docs/NEXT-MENU-AND-POLISH.md (Jeff's note, Nov 26); check on the device
+  first how the menu opens and whether frame pushes draw over it.
 - Later, not this week: Jeff's home monitor is a curved LG 5K2K; the screen
   model is a flat plane (S frame), so that setup needs a curved screen.
 

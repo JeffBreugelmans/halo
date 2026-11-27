@@ -289,6 +289,14 @@ stills to the store.
 
 ## Outside this repo
 
-- [ ] Deploy the Halo page from the resume repo's branch
-      `claude/project-thread-p7ngmq` with wrangler, so it reaches
-      jeffxr.pages.dev/halo.
+- [x] Halo on jeffxr.pages.dev (Nov 26): the resume repo (now at
+      `c:\git\resume`, `main`) has `/halo` (concept page with the pair /
+      preview bar) and `/halo/app/` (the hosted laptop page, `npm run
+      build:web` from spatialG2 `main`). Deployed with
+      `npx wrangler pages deploy site/dist --project-name jeffxr --branch main`
+      from `c:\git\resume`; checked live: /halo, the preview at
+      /halo/app/tracker.html?mode=halo&preview=1, /spatial. jeffxr.com itself
+      still points at Squarespace.
+- [ ] After spatialG2 changes that matter for the hosted page: rebuild
+      (`npm run build:web`), copy `dist-web/*` to `c:\git\resume\site\static\halo\app\`,
+      `python site/build.py`, commit, deploy again.

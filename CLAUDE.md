@@ -55,10 +55,12 @@ Telegram reply; mic B/s for `MIC_RATE`.
 **Claude's to-dos:**
 - Make Jeff's chosen panel gap Halo's default once he has one (it is a shared
   setting with the panels scene; consider a Halo-only gap if they differ).
-- Update the [Halo for G2](https://claude.ai/artifact/AzRyjqnYajUeNAJNhn3SwG)
-  page's demo: it still draws "[ ]", the old icon layout and a centred zone.
-  Also out of date: the "Halo: Heads Up submission" and "Halo demo video
-  script" artifacts, and the copy at jeffxr.pages.dev/halo (resume repo).
+- Done Nov 26: the [Halo for G2](https://claude.ai/artifact/AzRyjqnYajUeNAJNhn3SwG)
+  page (v5) and its copy at jeffxr.pages.dev/halo (resume repo, deployed with
+  the hosted laptop page at /halo/app/). Still out of date: the "Halo: Heads
+  Up submission" artifact, and the "Halo demo video script" doc (a Claude
+  Docs page: sync it from docs/DEMO-SCRIPT.md in a session with the Docs
+  connector, e.g. Duet).
 - If the world-mode corner dots drift outward: calibration option B (move 4 of
   the 7 targets to the screen corners so tracker gain / depth errors stop
   hiding in the fitted FOV). Agreed with Jeff to measure first.

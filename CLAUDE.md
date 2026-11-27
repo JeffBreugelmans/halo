@@ -57,6 +57,15 @@ and build:web pass. Fixed: `npm test` read `.env.local` through vite.config.ts
 (vitest loads it), so `HALO_PAIRING=on` failed 4 relay tests; the config now
 skips the env copy in mode `test`, as it already did for smoke.
 
+**History rewritten Fri Nov 27** (before making the repo public): git
+filter-repo replaced the STT proxy's host, the laptop's Tailscale IP and
+Jeff's Telegram chat id in every old commit (now `<your-stt-host>`,
+`100.64.0.10`, `123456789`); `main` was force-pushed (76 commits, same
+files). **Any clone from before that is stale: clone fresh, and never merge
+or push a branch that starts from the old history** (it brings the old
+commits back). Backup of the old history: `c:\git\spatialG2-before-scrub-2026-11-27.bundle`.
+Keep those values out of the repo (`.env.local` only).
+
 **Open, in order:** `.env.local` still has `HALO_PAIRING=on` (set back to
 `auto` with a full restart, or stay paired; check a reload keeps the pair);
 calibration numbers and world-mode corners; the panel gap Jeff likes (make it

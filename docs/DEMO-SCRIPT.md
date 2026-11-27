@@ -162,6 +162,26 @@ even when the page is localhost, so only show the SCR shot on the hosted page
 if it is up by then, or crop the address bar. In the honest line, pairing is
 live; per-user keys on the phone are the plan, not built.
 
+## Sit-down shot (Nov 27, 4 to 6 s, in beat 9 or opening beat 2)
+
+Jeff's idea: he walks through the room in the G2, the HUD shows the away list
+(every slot stacked, five rows), he sits at the desk, the webcam finds his
+face, and each row flies to where its icon lives: chat slides left, spark
+goes up, site goes right (as edge arrows "< chat", "^ spark", "site >" when
+the icon is outside the display). It shows the hand-off from "glance from
+anywhere" to "spatial at the desk" in one motion.
+
+| Camera | HUD | Jeff does | VO or on screen |
+| --- | --- | --- | --- |
+| POV through the lens (phone) | away list, "away · 3 waiting" | Walks in from behind the camera | None |
+| POV | rows fly out to their sides over 0.8 s, then the icons | Sits, faces the laptop | VO: "When I sit down, everything goes back to where it lives." |
+
+- "Ring only" must be **unticked**, or the webcam is ignored and nothing
+  switches. Stay out of the webcam's view while walking, or it switches early.
+- Best in beat 9 (coming back), where it replaces the plain return; it adds
+  no time. Rehearse with **L** on the laptop (ring only on/off plays the
+  hand-off both ways); "rows fly to icons (ms)" sets the speed, 0 = instant.
+
 ## Possible closing shot: look and grab (optional, if it works on the day)
 
 A 6 to 8 s beat after the tally, before the end card. POV over the laptop with

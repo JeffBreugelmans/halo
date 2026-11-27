@@ -62,6 +62,21 @@ Next: the open items below, rehearse "Make it yours" with the printed props
       **untick "card icon in the corner"** and reload the phone page: the
       glasses go back to text only. The floating icons stay text (see the
       note in CLAUDE.md, "Card icon").
+- [ ] **Rows fly to the icons when you sit down (new Nov 27, for the walk-in
+      shot; reload the tracker page):** in Halo, with **"ring only" unticked**
+      (ticked, the webcam is ignored and the switch never happens), stand
+      out of the webcam's view: the HUD shows the away list (five rows). Sit
+      down facing the laptop: when the webcam finds your face, each row
+      flies in about 0.8 s to its icon, or to the edge toward it as an arrow
+      ("< chat" slides left, "^ spark" goes up, "site >" goes right). Stand
+      up again and they fly back into the stack. Check: you can follow the
+      motion (6 steps; tell Claude if it looks jumpy or too slow), no row
+      blinks out mid-flight, and nothing opens by accident right after it
+      lands. Rehearse on the laptop first: **L** toggles ring only, so the
+      hand-off plays both ways without getting up. Too much? Halo → "rows fly
+      to icons (ms)": **0** gives the old instant switch; 1200 is slower.
+      Filming: walk where the webcam can't see your face, or it switches
+      early.
 - [ ] Ring: does a hold on the ring grab too? (The ring's hold events are
       untested; the temple works.)
 - [ ] **Look and grab (optional):** load

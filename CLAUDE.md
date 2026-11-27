@@ -211,6 +211,20 @@ match what the app renders on device (simulator export: 576×288 RGBA PNG).
 **K** in the tracker, **S** in capture.html and `npm run stills` (ffmpeg, from a
 recording) make them; TODO-JEFF.md lists the film beats to grab.
 
+- **Hand-off (2026-11-27, Jeff's idea for a walk-in shot; not tried on the
+  glasses):** the switch between the away list (no face, or ring only) and
+  the icons was already automatic on face found / lost, but instant. Now each
+  slot flies between its away-list row and its spatial spot (the icon if it
+  is on the display, else its edge arrow from `indicator`) over `HANDOFF_MS`
+  (800) in steps of `HANDOFF_STEP_MS` (130, about one sparse push each),
+  eased (`easeInOut`); back into the stack when the face is lost. halo.ts
+  `handoffFrame`, `drawnAt` (where each slot was last drawn, so a flip
+  mid-flight turns round from there), `view`. Only between away and icons:
+  not after splash, setup, arrange, a pinned card, or with a card open.
+  Setting `haloHandoffMs` ("rows fly to icons (ms)", 0 = instant). **L** in
+  halo toggles ring only, so the preview plays it without leaving the desk.
+  Unknown until the device: whether 6 steps read as motion at the real push
+  rate.
 - **Card icon (2026-11-27, not tried on the glasses):** Jeff asked for
   pixel-art icons instead of "· chat" labels floating in space. Checked
   against SDK 0.0.14: an image container's position is fixed when the page is
@@ -571,6 +585,7 @@ Space on the laptop acts like a tap.
 | pin / clear pins | P / C | — |
 | demo notification | N | — |
 | halo: focus mode / busy ping / setup again | W / B / U | hold skips setup |
+| halo: ring only on/off (plays the hand-off) | L | — |
 | HUD still, 576×288 PNG (listing screenshots) | K | — |
 | hide side panel (filming) / fullscreen | H / F | — |
 | exit | — | double-tap |

@@ -51,10 +51,10 @@ run `npm run smoke` on the laptop after pulling cloud work (no Chrome there).
 `auto` with a full restart, or stay paired; check a reload keeps the pair);
 calibration numbers and world-mode corners; the panel gap Jeff likes (make it
 the default); Telegram reply from the glasses; mic B/s; ring hold in arrange
-mode; the two Claude Docs pages ("Halo demo video script", "Halo: Heads Up
-submission") need syncing through Duet (they can't be edited from a VS Code
-session; source: docs/DEMO-SCRIPT.md and this block); make the GitHub repo
-public before submitting.
+mode; make the GitHub repo public before submitting. Both Claude Docs pages
+("Halo demo video script", "Halo: Heads Up submission") were synced on Nov 27
+from a cloud session with the Docs connector; resync them the same way after
+later changes (they can't be edited from a VS Code session).
 
 **Found Thursday, worth knowing:**
 - Claude Docs pages are edited only through the Docs connector; republishing
@@ -103,10 +103,9 @@ Telegram reply; mic B/s for `MIC_RATE`.
   setting with the panels scene; consider a Halo-only gap if they differ).
 - Done Nov 26: the [Halo for G2](https://claude.ai/artifact/AzRyjqnYajUeNAJNhn3SwG)
   page (v5) and its copy at jeffxr.pages.dev/halo (resume repo, deployed with
-  the hosted laptop page at /halo/app/). Still out of date: the "Halo: Heads
-  Up submission" artifact, and the "Halo demo video script" doc (a Claude
-  Docs page: sync it from docs/DEMO-SCRIPT.md in a session with the Docs
-  connector, e.g. Duet).
+  the hosted laptop page at /halo/app/). The "Halo: Heads Up submission" and
+  "Halo demo video script" Claude Docs pages were synced Nov 27 (Docs
+  connector, cloud session).
 - After a change that matters for the hosted page (jeffxr.pages.dev/halo/app/):
   `npm run build:web`, copy `dist-web/*` to `c:\git\resume\site\static\halo\app\`,
   `python site/build.py`, commit only those files, deploy (Jeff OKs deploys).

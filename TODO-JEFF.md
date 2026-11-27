@@ -51,6 +51,24 @@ Next: the open items below, rehearse "Make it yours" with the printed props
       positions, **Esc** while holding cancels that move. Jeff placed icons on
       real objects around him; it's a beat in the film now (DEMO-SCRIPT, "Make
       it yours": chat onto the phone).
+- [ ] **Hand gestures at the webcam (new Nov 27, try first; pull, then
+      `node scripts/setup-mediapipe.mjs` once to fetch the 8 MB hand model,
+      or it loads from Google's URL):** the head shake is gone (the glasses
+      can't sense it, and it fought with turning to pick icons). On an open
+      card, with your hand in front of the webcam at about chest height:
+      - **thumbs-up**, held half a second: yes. The card says "sending to
+        ... swipe to cancel" for 1.5 s; a finger swipe sideways cancels.
+      - **point the index finger and swipe sideways**, either way: dismiss or
+        skip, with "tap to undo".
+      - **point and swipe up / down**: moves the ◆ like a ring swipe. That
+        lets Halo work with or without the ring at the desk; on the move the
+        ring or temple is the input, and hold to talk stays on ring or temple.
+      Check: the side panel's "hand gestures (webcam)" says `ready (GPU)`;
+      each gesture shows in the status log as "(webcam)"; hands typing on the
+      keyboard or just passing through the frame do nothing; the face
+      tracking stays smooth while the hand model runs. Tell Claude what
+      misfires or needs exaggerating (thresholds are in `HAND_DEFAULTS`,
+      src/tracker/hands.ts). Untick "hand gestures (webcam)" to turn it off.
 - [ ] **Card icon (new Nov 27, try first; reload the phone page):** open a
       card. Its slot's pixel-art icon (speech bubble, globe with "JB", GitHub-style cat,
       spark, Confetti logo) should appear in the **top right corner**, and go
@@ -176,7 +194,8 @@ restart `npm run dev`.
       cards ("muscle memory" after a few tries); voice "keep" on an event pick;
       keep/skip by tap; the tracker keeps running with its tab hidden.
 - [ ] The rest of the Halo glasses checklist in CLAUDE.md: arrows, cards that
-      stay open through a nod, nod and shake.
+      stay open through a nod, the nod, and the hand gestures (thumbs-up,
+      finger swipes; see section 0).
 - [ ] Nod: press U in halo mode to run setup again; at
       "Nod once" give your normal small nod. The status log shows what it
       measured and the new thresholds. Then check on a card: small nods send,

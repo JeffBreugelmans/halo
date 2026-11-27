@@ -14,11 +14,11 @@
  *
  * Two kinds of card:
  *  chat   Claude's one-line summary, then up to three replies Claude drafted
- *         and "dismiss". Swipe moves the ◆, tap does it, nod does it, shake
- *         dismisses. Hold to talk: what you say goes to Claude with the item,
+ *         and "dismiss". Swipe moves the ◆, tap does it, nod or a thumbs-up
+ *         does it, a pointing-finger swipe sideways at the webcam dismisses. Hold to talk: what you say goes to Claude with the item,
  *         and Claude's first new draft carries out what you said.
  *  queue  one suggestion at a time with a fact line, then "keep" and "skip".
- *         Swipe moves, tap chooses, nod keeps, shake skips.
+ *         Swipe moves, tap chooses, nod / thumbs-up keeps, finger swipe skips.
  *
  * Around the cards:
  *  launch   the Halo icon in glyphs and one status line, for SPLASH_MS.
@@ -38,6 +38,10 @@
  *           down sends after "sending..." (SEND_GRACE_MS, a tap cancels), a chin
  *           lift dismisses with "tap to undo" (UNDO_MS). Nothing is passed on
  *           until that line runs out, so cancel and undo really take it back.
+ *  hands    webcam hand gestures (hands.ts, handGesture): thumbs-up held half
+ *           a second is yes, a pointing-finger swipe sideways is no, both
+ *           behind the same line; a swipe cancels "sending...". Finger swipes
+ *           up and down move the ◆ like a ring swipe: with or without the ring.
  *
  * Pure apart from its own state: time, pose and Claude are passed in, so the
  * tests drive it with a fake clock and a fake assistant.
@@ -261,7 +265,7 @@ export class Halo {
   private pinned: string | null = null
   private lastPose = false
   /** A glasses-IMU answer waiting out its cancel / undo line, already off its queue. */
-  private later: { slot: string; st: ItemState; o: Outcome; until: number } | null = null
+  private later: { slot: string; st: ItemState; o: Outcome; until: number; hand?: boolean } | null = null
   /** IMU gestures are coming in from the glasses, so pinned cards say "nod down · chin up". */
   imuGestures = false
 
@@ -593,6 +597,8 @@ export class Halo {
   get away() { return !this.lastPose && !this.open && !this.pinned }
 
   get isTalking() { return this.talking !== null }
+  /** An answer waits behind "sending..." / "tap to undo". */
+  get waiting() { return this.later !== null }
 
   /** Hold-to-talk is possible: a card with an item is open (on a queue card, "keep" / "skip"). */
   get canTalk() { return this.open !== null && this.current() !== null }
@@ -684,7 +690,8 @@ export class Halo {
   }
 
   /**
-   * Nod (yes) / shake (no) on the open card, once it has been open a moment.
+   * Nod (yes) / "shake" (no: the X key; the head shake itself was dropped
+   * Nov 27) on the open card, once it has been open a moment.
    * `force` skips that wait (the laptop's Y / X keys).
    */
   gesture(g: 'nod' | 'shake', now: number, force = false): boolean {
@@ -726,14 +733,30 @@ export class Halo {
    * gesture costs one tap. A second gesture first lets the waiting one go.
    */
   imuGesture(g: ImuGesture, now: number): boolean {
+    return this.answerLater(g === 'up' ? 'no' : 'yes', now)
+  }
+
+  /**
+   * Webcam hand gestures on the open card (hands.ts): thumbs-up is yes, a
+   * pointing-finger swipe is no. They go through the same wait as the IMU
+   * gestures, and while "sending..." / "keeping..." waits, a swipe cancels it
+   * (as a tap does). Returns false when there is no card to answer.
+   */
+  handGesture(g: 'thumb' | 'swipe', now: number): boolean {
+    if (g === 'swipe' && this.later && this.later.o.do !== 'skip') { this.cancelLater(now); return true }
+    return this.answerLater(g === 'thumb' ? 'yes' : 'no', now, true)
+  }
+
+  /** Yes (the selected reply, or keep) or no (dismiss / skip) on the open card, behind decideLater. */
+  private answerLater(a: 'yes' | 'no', now: number, hand = false): boolean {
     const def = this.open, st = this.current()
     if (!def || !st || this.talking || this.inSetup) return false
     if (this.focus.heldFor(now) < GESTURE_AFTER_MS) return false
     const opts = this.options()
     const pick = opts[this.selected()]
-    const o: Outcome = g === 'up' ? { do: 'skip' }
+    const o: Outcome = a === 'no' ? { do: 'skip' }
       : !pick || pick.outcome.do === 'skip' ? opts[0].outcome : pick.outcome
-    this.decideLater(st, o, now)
+    this.decideLater(st, o, now, hand)
     return true
   }
 
@@ -742,7 +765,7 @@ export class Halo {
    * / keeping... tap to cancel") or UNDO_MS for a skip ("tap to undo"). Used for
    * answers that could be misread: IMU gestures and spoken keep / skip.
    */
-  private decideLater(st: ItemState, o: Outcome, now: number) {
+  private decideLater(st: ItemState, o: Outcome, now: number, hand = false) {
     if (this.later) this.commitLater(now)
     const q = this.queue.get(st.item.slot)
     const i = q ? q.indexOf(st) : -1
@@ -750,15 +773,16 @@ export class Halo {
     q.splice(i, 1)
     this.sel = 0
     this.selFor = null
-    this.later = { slot: st.item.slot, st, o, until: now + (o.do === 'skip' ? UNDO_MS : SEND_GRACE_MS) }
+    this.later = { slot: st.item.slot, st, o, until: now + (o.do === 'skip' ? UNDO_MS : SEND_GRACE_MS), hand }
   }
 
   /** What the waiting answer says on the hint row. */
   private laterLine(): string | null {
     const l = this.later
     if (!l) return null
-    if (l.o.do === 'send') return `sending to ${hudSafe(l.st.item.from)}... tap to cancel`
-    if (l.o.do === 'approve') return 'keeping... tap to cancel'
+    const cancel = l.hand ? 'swipe to cancel' : 'tap to cancel'
+    if (l.o.do === 'send') return `sending to ${hudSafe(l.st.item.from)}... ${cancel}`
+    if (l.o.do === 'approve') return `keeping... ${cancel}`
     return `${this.kind(l.slot) === 'queue' ? 'skipped' : 'dismissed'} ${GLYPH.mid} tap to undo`
   }
 
@@ -1047,7 +1071,8 @@ export class Halo {
     const mid = (r: number, text: string) => items.push({ x: GAZE.x, y: rowY(r), text: truncate(text, CARD_W) })
     if (s.step === 'done') {
       mid(3, s.skipped ? 'Setup skipped.' : 'All set.')
-      mid(5, `nod yes ${GLYPH.mid} shake no ${GLYPH.mid} hold to talk`)
+      mid(5, `nod or thumbs-up: yes ${GLYPH.mid} hold to talk`)
+      mid(6, 'point and swipe away: no')
       return items
     }
     if (!pose) {
@@ -1157,7 +1182,7 @@ export class Halo {
         : queue && this.transcribing === st.item.id ? `${GLYPH.mid} hearing you...`
           : imu ? (queue ? 'nod down keep · chin up skip · tap' : 'nod down send · chin up dismiss · tap')
             : this.pinned ? (queue ? 'tap choose · hold, say keep or skip' : 'tap send · swipe next · hold to talk')
-              : queue ? 'tap · nod keep · shake skip · hold to say it'
+              : queue ? 'tap · nod keep · swipe skip · hold to say it'
                 : 'tap send · swipe next · hold to talk · nod yes')
     items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(hint, CARD_W) })
     return items

@@ -13,6 +13,8 @@
  * pixels; H hides the side panel for filming.
  */
 import { FaceTracker } from './face'
+import { HandTracker } from './handTracker'
+import { HandGestures, type HandGesture } from './hands'
 import { OneEuro, OneEuroBank, Predictor } from './filter'
 import {
   eulerFromRotation, normalize, poseFromMediaPipe, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec3,
@@ -96,8 +98,10 @@ interface Settings {
   smooth: boolean
   footprint: boolean
   sim: boolean
-  /** Halo: nod = yes, shake = no on an open card. */
+  /** Halo: nod = yes on an open card (webcam head pose). */
   gestures: boolean
+  /** Halo: webcam hand gestures on an open card or list: thumbs-up = yes, point and swipe = dismiss / move (hands.ts). */
+  haloHands: boolean
   /** Halo demo timeline (haloSources.ts SCRIPTS). */
   haloScript: string
   /** Halo first-run setup done (or skipped). */
@@ -152,6 +156,7 @@ const DEFAULTS: Settings = {
   footprint: true,
   sim: false,
   gestures: true,
+  haloHands: true,
   haloScript: 'tour',
   haloOnboarded: false,
   haloFocus: true,
@@ -1106,6 +1111,59 @@ function wantCamera() {
   void startFace()
 }
 
+// ── Hand gestures (webcam) ─────────────────────────────────────────────────
+
+let hands: HandTracker | null = null
+let handsLoading = false
+let handsAt = -Infinity
+let handState = 'off'
+const handGestures = new HandGestures()
+/** The hand model runs at most this often (it shares the GPU with the face model). */
+const HAND_EVERY_MS = 60
+
+/** Hand gestures only while there is something to answer or move through: an open card, the away list, a grab card, or "sending...". */
+function wantHands(): boolean {
+  return settings.mode === 'halo' && settings.haloHands && !settings.sim && !halo.inSetup && !halo.isTalking
+    && (halo.open !== null || halo.away || halo.waiting || grab.deciding)
+}
+
+/** On a new camera frame: load the hand model the first time it's wanted, then read the hands and act. */
+function trackHands(src: HTMLVideoElement | VideoFrame, now: number) {
+  if (!wantHands()) { handGestures.reset(); return }
+  if (!hands) {
+    if (handsLoading) return
+    handsLoading = true
+    handState = 'loading'
+    note('loading the hand gesture model…')
+    void HandTracker.create()
+      .then(h => { hands = h; handState = `ready (${h.delegate})`; note(`hand gestures ready (${h.delegate})`) })
+      .catch(e => { handState = `failed: ${e}`; note(`hand gesture model failed: ${e}`) })
+    return
+  }
+  if (now - handsAt < HAND_EVERY_MS) return
+  handsAt = now
+  let seen
+  try { seen = hands.detect(src, now).hands } catch (e) { handState = `error: ${e}`; return }
+  const g = handGestures.push(now, seen)
+  if (g) onHandGesture(g, now)
+}
+
+function onHandGesture(g: HandGesture, now: number) {
+  const name = { thumb: 'thumbs-up', swipe: 'swipe sideways', up: 'swipe up', down: 'swipe down' }[g]
+  if (grab.deciding) {
+    if (g === 'thumb' || g === 'swipe') {
+      if (grab.gesture(g === 'thumb' ? 'nod' : 'shake', now)) note(`grab: ${name} (webcam)`)
+    }
+    return
+  }
+  if (g === 'up' || g === 'down') {
+    // The same as a ring or temple swipe on an open card or the away list.
+    if ((halo.open !== null || halo.away) && halo.move(g === 'up' ? -1 : 1)) note(`halo: ${name} (webcam)`)
+    return
+  }
+  if (halo.handGesture(g, now)) note(`halo: ${name} (webcam)`)
+}
+
 async function startFace() {
   try {
     face = await FaceTracker.create()
@@ -1165,6 +1223,7 @@ function track(now: number, bgFrame?: VideoFrame) {
   }
   const r = face.detect(bgFrame ?? video, now)
   inferMs = ema(inferMs, r.inferMs)
+  trackHands(bgFrame ?? video, now)
   camStamps.push(now)
   while (camStamps.length && now - camStamps[0] > 2000) camStamps.shift()
   landmarks = r.landmarks
@@ -1650,6 +1709,7 @@ function renderPanel(now: number) {
   el('halo-live').textContent = Object.entries(haloSources).map(([slot, src]) => `${slot}: ${src}`).join(' · ') || 'none (mocks)'
   el('halo-mic').textContent = micState
   el('halo-imu').textContent = imuAsked && performance.now() - imuLastAt < 1500 ? 'streaming' : imuState
+  el('halo-hands-state').textContent = settings.haloHands ? handState : ''
   el('halo-icon-state').textContent = settings.haloCornerIcon ? `glasses: ${iconState}` : 'off: the glasses page stays all text'
   el('halo-log').textContent = halo.log.slice(0, 8).map(l => `${l.slot}: ${l.text}`).join('\n')
   for (const m of MODES) el(`mode-${m}`).classList.toggle('active', settings.mode === m)
@@ -1659,7 +1719,7 @@ function renderPanel(now: number) {
 // ── Settings form ───────────────────────────────────────────────────────────
 
 const NUMERIC: (keyof Settings)[] = ['widthCm', 'cameraAboveTopCm', 'depthScale', 'hfovDeg', 'outsetCm', 'panelGapCm', 'leadMs', 'haloOpenDeg', 'haloHoldMs']
-const BOOLEAN: (keyof Settings)[] = ['outline', 'status', 'smooth', 'footprint', 'sim', 'gestures', 'haloFocus', 'haloRingOnly', 'haloImu', 'haloCornerIcon']
+const BOOLEAN: (keyof Settings)[] = ['outline', 'status', 'smooth', 'footprint', 'sim', 'gestures', 'haloHands', 'haloFocus', 'haloRingOnly', 'haloImu', 'haloCornerIcon']
 
 function setBool(k: (typeof BOOLEAN)[number], v: boolean) {
   (settings[k] as boolean) = v

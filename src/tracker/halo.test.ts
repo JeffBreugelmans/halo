@@ -465,15 +465,15 @@ describe('head gestures', () => {
     expect(feed(new HeadGestures(), t => [0.5, -bump(t, 500, 12)], 600)).toBe('nod')
   })
 
-  it('sees a shake: yaw both ways and back, pitch still', () => {
-    expect(feed(new HeadGestures(), t => [10 * Math.sin((2 * Math.PI * Math.min(t, 600)) / 600), 0.5], 700)).toBe('shake')
+  it('a head shake is not a gesture any more (no is a finger swipe now)', () => {
+    expect(feed(new HeadGestures(), t => [10 * Math.sin((2 * Math.PI * Math.min(t, 600)) / 600), 0.5], 700)).toBeNull()
   })
 
   it('does not take a slow look down at the keyboard for a nod', () => {
     expect(feed(new HeadGestures(), t => [0, -Math.min(15, t / 40)], 1500)).toBeNull()
   })
 
-  it('does not take a head turn toward an icon for a shake', () => {
+  it('does not take a head turn toward an icon for a gesture', () => {
     expect(feed(new HeadGestures(), t => [Math.min(25, t / 20), 0], 1200)).toBeNull()
   })
 
@@ -907,6 +907,51 @@ describe('halo glasses-only gestures (IMU)', () => {
     expect(run(h, null, t, t + 50)).toContain('keeping... tap to cancel')
     run(h, null, t + 50, t + SEND_GRACE_MS + 100)
     expect(sent).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }), { do: 'approve' })
+  })
+})
+
+describe('halo webcam hand gestures', () => {
+  function openChat() {
+    const h = setup()
+    const sent = vi.fn()
+    h.onResolve = sent
+    h.add(item('chat'))
+    h.tap(0)
+    run(h, null, 0, GESTURE_AFTER_MS + 100)
+    return { h, sent, t: GESTURE_AFTER_MS + 100 }
+  }
+
+  it('thumbs-up sends after "sending... swipe to cancel", and a swipe in time cancels it', () => {
+    const { h, sent, t } = openChat()
+    expect(h.handGesture('thumb', t)).toBe(true)
+    expect(run(h, null, t, t + 100)).toContain('sending to Maya... swipe to cancel')
+    expect(h.waiting).toBe(true)
+    expect(h.handGesture('swipe', t + 300)).toBe(true)
+    expect(run(h, null, t + 350, t + 400)).toContain('cancelled, nothing sent')
+    run(h, null, t + 400, t + SEND_GRACE_MS + 500)
+    expect(sent).not.toHaveBeenCalled()
+
+    const t2 = t + SEND_GRACE_MS + 600
+    run(h, null, t2 - 100, t2)
+    h.handGesture('thumb', t2)
+    run(h, null, t2, t2 + SEND_GRACE_MS + 100)
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ from: 'Maya' }), expect.objectContaining({ do: 'send' }))
+  })
+
+  it('a swipe dismisses with "tap to undo"', () => {
+    const { h, sent, t } = openChat()
+    expect(h.handGesture('swipe', t)).toBe(true)
+    expect(run(h, null, t, t + 100)).toContain('dismissed · tap to undo')
+    run(h, null, t + 100, t + UNDO_MS + 100)
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ from: 'Maya' }), { do: 'skip' })
+  })
+
+  it('nothing happens right after the card opens', () => {
+    const h = setup()
+    h.add(item('chat'))
+    h.tap(0)
+    run(h, null, 0, 100)
+    expect(h.handGesture('thumb', 100)).toBe(false)
   })
 })
 

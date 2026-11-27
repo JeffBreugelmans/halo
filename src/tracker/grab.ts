@@ -10,7 +10,7 @@
  *   plan     the server (Claude, or a local parser) works out what it is and
  *            where it goes;
  *   confirm  the card: "UnitedXR logo / to conferences · data/logos/... /
- *            nod to save". Nod or tap goes on, shake cancels;
+ *            nod to save". Nod, thumbs-up or tap goes on, a finger swipe (or X) cancels;
  *   later    "saving... tap to cancel" for SEND_GRACE_MS, like a reply;
  *   busy     the server saves or sends it, and the result shows as a toast.
  *
@@ -155,7 +155,7 @@ export class Grab {
         mid(0, `grab ${GLYPH.mid} ${c.verb === 'send' ? 'send' : 'save'}`)
         mid(3, c.what)
         mid(4, `to ${c.where}`)
-        const hint = s.k === 'confirm' ? `nod to ${c.verb} ${GLYPH.mid} shake cancels ${GLYPH.mid} tap`
+        const hint = s.k === 'confirm' ? `nod to ${c.verb} ${GLYPH.mid} swipe cancels ${GLYPH.mid} tap`
           : s.k === 'later' ? `${c.verb === 'send' ? 'sending' : 'saving'}... tap to cancel`
             : `${c.verb === 'send' ? 'sending' : 'saving'}...`
         mid(HINT_ROW, hint)

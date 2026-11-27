@@ -157,7 +157,9 @@ Track 4, AI Assistants & Work). Mode 9 `halo`: five world-locked icons around
 the monitor (chat left, site right, repo / spark / events above). Facing one
 opens a head-locked card; an unseen item draws an edge arrow toward its icon.
 Chat cards get a Claude summary and drafts; hold to talk sends speech to Claude.
-The events card is a keep/skip queue. Nod = yes, shake = no. Sources are
+The events card is a keep/skip queue. Nod or thumbs-up = yes, pointing-finger
+swipe sideways = no (webcam hand gestures, see "Hand gestures" below; the head
+shake was dropped Nov 27). Sources are
 scripted mocks (haloSources.ts) plus live ones through server/hub.ts:
 `POST /halo/ask` holds the request until Jeff answers (used by
 scripts/halo-hook.mjs, the Claude Code hook), and server/discord.ts polls a
@@ -211,6 +213,25 @@ match what the app renders on device (simulator export: 576×288 RGBA PNG).
 **K** in the tracker, **S** in capture.html and `npm run stills` (ffmpeg, from a
 recording) make them; TODO-JEFF.md lists the film beats to grab.
 
+- **Hand gestures (2026-11-27, not tried with a real hand or on the glasses):**
+  Jeff found the "no" head shake didn't work on the glasses. It already came
+  from the webcam (the G2 IMU has no yaw), but it read the One Euro-filtered
+  yaw and a shake fights with turning to pick icons, so with Jeff it was
+  dropped for webcam hand gestures (src/tracker/hands.ts, MediaPipe Gesture
+  Recognizer, model `public/mediapipe/gesture_recognizer.task` from
+  setup-mediapipe, else Google's URL). Only while a card, the away list, a
+  grab card or "sending..." is up (`wantHands`), not in sim or setup or while
+  talking, at most every 60 ms. Thumbs-up (`Thumb_Up` ≥ 0.6, held 500 ms,
+  must be lowered before the next) = yes via `halo.handGesture` → the same
+  `decideLater` as the IMU, "sending... swipe to cancel"; pointing swipe
+  sideways (≥ 0.18 of the width in 500 ms, cross ≤ 0.6) = no with "tap to
+  undo", or cancels a pending send; up / down (≥ 0.15 of the height) =
+  `halo.move` like a ring swipe. Hands with the wrist in the bottom 10% or
+  small in the image are ignored (keyboard). Grab cards: thumb = nod, swipe =
+  cancel. Setting `haloHands` (side panel "hand gestures (webcam)", default
+  on). Wording, Jeff Nov 27: Halo "works with or without the ring"; never
+  "no ring needed" (Even Realities sells it). Unknown until tried: the
+  thresholds, the extra GPU load next to the face model, false triggers.
 - **Card icon (2026-11-27, not tried on the glasses):** Jeff asked for
   pixel-art icons instead of "· chat" labels floating in space. Checked
   against SDK 0.0.14: an image container's position is fixed when the page is
@@ -305,12 +326,11 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   - The mic PCM format. Assumed 16 kHz s16le mono. The tracker logs B/s on mic close: ~32000 confirms it, ~16000 means 8 kHz (set `MIC_RATE` in glasses/main.ts).
   - Whether hold sends LONG_PRESS then LONG_PRESS_RELEASE. If no release arrives, a tap ends the talk, and so does the 15 s limit.
   - `audioControl` is called from pump(), so it never overlaps a push.
-  - Nod and shake thresholds. Nod (2026-11-26): shape detector in nod.ts on
+  - Nod thresholds (the head shake was dropped Nov 27). Nod (2026-11-26): shape detector in nod.ts on
     the RAW pitch (the One Euro filter flattened small nods; Jeff had to
     exaggerate): dip ≥ 3°, ≥ 20°/s, back 60% within 700 ms, ≤ 25°, yaw still.
     Setup step "nod once" (`halo.wantsNod`, `nodMeasured`) measures his nod
-    with NOD_MEASURE and stores `settings.nodTune` (tuneFromNod). Shake is
-    unchanged (gesture.ts: 0.6 × 7° both sides, back within 3°, 1 s window).
+    with NOD_MEASURE and stores `settings.nodTune` (tuneFromNod).
     The IMU detector does not use nod.ts yet: wait for a probe recording.
 - **Opening a card (2026-11-25, after the first device run):** an icon opens
   within `HIT_DEG` (4°; 5° felt too big as a box) sideways / 0.6× that up-down
@@ -362,7 +382,7 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   2. An arrow appears when an item arrives (N on the laptop).
   3. The card opens and stays open through a nod, and closes when you look back at the laptop.
   4. Swipe moves ◆ and tap acts.
-  5. Nod and shake work.
+  5. Nod, thumbs-up and finger swipes work.
   6. Hold to talk works: speak, release, and check the B/s number.
   7. IMU probe (`npm run imu`): which axis is pitch, the units, samples/s per
      pace; paste its suggested line into `IMU_GESTURE`.
@@ -511,7 +531,8 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `src/tracker/filter.ts` | One Euro filter; constant-velocity `Predictor` (lead ms) |
 | `src/tracker/halo.ts` | Halo mode: slot layout, look-to-open focus (KEEP box so a nod doesn't close it), head-locked chat/queue cards, edge arrows, away list, talk state, Claude briefs via an injected `AssistFn` |
 | `src/tracker/haloSources.ts` | `SLOTS`, the scripted demo `SCRIPT`, `followUp`, `MockFeed` |
-| `src/tracker/gesture.ts` | `HeadGestures`: nod (via nod.ts, raw pitch) / shake from yaw + pitch (out and back within 1 s) |
+| `src/tracker/gesture.ts` | `HeadGestures`: nod (via nod.ts, raw pitch). No head shake since Nov 27 |
+| `src/tracker/hands.ts`, `handTracker.ts` | Webcam hand gestures: `HandGestures` (thumbs-up held `holdMs`, pointing-finger swipe sideways / up / down, `HAND_DEFAULTS`), MediaPipe Gesture Recognizer wrapper (lazy, laptop only) |
 | `src/tracker/nod.ts` | `NodDetector`: a nod by its shape (quick dip and back, rolling rest, speed, depth); `tuneFromNod` sets thresholds from setup's "nod once"; axis-agnostic so the IMU can use it later |
 | `src/tracker/imuGesture.ts` | `ImuGestures`: glasses-only nod down / chin up from the G2 IMU; `IMU_GESTURE` (every guess about the IMU), `IMU_PACE` |
 | `imu.html`, `src/imu/` | IMU probe on the glasses (`npm run imu`): live x/y/z, labelled takes, `analyze.ts` suggests `IMU_GESTURE`; server/imuLog.ts saves takes to recordings/ |

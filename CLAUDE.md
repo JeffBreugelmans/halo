@@ -52,6 +52,10 @@ right while a card is open (see "Card icon" below; try it first on the
 glasses, untick "card icon in the corner" if it misbehaves). 292 tests,
 typecheck, build and build:web pass; smoke's relay checks pass in the cloud,
 its browser checks (two new icon checks) need `npm run smoke` on the laptop.
+On the laptop after the pull (Fri): smoke 82/82, 292 tests, typecheck, build
+and build:web pass. Fixed: `npm test` read `.env.local` through vite.config.ts
+(vitest loads it), so `HALO_PAIRING=on` failed 4 relay tests; the config now
+skips the env copy in mode `test`, as it already did for smoke.
 
 **Open, in order:** `.env.local` still has `HALO_PAIRING=on` (set back to
 `auto` with a full restart, or stay paired; check a reload keeps the pair);
@@ -205,7 +209,9 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   takes at most 4 image containers (Halo has 5 slots) and 20..288 × 20..144
   px each, and a rebuild in flight makes the host unreliable. So the floating
   icons stay text. Built instead (Jeff's follow-up): the open card shows its
-  slot's 16 × 16 pixel art (×3 = 48 px, src/shared/icons.ts) in one fixed
+  slot's pixel art (48 px, src/shared/icons.ts: 16 × 16 at 3 px a cell; the
+  events slot is Conference Confetti's 10 × 10 logo at 5 px, outer cells
+  4 px, `cellSpans`; Jeff asked for it Nov 27) in one fixed
   image container at the HUD's top right (`ICON_BOX`). The tracker sends
   `{t:'icon', slot}` (null clears) when the card changes; the glasses page
   adds the image container with one rebuild on the first one
@@ -481,7 +487,7 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | path | what |
 | --- | --- |
 | `src/shared/math.ts` | Frames C/S/F/H, angle conventions, `poseFromMediaPipe`. **Read its header first.** |
-| `src/shared/icons.ts` | Halo card icons: 16 × 16 pixel art per slot, `ICON_BOX` (top right image container), `iconPng` (PNG encoder), `drawIcon` for the laptop previews |
+| `src/shared/icons.ts` | Halo card icons: pixel art per slot (16 × 16; events is the 10 × 10 Confetti logo), `cellSpans`, `ICON_BOX` (top right image container), `iconPng` (PNG encoder), `drawIcon` for the laptop previews |
 | `src/shared/hud.ts` | 576×288 HUD: `composeFrame` (glyphs at px → text; `clip` cuts text at the edge), `layoutFrame` (inverse, for the preview), `wrapText` / `truncate`, confirmed glyphs |
 | `src/shared/link.ts` | Relay client used by both pages (auto-reconnect) |
 | `src/tracker/geometry.ts` | Monitor model (width cm + camera offset), ray/plane hit, `HudModel` pinhole projection and its inverse (`hudRay`, `hudFootprint`), `aimAt` |

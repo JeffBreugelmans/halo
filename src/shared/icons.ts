@@ -9,16 +9,28 @@
  * stay text, and the card, which is head-locked, shows its slot's picture in
  * one image container that never moves. Only its bitmap changes, once per card.
  *
- * Each icon is 16 x 16 cells drawn at ICON_SCALE, so 48 x 48 px on the HUD.
- * '#' is full brightness, '+' half, anything else off. The glasses take it as
- * a PNG (the host decodes it and converts to 4-bit gray), the laptop previews
- * draw the cells straight onto their canvas.
+ * Each icon is a square of n x n cells filling ICON_PX x ICON_PX (48 px) on
+ * the HUD (cellSpans): most are 16 x 16 at 3 px a cell, the events slot is
+ * Conference Confetti's 10 x 10 logo at 5 px a cell. '#' is full brightness,
+ * '+' half, anything else off. The glasses take it as a PNG (the host decodes
+ * it and converts to 4-bit gray), the laptop previews draw the cells straight
+ * onto their canvas.
  */
 import { SCREEN_W } from './hud'
 
-export const ICON_CELLS = 16
-export const ICON_SCALE = 3
-export const ICON_PX = ICON_CELLS * ICON_SCALE
+export const ICON_PX = 48
+
+/**
+ * Pixel span [from, to) of each of n cells across ICON_PX: cells of
+ * round(ICON_PX / n) px, centred, the outer ones clipped to the box. So 16
+ * cells are 3 px each, and 10 cells are 5 px with the outer two 4 px (no cell
+ * doubles in width, which a plain resample of 10 into 48 would do).
+ */
+export function cellSpans(n: number): [number, number][] {
+  const s = Math.round(ICON_PX / n)
+  const off = Math.floor((ICON_PX - n * s) / 2)
+  return Array.from({ length: n }, (_, i) => [Math.max(0, off + i * s), Math.min(ICON_PX, off + (i + 1) * s)])
+}
 
 /** Where the image container sits: top right, inside the display. */
 export const ICON_BOX = { x: SCREEN_W - ICON_PX - 8, y: 2, w: ICON_PX, h: ICON_PX } as const
@@ -46,21 +58,22 @@ const ART: Record<string, string[]> = {
     '....#...........',
     '................',
   ],
-  // A globe: the visitor chat on his website.
+  // A globe with "JB" across the middle: the visitor chat on his website, run
+  // by his chat agent JB.
   web: [
     '.....######.....',
     '...##..##..##...',
     '..#...#..#...#..',
-    '.#...#....#...#.',
-    '.#...#....#...#.',
-    '################',
-    '#....#....#....#',
-    '#....#....#....#',
-    '#....#....#....#',
-    '#....#....#....#',
-    '################',
-    '.#...#....#...#.',
-    '.#...#....#...#.',
+    '.##############.',
+    '.#............#.',
+    '#...###.###....#',
+    '#.....#.#..#...#',
+    '#.....#.###....#',
+    '#.....#.#..#...#',
+    '#...#.#.#..#...#',
+    '#....#..###....#',
+    '.#............#.',
+    '.##############.',
     '..#...#..#...#..',
     '...##..##..##...',
     '.....######.....',
@@ -103,24 +116,18 @@ const ART: Record<string, string[]> = {
     '.......##.......',
     '.......##.......',
   ],
-  // A calendar page: Conference Confetti's events.
+  // Conference Confetti's logo (its events), cell for cell from the 10 x 10 original.
   events: [
-    '...##......##...',
-    '.##############.',
-    '#..##......##..#',
-    '################',
-    '#..............#',
-    '#..##..##..##..#',
-    '#..##..##..##..#',
-    '#..............#',
-    '#..##..##..##..#',
-    '#..##..##..##..#',
-    '#..............#',
-    '#..##..##..+...#',
-    '#..##..##..+...#',
-    '#..............#',
-    '################',
-    '................',
+    '...#..#..#',
+    '.....##.#.',
+    '.....#....',
+    '..##....##',
+    '..#.#..##.',
+    '.#..##....',
+    '.##...#..#',
+    '#.##.##...',
+    '#..##.....',
+    '.##.......',
   ],
 }
 
@@ -139,22 +146,25 @@ export function iconGray(slot: string | null): Uint8Array {
   const out = new Uint8Array(ICON_PX * ICON_PX)
   const cells = slot ? iconCells(slot) : null
   if (!cells) return out
-  for (let y = 0; y < ICON_PX; y++) {
-    const row = cells[Math.floor(y / ICON_SCALE)]
-    for (let x = 0; x < ICON_PX; x++) out[y * ICON_PX + x] = Math.round(row[Math.floor(x / ICON_SCALE)] * 255)
-  }
+  const span = cellSpans(cells.length)
+  cells.forEach((row, r) => row.forEach((v, c) => {
+    const [y0, y1] = span[r], [x0, x1] = span[c]
+    for (let y = y0; y < y1; y++) out.fill(Math.round(v * 255), y * ICON_PX + x0, y * ICON_PX + x1)
+  }))
   return out
 }
 
-/** Draw the icon's lit cells on a 2D canvas at (x, y), one cell = `scale` px. */
-export function drawIcon(ctx: CanvasRenderingContext2D, slot: string, x: number, y: number, scale = ICON_SCALE) {
+/** Draw the icon's lit cells on a 2D canvas, its ICON_PX box at (x, y). */
+export function drawIcon(ctx: CanvasRenderingContext2D, slot: string, x: number, y: number) {
   const cells = iconCells(slot)
   if (!cells) return
+  const span = cellSpans(cells.length)
   const alpha = ctx.globalAlpha
   cells.forEach((row, r) => row.forEach((v, c) => {
     if (!v) return
+    const [y0, y1] = span[r], [x0, x1] = span[c]
     ctx.globalAlpha = alpha * v
-    ctx.fillRect(x + c * scale, y + r * scale, scale, scale)
+    ctx.fillRect(x + x0, y + y0, x1 - x0, y1 - y0)
   }))
   ctx.globalAlpha = alpha
 }

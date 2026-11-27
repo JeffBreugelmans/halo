@@ -1,7 +1,7 @@
 import { inflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { SCREEN_H, SCREEN_W } from './hud'
-import { ICON_BOX, ICON_CELLS, ICON_PX, ICON_SLOTS, encodePng, iconCells, iconGray, iconPng } from './icons'
+import { ICON_BOX, ICON_PX, ICON_SLOTS, cellSpans, encodePng, iconCells, iconGray, iconPng } from './icons'
 import { SLOTS } from '../tracker/haloSources'
 
 /** Decode the PNGs encodePng writes (8-bit gray, one IDAT, filter 0). */
@@ -31,18 +31,30 @@ function decode(png: Uint8Array) {
 }
 
 describe('corner icons', () => {
-  it('has a 16 x 16 picture for every Halo slot', () => {
+  it('has a square picture for every Halo slot (16 x 16, events the 10 x 10 Confetti logo)', () => {
     expect(ICON_SLOTS.sort()).toEqual(SLOTS.map(s => s.id).sort())
     for (const id of ICON_SLOTS) {
       const cells = iconCells(id)!
-      expect(cells).toHaveLength(ICON_CELLS)
-      for (const row of cells) expect(row).toHaveLength(ICON_CELLS)
+      expect(cells.length).toBe(id === 'events' ? 10 : 16)
+      for (const row of cells) expect(row).toHaveLength(cells.length)
       // Something lit, something dark.
-      const lit = cells.flat().filter(Boolean).length
-      expect(lit).toBeGreaterThan(30)
-      expect(lit).toBeLessThan(ICON_CELLS * ICON_CELLS - 30)
+      const lit = cells.flat().filter(Boolean).length / cells.flat().length
+      expect(lit).toBeGreaterThan(0.1)
+      expect(lit).toBeLessThan(0.9)
     }
     expect(iconCells('nope')).toBeNull()
+  })
+
+  it('tiles the box with cells of one size, only the outer ones clipped', () => {
+    const widths = (n: number) => cellSpans(n).map(([a, b]) => b - a)
+    for (const n of [10, 16]) {
+      const span = cellSpans(n)
+      expect(span[0][0]).toBe(0)
+      expect(span[n - 1][1]).toBe(ICON_PX)
+      for (let i = 1; i < n; i++) expect(span[i][0]).toBe(span[i - 1][1])
+    }
+    expect(widths(16)).toEqual(Array(16).fill(3))
+    expect(widths(10)).toEqual([4, 5, 5, 5, 5, 5, 5, 5, 5, 4])
   })
 
   it('fits an image container inside the display (SDK: width 20..288, height 20..144)', () => {
@@ -66,11 +78,13 @@ describe('corner icons', () => {
     expect(decode(encodePng(300, 300, big)).px).toEqual(big)
   })
 
-  it('scales each cell to a 3 x 3 block', () => {
-    const cells = iconCells('chat')!
-    const g = iconGray('chat')
-    const s = ICON_PX / ICON_CELLS
-    for (let y = 0; y < ICON_PX; y++) for (let x = 0; x < ICON_PX; x++)
-      expect(g[y * ICON_PX + x]).toBe(Math.round(cells[Math.floor(y / s)][Math.floor(x / s)] * 255))
+  it('fills every pixel from its cell', () => {
+    for (const id of ICON_SLOTS) {
+      const cells = iconCells(id)!
+      const g = iconGray(id)
+      const at = (p: number) => cellSpans(cells.length).findIndex(([a, b]) => p >= a && p < b)
+      for (let y = 0; y < ICON_PX; y++) for (let x = 0; x < ICON_PX; x++)
+        expect(g[y * ICON_PX + x]).toBe(Math.round(cells[at(y)][at(x)] * 255))
+    }
   })
 })

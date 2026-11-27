@@ -52,8 +52,8 @@ Next: the open items below, rehearse "Make it yours" with the printed props
       real objects around him; it's a beat in the film now (DEMO-SCRIPT, "Make
       it yours": chat onto the phone).
 - [ ] **Card icon (new Nov 27, try first; reload the phone page):** open a
-      card. Its slot's pixel-art icon (speech bubble, globe, GitHub-style cat,
-      spark, calendar) should appear in the **top right corner**, and go
+      card. Its slot's pixel-art icon (speech bubble, globe with "JB", GitHub-style cat,
+      spark, Confetti logo) should appear in the **top right corner**, and go
       away when the card closes. It is a real image on the glasses (an image
       container, added the first time a card opens: expect one blink then).
       Check: it shows at all (side panel Halo line "card icon in the corner"

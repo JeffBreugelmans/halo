@@ -15,7 +15,9 @@ const HALO_ENV = [
 
 export default defineConfig(({ mode }): UserConfig => {
   const env = loadEnv(mode, process.cwd(), '')
-  if (!process.env.HALO_SMOKE) for (const k of HALO_ENV) if (env[k] && !process.env[k]) process.env[k] = env[k]
+  // Not for `npm run smoke` (HALO_SMOKE) or vitest (mode 'test'): tests must not
+  // see real keys, and HALO_PAIRING=on would make the relay tests pair.
+  if (!process.env.HALO_SMOKE && mode !== 'test') for (const k of HALO_ENV) if (env[k] && !process.env[k]) process.env[k] = env[k]
   // `npm run ehpk`: only the glasses thin client, with relative paths so it
   // loads from inside the package, and the laptop's address baked in as its
   // default (scripts/pack-ehpk.mjs).

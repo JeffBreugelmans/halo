@@ -137,7 +137,8 @@ match what the app renders on device (simulator export: 576×288 RGBA PNG).
 **K** in the tracker, **S** in capture.html and `npm run stills` (ffmpeg, from a
 recording) make them; TODO-JEFF.md lists the film beats to grab.
 
-- **Pairing (2026-11-26, on `main`):** the glasses
+- **Pairing (2026-11-26, on `main`; worked on the glasses the same day with
+  `HALO_PAIRING=on`, code shown on HUD and phone, typed on the tracker):** the glasses
   show "Link your laptop · K7Q 4PM" (HUD and phone page) when they aren't in a
   session; the tracker's "Link your glasses" card takes the code. `auto`
   (default) keeps the old no-code setup for the laptop, LAN and Tailscale;

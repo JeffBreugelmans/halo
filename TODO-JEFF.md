@@ -48,8 +48,12 @@ finish the checks below, then the demo materials (section 7).
       With no card open: hold, look at a logo on a page, say "send this to
       halobot", release, nod. Check the dot sits where you look (window on the
       primary screen, page zoom 100%).
-- [ ] **Pairing:**
-      nothing changes by default (`HALO_PAIRING=auto`): the laptop and the
+- [x] **Pairing works on the glasses (Nov 26):** with `HALO_PAIRING=on` the
+      HUD and phone showed the code, and typing it on the tracker paired them.
+      `.env.local` still has `HALO_PAIRING=on`: for everyday use and the main
+      take, set it back to `auto` (full restart of `npm run dev`) or stay
+      paired. Still worth a look: a reload of either side stays paired.
+      Original notes: nothing changes by default (`HALO_PAIRING=auto`): the laptop and the
       phone over LAN or Tailscale join without a code, so first check the
       usual loop still works. Then set `HALO_PAIRING=on`, restart
       `npm run dev` and reload the phone page: the HUD and the phone page

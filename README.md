@@ -63,8 +63,10 @@ reaction, a Claude Code permission decision.
   Hold and say "three", "number two", "the first one" or "#3" to move the ◆
   there, or "2, shorter" to pick and rewrite it. Picking never sends: a nod
   or tap does. Keep / skip cards are unchanged.
-- **Ring only:** with no webcam, or when tracking is lost, the room turns
-  into a list of all five icons. The ring swipes through it (past empty
+- **Roam and Desk:** at the desk (Desk) the webcam tracks your head and the
+  icons sit around the screen. On the move (Roam: no webcam, tracking lost,
+  or "stay in Roam" ticked) the room turns into a list of all five icons;
+  sitting down flies each row to its icon, standing up flies them back. The ring swipes through it (past empty
   slots) and a tap opens one; "back" returns to the list.
 - **Glasses-only yes and no:** on a card opened from that list, the glasses'
   own IMU reads a deliberate nod down as send (or keep) and a chin lift as
@@ -265,7 +267,7 @@ would split it like this:
   as Halo Bot's reactions in Discord, a spoken "keep" through the speech
   service, and the tracker running with its tab hidden.
 - **Runs:** `npm test` (218 tests: Halo state and cards, launch, setup,
-  focus mode, revise, ring-only, linking, gestures, the IMU detector and the
+  focus mode, revise, Roam, linking, gestures, the IMU detector and the
   probe's analysis, input routing, the server
   endpoints, the hub, Telegram and Discord against fake APIs, the hook,
   calibration, projection), typecheck and build. The Claude
@@ -294,7 +296,7 @@ items and live items arrive between them.
 | pick a draft / keep or skip | swipe (ring or temple) | ↑ / ↓ |
 | do it | tap | Space |
 | yes / no | nod / shake | Y / X |
-| yes / no without tracking (cancel and undo lines) | nod down / chin up | Y / X while ring-only |
+| yes / no without tracking (cancel and undo lines) | nod down / chin up | Y / X in Roam |
 | talk to Claude about the item | hold, speak, release | hold T (laptop mic), or type in the Halo box |
 | next demo item / restart the demo | - | N / R |
 | start a filming take (halo mode, demo-video script, from T0) | - | G, or `curl -X POST <laptop>:4173/halo/take` |
@@ -303,7 +305,7 @@ items and live items arrive between them.
 | run first-run setup again | - | U, or "run setup" in the panel |
 | skip setup | hold | hold T |
 | link an icon to a backend | - | side panel, Halo: pick icon and source, link |
-| no head tracking (ring-only list) | swipe, tap | "ring only" checkbox |
+| Roam: no head tracking (stacked list) | swipe, tap | "stay in Roam" checkbox, or L |
 | glasses IMU gestures without tracking | nod down / chin up | "glasses IMU gestures" checkbox (on by default) |
 | exit | double-tap | - |
 

@@ -53,8 +53,8 @@ menu: `c:\git\conferences\app\src\glasses.ts` `buildMenuObject`, and its
 | 2 | Reset icon positions | back to the default rectangle | R while arranging, side panel |
 | 3 | Focus mode: on / off | hold non-urgent items while busy | W, side panel |
 | 4 | Quiet for 30 min | nothing but urgent items, then back | (new) |
-| 5 | Show everything waiting | the away list, without stepping away | stepping away |
-| 6 | Hands-free / Ring only | switch to ring-only (no head tracking) | side panel checkbox |
+| 5 | Show everything waiting | the Roam list, without stepping away | stepping away |
+| 6 | Roam / Desk | switch to Roam (stacked list, no head tracking) or back to Desk | side panel checkbox, L |
 | 7 | Run setup | aim, sight line, nod, find icons | U, side panel |
 | 8 | How to use | a card with the gestures (look and hold, nod, hold to talk, arrange) | (new) |
 | 9 | Unpair laptop | only when paired | phone page, side panel |

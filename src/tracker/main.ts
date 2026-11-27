@@ -104,7 +104,7 @@ interface Settings {
   haloOnboarded: boolean
   /** Halo focus mode: hold non-urgent items while he is busy on the laptop. */
   haloFocus: boolean
-  /** Halo without head tracking: the ring scrolls the away list. */
+  /** Halo stays in Roam (the stacked list, webcam ignored); unticked, Desk whenever the webcam sees a face. Key kept from "ring only" so saved setups keep working. */
   haloRingOnly: boolean
   /** Halo without head tracking: nod down / chin up from the glasses' IMU (ring still works). */
   haloImu: boolean
@@ -625,7 +625,7 @@ function onGlassesMessage(m: ToTracker | Notify | HaloPush | FromPairing) {
       if (!m.ok) note(`glasses corner icon ${iconState}`)
       break
     case 'imuState':
-      imuState = m.on ? (m.ok ? 'on, waiting for samples' : `unavailable${m.error ? `: ${m.error}` : ''}, ring only`) : 'off'
+      imuState = m.on ? (m.ok ? 'on, waiting for samples' : `unavailable${m.error ? `: ${m.error}` : ''}, ring input only`) : 'off'
       note(`glasses imu ${imuState}`)
       if (m.on && !m.ok) imuAsked = false
       break
@@ -1794,8 +1794,8 @@ document.addEventListener('keydown', e => {
   else if (mode === 'halo' && e.key === 'b') { halo.activity(performance.now()); note('halo: busy (B)') }
   else if (mode === 'halo' && e.key === 'u') { settings.haloOnboarded = false; restartHalo() }
   else if (mode === 'halo' && e.key === 'a') toggleArrange()
-  // L ("leave the desk"): ring only on/off, so the hand-off between the away list and the icons plays without walking away.
-  else if (mode === 'halo' && e.key === 'l') { setBool('haloRingOnly', !settings.haloRingOnly); note(`halo: ring only ${settings.haloRingOnly ? 'on (away list)' : 'off (icons)'}`) }
+  // L ("leave the desk"): stay in Roam on/off, so the Roam to Desk hand-off plays without walking away.
+  else if (mode === 'halo' && e.key === 'l') { setBool('haloRingOnly', !settings.haloRingOnly); note(`halo: ${settings.haloRingOnly ? 'Roam (stacked list)' : 'Desk (icons when the webcam sees you)'}`) }
   else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault()
     const dir = e.key === 'ArrowUp' ? -1 : 1

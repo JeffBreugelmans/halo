@@ -32,9 +32,9 @@
  *           Asks and urgent items still get their arrow.
  *  revise   on a chat card, "shorter", "warmer", "more formal" rewrites the
  *           selected draft; it still only goes out on a tap or nod.
- *  ring     with no face (no camera, tracking lost) the away list lists every
+ *  roam     Roam (no face: no camera, tracking lost, or the Roam setting) lists every
  *           slot: swipe moves the ◆, tap pins that card open, "back" closes it.
- *  handoff  when the face is found, each away-list row flies to its icon (or to
+ *  handoff  Roam to Desk: when the face is found, each row flies to its icon (or to
  *           the display edge toward it, as the arrow "< chat"), and back into the
  *           stack when the face is lost: HANDOFF_MS in a few eased steps, so the
  *           glasses' slow redraws still show each one. handoffMs = 0 switches at once.
@@ -1278,7 +1278,7 @@ export class Halo {
   awayList(): HudItem[] {
     const views = this.views()
     const n = views.reduce((k, v) => k + v.pending, 0)
-    const items: HudItem[] = [{ x: GAZE.x, y: rowY(0), text: n ? `away ${GLYPH.mid} ${n} waiting` : `away ${GLYPH.mid} nothing waiting` }]
+    const items: HudItem[] = [{ x: GAZE.x, y: rowY(0), text: n ? `roam ${GLYPH.mid} ${n} waiting` : `roam ${GLYPH.mid} nothing waiting` }]
     views.slice(0, HINT_ROW - 2).forEach((v, i) => {
       const it = this.queue.get(v.def.id)![0]?.item
       const mark = i === this.awaySel ? GLYPH.diamond : v.pending ? GLYPH.dot : GLYPH.mid

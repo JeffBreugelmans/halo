@@ -356,7 +356,7 @@ describe('halo away list', () => {
     h.add(item('chat'))
     h.add({ id: 'r', slot: 'repo', from: 'spatialG2 agent', text: 'Open a PR?', at: 0 })
     const text = composeFrame(h.frame(null, hud, 0))
-    expect(text).toContain('away · 2 waiting')
+    expect(text).toContain('roam · 2 waiting')
     expect(text).toContain(`${GLYPH.diamond} chat  1  Maya:`)
     expect(text).toContain(`${GLYPH.dot} repo  1  spatialG2 agent: Open a PR?`)
     expect(text).toContain(`${GLYPH.mid} spark  nothing waiting`)
@@ -384,7 +384,7 @@ describe('halo hand-off between the away list and the icons', () => {
     const during = frames.filter(f => f.t - 550 < HANDOFF_MS)
     // No away-list header or card while flying: only the five slots.
     for (const f of during) {
-      expect(composeFrame(f.items)).not.toContain('away')
+      expect(composeFrame(f.items)).not.toContain('roam')
       expect(f.items).toHaveLength(SLOTS.length)
     }
     // Stepped, so each glasses push shows a new position: about HANDOFF_MS / HANDOFF_STEP_MS of them.
@@ -412,7 +412,7 @@ describe('halo hand-off between the away list and the icons', () => {
     const first = sitDown(h)[0]
     const text = composeFrame(first.items)
     expect(text).toContain('site >')
-    expect(text).not.toContain('away')
+    expect(text).not.toContain('roam')
   })
 
   it('flies back into the stack when the face is lost, then shows the away list', () => {
@@ -422,11 +422,11 @@ describe('halo hand-off between the away list and the icons', () => {
     for (; t <= 2000; t += 50) h.frame(laptop(), hud, t)
     const lost = t
     const first = h.frame(null, hud, lost)
-    expect(composeFrame(first)).not.toContain('away')
+    expect(composeFrame(first)).not.toContain('roam')
     expect(first).toHaveLength(SLOTS.length)
     let text = ''
     for (t = lost; t <= lost + HANDOFF_MS + 50; t += 25) text = composeFrame(h.frame(null, hud, t))
-    expect(text).toContain('away · 1 waiting')
+    expect(text).toContain('roam · 1 waiting')
   })
 
   it('turns round from where the rows are when the face comes and goes mid-flight', () => {

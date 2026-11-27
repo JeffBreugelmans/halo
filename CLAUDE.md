@@ -15,12 +15,58 @@ no yaw"). The camera supplies the heading the glasses can't.
 
 ## Halo (hackathon build, 2026-11-26)
 
-### Pick up here (end of Wed 2026-11-25; next session Thu or Fri)
+### Pick up here (end of Thu 2026-11-26; next session Fri or Sat)
 
-Jeff wants to submit **Saturday evening** his time (travelling, laptop only,
-16" laptop below eye level). Plan: Thu/Fri tune on the device and finish the
-checks, then the demo materials (TODO-JEFF.md section 7, docs/DEMO-SCRIPT.md).
-His words tonight: "already working really well"; after a few tries he finds
+Jeff submits **Saturday evening** his time (travelling, 16" laptop below eye
+level). Fri: open device items and rehearsal; Sat: film, edit, submit
+(TODO-JEFF.md sections 0, 7, 8; docs/DEMO-SCRIPT.md). **Everything is on
+`main`** in spatialG2 and in the resume repo; all merged `claude/*` branches
+are deleted. Ask any new session (cloud, Duet) to merge back into `main`, and
+run `npm run smoke` on the laptop after pulling cloud work (no Chrome there).
+
+**Thursday Nov 26, in short:**
+- Morning cloud work fast-forwarded in: negated spoken answers, public-repo
+  prep (`.env.example`, `HALO_STT_TOKEN`), level 1 without keys, numbered
+  replies ("two"), nod by shape + "nod once" setup step, look and grab (Chrome
+  extension), pairing by code, `build:web` / `?preview`.
+- Fixed on the laptop: the pairing code crashed the tracker on load (smoke
+  failed 20 checks; `linkReady` guard); Maya's follow-up repeated after being
+  answered and fired for live Telegram chats.
+- New: **arrange mode** (A; hold grabs the icon in the box, it follows the
+  sight line on the screen plane, release drops; R resets, Esc cancels or
+  finishes; `settings.haloIcons`). Jeff put icons on real objects: a film
+  beat now (DEMO-SCRIPT "Make it yours", printed props for every icon).
+- On the glasses: calibration rerun (numbers not recorded), U setup with the
+  sight line and nod step, arrange mode, pairing with `HALO_PAIRING=on`. Jeff:
+  "works pretty well, still takes a little practice".
+- Web: Halo for G2 artifact v5; **jeffxr.pages.dev/halo** and the hosted
+  preview at **/halo/app/** are live (resume repo moved from OneDrive to
+  `c:\git\resume`, Jeff's local work merged into its `main`, build.py writes
+  LF). Deployed from this laptop with
+  `npx wrangler pages deploy site/dist --project-name jeffxr --branch main`.
+- Checks on `main`: typecheck clean, 286 tests, smoke 80/80, build and
+  build:web pass.
+
+**Open, in order:** `.env.local` still has `HALO_PAIRING=on` (set back to
+`auto` with a full restart, or stay paired; check a reload keeps the pair);
+calibration numbers and world-mode corners; the panel gap Jeff likes (make it
+the default); Telegram reply from the glasses; mic B/s; ring hold in arrange
+mode; the two Claude Docs pages ("Halo demo video script", "Halo: Heads Up
+submission") need syncing through Duet (they can't be edited from a VS Code
+session; source: docs/DEMO-SCRIPT.md and this block); make the GitHub repo
+public before submitting.
+
+**Found Thursday, worth knowing:**
+- Claude Docs pages are edited only through the Docs connector; republishing
+  the artifact does nothing to their text.
+- `HALO_PAIRING` (and other `.env.local` changes) need a **full** restart to
+  turn off: a Vite self-restart keeps the old value in `process.env`.
+- In bash on this laptop, `grep $'\r'` matched every file (the pattern got
+  mangled): count CRs with Node instead.
+
+### Wednesday Nov 25 (first device night)
+
+Jeff's words: "already working really well"; after a few tries he finds
 the icons by muscle memory instead of chasing them.
 
 **Ran on the glasses tonight** (laptop + G2, phone over
@@ -61,6 +107,11 @@ Telegram reply; mic B/s for `MIC_RATE`.
   Up submission" artifact, and the "Halo demo video script" doc (a Claude
   Docs page: sync it from docs/DEMO-SCRIPT.md in a session with the Docs
   connector, e.g. Duet).
+- After a change that matters for the hosted page (jeffxr.pages.dev/halo/app/):
+  `npm run build:web`, copy `dist-web/*` to `c:\git\resume\site\static\halo\app\`,
+  `python site/build.py`, commit only those files, deploy (Jeff OKs deploys).
+  The /halo concept page in the resume repo (`site/src/raw/halo.html`) is the
+  Halo for G2 artifact plus a site head and the pair bar: keep both in step.
 - If the world-mode corner dots drift outward: calibration option B (move 4 of
   the 7 targets to the screen corners so tracker gain / depth errors stop
   hiding in the fitted FOV). Agreed with Jeff to measure first.

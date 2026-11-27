@@ -5,11 +5,21 @@ In order. Deadline: **Sun Nov 29, 11:59 AM PT** (Heads Up, Track 4: AI
 Assistants & Work); **Jeff's target: submit Saturday evening** (travelling,
 laptop only). Tick boxes as you go; Claude keeps this list current.
 
-## 0. Pick up here (Thu Nov 26 or Fri Nov 27)
+## 0. Pick up here (Fri Nov 27 or Sat Nov 28)
 
-Tonight (Wed Nov 25) Halo ran on the glasses with live Telegram, Discord and
-voice, and "it is already working really well". Next: tune on the device,
-finish the checks below, then the demo materials (section 7).
+Wed Nov 25: Halo ran on the glasses with live Telegram, Discord and voice
+("already working really well"). Thu Nov 26: calibration rerun, setup with the
+sight line and nod step, **arrange mode** (icons on real objects, now a film
+beat), **pairing by code** worked, and Halo went **live on
+jeffxr.pages.dev/halo** with a no-install preview. "Works pretty well, still
+takes a little practice."
+
+**Before anything else:** `.env.local` still has `HALO_PAIRING=on` (every
+connection needs a code). Set it back to `auto` and fully restart
+`npm run dev`, or stay paired; decide before the film take.
+
+Next: the open items below, rehearse "Make it yours" with the printed props
+(DEMO-SCRIPT), then section 7 (film, Saturday) and section 8 (submit).
 
 - [ ] `npm run dev` (it must say **:4173**: the glasses QR always points there; 4174 means an old server still runs, stop it first), open `localhost:4173/tracker.html`, `npm run glasses`
       (the CLI remembers the Tailscale IP; `npm run glasses -- -i <tailscale-ip> -e`
@@ -22,11 +32,13 @@ finish the checks below, then the demo materials (section 7).
         default for filming.
       - Halo → **open a card within**: set **4** (the browser kept the old 5).
 - [ ] **Calibrate** (mode 4), both eyes open, the laptop's vertical line
-      midway between the two ◆. Write the fitted FOV and rms into CLAUDE.md.
+      midway between the two ◆. (Rerun Nov 26; the numbers weren't recorded:
+      send Claude the FOV / rms / worst from Setup next time.)
+      Write the fitted FOV and rms into CLAUDE.md.
       Then world mode (5): do the corner dots land on the corners? If they're
       right at the centre but drift outward toward the corners, tell Claude
       (option B: corner targets in calibration).
-- [ ] **Then press U** (Halo setup again) and, at "look at the middle of your
+- [x] **Then press U** (done Nov 26, with the "nod once" step) and, at "look at the middle of your
       screen", look the way you normally would and tap. With a calibration in
       place this now records your natural line of sight (and keeps the
       calibrated aim): the open box moves down to where you naturally look.
@@ -63,11 +75,12 @@ finish the checks below, then the demo materials (section 7).
       localStorage?), **Unpair** on the phone page shows a new code, and the
       extension's dot still appears while paired. Then try
       `tracker.html?preview` once with the dev server stopped.
-- [ ] **Hosted page (optional):** `npm run build:web`, put `dist-web/` at
-      jeffxr.com/halo/app/ (resume repo: site/static/halo/app/; branch claude/halo-pair-page has the buttons), open it on the laptop with `npm run dev`
-      running: Chrome may ask to allow local network access; say yes. Does it
-      connect, and do cards get Claude's drafts? With the dev server off it
-      should offer Preview.
+- [x] **Hosted page (Nov 26):** live at jeffxr.pages.dev/halo/app/ (resume
+      repo `main`, deployed with wrangler; preview checked from the internet).
+- [ ] Hosted page with the laptop's relay: open
+      jeffxr.pages.dev/halo/app/tracker.html?mode=halo with `npm run dev`
+      running. Chrome may ask to allow local network access; say yes. Does it
+      connect, and do cards get Claude's drafts?
 - [ ] Still-open device checks: Telegram reply from the glasses arrives in
       Telegram (step 3); the mic **B/s** number after a hold (side panel, about
       32000 = right); a real Claude Code session from the Spark (step 5).

@@ -19,10 +19,14 @@ from playwright.sync_api import sync_playwright
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 FPS = 30
-# The 3D shot goes after the launch splash ("how it works, in the room").
-ROOM_AFTER = '02b-launch'
-ROOM_ID = '02c-room-3d'
-ROOM_DUR = 15.0
+# The 3D shots from room3d: (after this shot, id, room3d shot, start s, length s, extra query).
+# The room goes after the launch splash ("how it works, in the room"); the Roam walk-in and
+# sit-down opens beat 9, starting 1.5 s into its walk, with beat 9's two waiting items.
+ROOM3D = [
+    ('02b-launch', '02c-room-3d', 'room', 0.0, 15.0, ''),
+    ('08-live-agent', '09a-roam-desk-3d', 'roam', 1.5, 11.0, '&rows=beat9'),
+]
+ROOM_IDS = {r[1]: r for r in ROOM3D}
 # Not part of the main cut.
 EXTRA = {'xx-make-it-yours'}
 
@@ -72,7 +76,11 @@ def shot_list(chrome, base, q):
 
 
 def grab(page, sid, t, q=0.92):
-    call = 'window.renderAt("room", t)' if sid == ROOM_ID else f'window.renderAt({sid!r}, t)'
+    if sid in ROOM_IDS:
+        _, _, which, t0, _, _ = ROOM_IDS[sid]
+        call, t = f'window.renderAt({which!r}, t)', t + t0
+    else:
+        call = f'window.renderAt({sid!r}, t)'
     data = page.evaluate(f'(t) => {{ {call}; return window.frameJpeg({q}) }}', t)
     return base64.b64decode(data.split(',', 1)[1])
 
@@ -81,10 +89,11 @@ def work(chrome, base, q, room_url, out, jobs):
     with sync_playwright() as p:
         pages = {}
         def page_for(sid):
-            kind = 'room' if sid == ROOM_ID else 'demo'
+            kind = sid if sid in ROOM_IDS else 'demo'
             if kind not in pages:
-                br = launch(p, chrome, ARGS_3D if kind == 'room' else ARGS_2D)
-                pages[kind] = open_page(br, room_url if kind == 'room' else f'{base}/demo.html?{q}', kind)
+                br = launch(p, chrome, ARGS_3D if kind != 'demo' else ARGS_2D)
+                url = room_url + ROOM_IDS[sid][5] if kind != 'demo' else f'{base}/demo.html?{q}'
+                pages[kind] = open_page(br, url, kind)
             return pages[kind]
         if jobs and jobs[0][0] == 'still':
             for s in jobs[0][1]:
@@ -138,8 +147,9 @@ def main():
     order = []
     for sid, dur in shots:
         order.append((sid, dur))
-        if sid == ROOM_AFTER and a.room3d:
-            order.append((ROOM_ID, ROOM_DUR))
+        for after, rid, _, _, dur3, _ in ROOM3D:
+            if sid == after and a.room3d:
+                order.append((rid, dur3))
     room_url = None
     if a.room3d:
         rel = Path(a.room3d).resolve().relative_to(Path(a.room3d).resolve().parents[2])

@@ -1,6 +1,7 @@
 # Halo demo video script
 
-A video of 2:58 at most. Jeff models a desk lamp in Blender while Halo lets
+A video of 2:58 at most. Jeff works on this very project in VS Code (Nov 27:
+it replaces the Blender lamp, and shows Halo in use while it is built) while Halo lets
 him make twelve decisions from five sources with glances, nods, one ring
 swipe and three spoken lines, one of them to a live Claude Code agent on his
 DGX Spark. Along the way it shows the launch screen, linking an icon to a
@@ -32,7 +33,7 @@ differences on camera:
 - **Keep or skip by voice:** on an events card he can hold and say "keep" or
   "skip" instead of nodding. Optional in beat 3: one pick by voice would show
   voice on a second kind of card.
-- **The tracker keeps running behind Blender** (tab hidden or covered), so
+- **The tracker keeps running behind VS Code** (tab hidden or covered), so
   the take no longer needs the tracker window visible.
 - **Discord keep/skip are Halo Bot's own reactions** (a separate bot), which
   Confetti counts without any change on its side.
@@ -46,8 +47,8 @@ differences on camera:
   keyboard. Finger swipes up and down move the ◆ like the ring: Halo works
   with or without the ring (in Desk the webcam stands in for its swipes;
   in Roam, on the move, the ring or temple is the input; hold to talk stays on the ring
-  or temple). The rendered placeholder cut still shows a head shake; it gets
-  re-rendered with the next round of changes.
+  or temple). The rendered placeholder cut (v2, Nov 28) shows these; the first cut
+  still had a head shake.
 - **Icons can be moved** (Nov 26): arrange mode (A) grabs an icon with a hold
   and drops it where he looks, e.g. on a real object. New beat below: "Make
   it yours", and printed props for every icon (phone, Spark photo, GitHub,
@@ -61,12 +62,12 @@ differences on camera:
 | 2 | 0:10-0:24 | Title, Halo launching on the glasses, the room with five icons | What the user sees first; five sources, not a dashboard |
 | 3 | 0:24-0:38 | Event picks: keep, keep, skip | Nod and thumbs-up keep, a finger swipe skips, one item at a time |
 | 4 | 0:38-0:50 | Site visitor: ring swipe to a better reply, tap | Ring input, Claude's drafts |
-| 5 | 0:50-1:12 | **Focus mode:** busy in Blender, Sam's message waits, the Spark's disk alert breaks through; then Sam's reply made **warmer by voice** | Halo stays quiet while he works; voice edits a draft, nothing sends without a nod |
+| 5 | 0:50-1:12 | **Focus mode:** busy in VS Code, Sam's message waits, the Spark's disk alert breaks through; then Sam's reply made **warmer by voice** | Halo stays quiet while he works; voice edits a draft, nothing sends without a nod |
 | 6 | 1:12-1:26 | Training run: hold and speak | Voice becomes a reply |
 | 7 | 1:26-1:38 | **Link the repo icon to Claude Code on the Spark** | Setting up a slot: pick a backend, one command, the icon lights up |
 | 8 | 1:38-2:04 | Live Claude Code agent on the Spark | A real remote agent waits for a nod, then takes spoken orders |
 | 9 | 2:04-2:20 | Step away (Roam), sit down (Desk: rows fly to their icons), clear two | Roam list, nothing lost; the switch to Desk |
-| 10 | 2:20-2:30 | The render finishes; tally | Focus kept |
+| 10 | 2:20-2:30 | The tests pass; tally | Focus kept |
 | 11 | 2:30-2:48 | How it works | Webcam head pose, relay, Claude, Whisper on the Spark, hooks |
 | 12 | 2:48-2:58 | Honest line, safety line, end card | What is live and what is scripted |
 
@@ -88,7 +89,7 @@ a Claude key the summaries and rewrites are Claude's words and vary per take.
 | --- | --- | --- | --- | --- |
 | 0:14-0:17 | POV, facing the laptop | The Halo icon drawn in HUD glyphs (a ring of dots around a small laptop of lines), "Halo", and "4 slots ready · repo not linked" | Puts the glasses on, opens Halo | VO: "When Halo starts, it shows what's connected." |
 | 0:17-0:24 | A wide, GFX labels | None | Modelling | VO: "Five other things want a minute of me. Halo parks each one in the air around my laptop." |
-| 0:50-0:56 | A, then POV | "focus · 1 held" small at the bottom | Modelling fast, eyes on Blender | VO: "While I'm modelling, Halo holds anything that can wait." |
+| 0:50-0:56 | A, then POV | "focus · 1 held" small at the bottom | Typing fast, eyes on VS Code | VO: "While I'm coding, Halo holds anything that can wait." |
 | 0:56-1:00 | POV | "^ spark" arrow, then the card: spark · DGX Spark / Spark disk 96% full. Delete old checkpoints? / ◆ Delete runs 1 and 2 | Glances up, nods, back to work | VO: "Unless it can't wait." GFX: "urgent breaks through" |
 | 1:00-1:03 | POV | "focus paused · 1 waiting", "< chats" | Stops, sits back | None |
 | 1:03-1:07 | POV | chats · Sam · Telegram / Sam sent the booth renders, no rush. / ◆ Thanks, looking now | Turns left, holds the temple, says "warmer" | His live voice. GFX: "say how to change it" |
@@ -213,7 +214,7 @@ film better. Leave it out of the film if it isn't solid; it isn't in
 ## Staged timeline (raw take)
 
 T0 is **G** on the laptop or `POST /halo/take`. A raw take runs about 4
-minutes; the edit trims the Blender gaps. This is `FILM_SCRIPT` and
+minutes; the edit trims the coding gaps. This is `FILM_SCRIPT` and
 `FILM_FOCUS` in src/tracker/haloSources.ts.
 
 | At | Slot | From | Text | Jeff's answer |
@@ -224,7 +225,7 @@ minutes; the edit trims the Blender gaps. This is `FILM_SCRIPT` and
 | 40.6 s | events | Conference Confetti | AI EXPO KOREA 2027 | Nod: keep |
 | 41.2 s | events | Conference Confetti | FOSDEM 2027 | Finger swipe sideways: skip |
 | 75 s | proxie | JB Proxie · jeffxr.com | A visitor asks whether you take AR consulting for retail... | Ring swipe, tap |
-| 88-108 s | none | none | **Busy stretch:** focus mode treats him as working in Blender | Keeps modelling |
+| 88-108 s | none | none | **Busy stretch:** focus mode treats him as working in VS Code | Keeps coding |
 | 92 s | chats | Sam | Sent you the renders for the booth, no rush, look when you have a minute. | Held until 108 s |
 | 98 s | spark | DGX Spark | **Urgent:** Disk 96% full. Run 3 stops writing checkpoints in about 10 minutes. Delete the checkpoints from runs 1 and 2? | Nod: Delete runs 1 and 2 |
 | 108 s | chats | Sam | Released: "focus paused · 1 waiting" | Hold, "warmer", nod |
@@ -252,7 +253,7 @@ Setup for this timeline (TODO-JEFF.md, "Film"):
   (Vite restarts the server when the file changes). The same for Telegram:
   messages from the last 10 minutes reappear on a restart.
 - Don't run `npm run activity` during a take: real input would hold items
-  every time he touches Blender and break the cues. The film uses the timed
+  every time he touches VS Code and break the cues. The film uses the timed
   stretch instead.
 
 ## Where the video goes
@@ -268,7 +269,7 @@ native upload.
 
 Add, in order, to the long page's full read:
 - After the title: "When Halo starts, it shows what's connected."
-- Beat 5: "While I'm modelling, Halo holds anything that can wait. Unless it
+- Beat 5: "While I'm coding, Halo holds anything that can wait. Unless it
   can't wait." (Then his live "warmer".)
 - Beat 7: "The repo icon isn't linked yet. Setting one up takes ten seconds.
   No keys on the glasses. The laptop holds them."
@@ -296,10 +297,10 @@ a stranger understands in a second each.
 | --- | --- | --- | --- | --- |
 | 1 | 0:00-0:04 | 1, cold open | POV: arrow, Philippe's card, nod, "sent". Then A from the side so the nod is visible | "I just answered a message with a nod." |
 | 2 | 0:04-0:09 | 2, the room | A wide, square-safe, five icons labelled in GFX | "Halo parks my inboxes in the air around my laptop." / "Even Realities G2" |
-| 3 | 0:09-0:17 | 5, focus mode | A: modelling, "focus · 1 held"; POV: the Spark disk alert, nod | "While I work, it holds what can wait." then "Unless it can't." |
+| 3 | 0:09-0:17 | 5, focus mode | A: coding, "focus · 1 held"; POV: the Spark disk alert, nod | "While I work, it holds what can wait." then "Unless it can't." |
 | 4 | 0:17-0:25 | 5, "warmer" | C: hand on the temple; POV: Sam's reply rewritten, nod | "I say “warmer”. Claude rewrites the reply." then "Nothing sends without a nod." |
 | 5 | 0:25-0:36 | 8, Claude Code | SPARK terminal waiting; POV "Allow Bash: npm test?", nod; SPARK: tests run | "My coding agent on a DGX Spark asks first." then "I nod. It carries on." |
-| 6 | 0:36-0:42 | 10 and 12, tally and end card | A: the render finishes, he takes the glasses off; end card | "12 decisions. 0 windows switched." / "Built for the Even Realities Heads Up hackathon" / "Some demo sources are scripted. Claude Code is live." |
+| 6 | 0:36-0:42 | 10 and 12, tally and end card | A: the tests pass, he takes the glasses off; end card | "12 decisions. 0 windows switched." / "Built for the Even Realities Heads Up hackathon" / "Some demo sources are scripted. Claude Code is live." |
 
 About 42 s. If it runs long, cut beat 2 to 3 s before touching beat 5: the
 Claude Code ask is the part a developer audience shares.

@@ -20,9 +20,12 @@ python3 scripts/demo-video/render.py --out OUT \
 - `--bg`: a photo of the desk behind the laptop. Not in the repo; without it a
   drawn desk is used. Its screen quad, the laptop's home point and the icon
   positions are `DESK` in demo.html, in the photo's pixels.
-- `--room3d`: the 15 s three.js explainer (the avatar at the laptop, the icons,
-  cards opening and folding), from the resume repo's site. It is cut in after
-  the launch splash. It also runs on its own in a browser (it loops).
+- `--room3d`: the three.js shots from the resume repo's site (`ROOM3D` in
+  render.py): the 15 s room (the avatar at the laptop, cards opening and
+  folding) after the launch splash, and the Roam to Desk shot (he walks in
+  with the Roam rows on the HUD, sits, and the rows fly to their icons) at
+  the start of beat 9. The page also runs on its own in a browser (it loops;
+  `?shot=roam` for the second one).
 - `--only <shot>` renders one shot; `--still <shot>:<t>` writes a JPEG;
   `--join` only joins clips already rendered.
 - The icons come from src/shared/icons.ts (icons-json.mjs), the logo from

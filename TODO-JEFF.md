@@ -29,8 +29,12 @@ The short list for the whole day (redeploys, real footage, edit, submit) is
 4. **Two-minute check on the glasses:** a card opens with its corner icon;
    "events >" no longer disappears at the top right between cards; a
    double-tap closes a card and Halo stays open; one thumbs-up answers one
-   card; a finger swipe skips. If something misbehaves, switch it off on the
-   phone (card icon, hand gestures) instead of fixing it today.
+   card; a finger swipe skips. **New (Nov 28):** tap then hold opens the
+   glasses' menu with **Arrange icons** between Display off and Brightness;
+   picking it starts arranging (a swipe while holding an icon cancels the
+   move), and the menu slides in evenly on both eyes. If something
+   misbehaves, switch it off on the phone (card icon, hand gestures) instead
+   of fixing it today; if the menu item misbehaves, use A.
 5. **Sources for the take** (section 7): `HALO_LIVE_SLOTS` as planned (chats
    scripted or Telegram; events and repos left out), the Discord and
    Telegram backlog cleared, and Whisper checked: hold on a card and say

@@ -44,6 +44,7 @@ export type Action =
   | { do: 'grabTap' }
   | { do: 'haloDrag'; on: boolean }
   | { do: 'haloArrangeDone' }
+  | { do: 'haloDragCancel' }
 
 export interface RouteState {
   mode: Mode
@@ -97,8 +98,9 @@ export function route(kind: GlassesInput, source: InputSource, s: RouteState): A
     case 'scrollUp':
     case 'scrollDown': {
       const dir = kind === 'scrollUp' ? -1 : 1
-      // Arrange mode: swipes do nothing, so a slip can't leave halo mid-drag.
-      if (s.mode === 'halo' && s.halo?.arranging) return { do: 'none' }
+      // Arrange mode: a swipe while holding an icon puts it back (the glasses'
+      // Esc); otherwise swipes do nothing, so a slip can't leave halo mid-arrange.
+      if (s.mode === 'halo' && s.halo?.arranging) return s.halo.dragging ? { do: 'haloDragCancel' } : { do: 'none' }
       if (s.mode === 'panels' && s.focused) return { do: 'panelScroll', id: s.focused, dir }
       // Halo: any swipe (ring or temple) moves through the open card's options,
       // or through the away list when there is no face (ring-only). During

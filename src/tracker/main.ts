@@ -403,7 +403,7 @@ function runSetup() {
 
 /** An action from the phone page's Halo controls. */
 function runControl(a: ControlAction) {
-  note(`phone: ${a}`)
+  note(`phone or glasses menu: ${a}`)
   if (a === 'halo') setMode('halo')
   else if (a === 'arrange') toggleArrange()
   else if (a === 'setup') runSetup()
@@ -1115,6 +1115,7 @@ function onInput(kind: GlassesInput, source: InputSource = 'unknown') {
     case 'grabTap': { grab.tap(performance.now()); return }
     case 'haloDrag': { a.on ? halo.dragStart(performance.now()) : halo.dragEnd(); return }
     case 'haloArrangeDone': { halo.endArrange(performance.now()); return }
+    case 'haloDragCancel': { halo.dragCancel(performance.now()); return }
   }
 }
 

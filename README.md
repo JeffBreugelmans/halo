@@ -125,6 +125,10 @@ reaction, a Claude Code permission decision.
 - **Settings on the phone:** the Even App page shows Desk / Roam, arrange
   icons, run setup, focus mode, hand gestures and the size of the open
   zone, so the laptop page can stay in the background while you work.
+- **Arrange from the glasses:** the glasses' own menu (tap, then hold) has
+  **Arrange icons**: look at an icon, hold, turn to where it should live
+  (a real object works), let go. A swipe while holding cancels; a tap
+  finishes. A on the laptop does the same.
 - **Glasses-only yes and no:** on a card opened from that list, the glasses'
   own IMU reads a deliberate nod down as send (or keep) and a chin lift as
   dismiss (or skip). A send waits behind "sending... tap to cancel" for 1.5 s,

@@ -1286,7 +1286,8 @@ describe('halo arrange', () => {
     expect(h.dragging).toBe(true)
     // Turn to a spot 5 cm right and 4 cm up: the icon follows the sight line there.
     const target: Vec3 = [home[0] + 5, home[1] + 4, 0]
-    expect(run(h, lookAt(target), DWELL_MS * 2 + 50, DWELL_MS * 2 + 300)).toContain('moving chat')
+    // The whole hint fits on its row: what is held, how to drop it, how to cancel.
+    expect(run(h, lookAt(target), DWELL_MS * 2 + 50, DWELL_MS * 2 + 300)).toContain('moving chats · let go to drop, swipe to cancel')
     expect(h.dragEnd()).toBe('chat')
     expect(moved).toHaveLength(1)
     expect(moved[0][1][0]).toBeCloseTo(target[0], 1)

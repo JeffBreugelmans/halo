@@ -20,9 +20,11 @@
  *    [0, contentLength), so contentLength must be the length of what is
  *    currently on screen, not of the new content.
  *
- * Copied from the headgames repo (src/g2/display.ts). Local change: push()
+ * Copied from the headgames repo (src/g2/display.ts). Local changes: push()
  * returns a PushResult instead of a boolean, so the tracker can tell an
- * unchanged frame from a failed one.
+ * unchanged frame from a failed one; an optional context menu (`menu`) goes on
+ * the create and on every rebuild, because a rebuild without it drops our
+ * items (conferences app, device-confirmed).
  *
  * NOTE on scope: IMU control calls are deliberately NOT taken through this
  * lock. That is how the working device build behaves, and preserving proven
@@ -34,6 +36,8 @@ import {
   ImageContainerProperty,
   ImageRawDataUpdate,
   ImageRawDataUpdateResult,
+  MenuContainerProperty,
+  MenuItemProperty,
   RebuildPageContainer,
   TextContainerProperty,
   TextContainerUpgrade,
@@ -55,6 +59,12 @@ export type DisplayOptions = {
   containerName?: string
   /** Short string used for the initial create. Keep it well under 300 bytes. */
   seed?: string
+  /**
+   * Our items in the glasses' context menu (tap, then hold). The OS adds
+   * "Display off" above them and "Brightness" and "Close" below. At most 10,
+   * names at most 32 UTF-8 bytes, ids non-zero and unique.
+   */
+  menu?: { name: string; id: number }[]
 }
 
 /**
@@ -76,6 +86,8 @@ export class Display {
   private lastPushed = ''
   /** The image container this page has, once showImage() added it. */
   private image: ImageBox | null = null
+  /** The context menu, re-sent with every create and rebuild (omitting it clears it). */
+  private menu: MenuContainerProperty | undefined
 
   createStatus = '-'
   pushOk = 0
@@ -87,7 +99,13 @@ export class Display {
     this.bridge = bridge
     this.id = opts.containerId ?? 1
     this.name = opts.containerName ?? 'screen'
+    this.menu = opts.menu?.length
+      ? new MenuContainerProperty({ menuItems: opts.menu.map(m => new MenuItemProperty({ itemName: m.name, itemID: m.id })) })
+      : undefined
   }
+
+  /** `menuObject` for a create or rebuild, or nothing when there is no menu. */
+  private menuPart() { return this.menu ? { menuObject: this.menu } : {} }
 
   private container(content: string): TextContainerProperty {
     return new TextContainerProperty({
@@ -129,6 +147,7 @@ export class Display {
             containerTotalNum: 2,
             textObject: [this.container(this.lastPushed)],
             imageObject: [this.imageContainer(box)],
+            ...this.menuPart(),
           })
         )
         if (!ok) { this.image = null; this.lastImageError = 'rebuild refused'; return 'fail' }
@@ -156,6 +175,7 @@ export class Display {
       new CreateStartUpPageContainer({
         containerTotalNum: 1,
         textObject: [this.container(seed)],
+        ...this.menuPart(),
       })
     )
     this.onScreenLen = seed.length
@@ -208,6 +228,7 @@ export class Display {
         new RebuildPageContainer({
           containerTotalNum: 1,
           textObject: [this.container(content)],
+          ...this.menuPart(),
         })
       )
       this.onScreenLen = content.length

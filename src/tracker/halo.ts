@@ -442,7 +442,7 @@ export class Halo {
     }
     items.push(...zoneMarks(box, this.sight), ...this.iconItems(icons))
     const label = a.id ? this.slots.find(s => s.id === a.id)?.label ?? a.id : ''
-    if (a.drag) hint(`moving ${label} ${GLYPH.mid} let go to drop it`)
+    if (a.drag) hint(`moving ${label} ${GLYPH.mid} let go to drop, swipe to cancel`)
     else if (a.id) hint(`hold to move ${label} ${GLYPH.mid} tap when done`)
     else hint('look at an icon, hold to move it · tap when done')
     return items

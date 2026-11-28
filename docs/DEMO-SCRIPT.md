@@ -127,9 +127,16 @@ where I want them". It needs 6 to 8 s from elsewhere: beat 9 (step away,
 
 | Camera | HUD | Jeff does | VO or on screen |
 | --- | --- | --- | --- |
-| POV | "arrange icons", the box, "hold to move chats · tap when done" | Presses A on the laptop, looks at the chat icon | VO: "And they go where I want them." |
-| POV (+ A wide for the head turn) | "moving chats · let go to drop it"; ● chats slides across the desk | Holds the temple, turns to the phone, lets go when ● chat sits on it | VO: "Chat lives on my phone." GFX: "look, hold, let go" |
+| POV | The glasses' menu (Display off, **Arrange icons**, Brightness, Close), then "arrange icons", the box, "hold to move chats · tap when done" | Taps then holds the temple (or ring) to open the menu, picks **Arrange icons**, looks at the chat icon. Fallback: A on the laptop | VO: "And they go where I want them." |
+| POV (+ A wide for the head turn) | "moving chats · let go to drop, swipe to cancel"; ● chats slides across the desk | Holds the temple, turns to the phone, lets go when ● chat sits on it | VO: "Chat lives on my phone." GFX: "look, hold, let go" |
 | POV | ● chats (1) resting on the real phone; then its card | Taps (done), glances at the phone: the box catches it, the card opens | None |
+
+From the glasses (Nov 28): **Arrange icons** in the glasses' context menu
+starts the same arrange mode as A, so the whole beat happens on the glasses,
+with or without the ring. A swipe while holding an icon puts it back; a tap,
+or picking Arrange icons again, finishes. Not tried on the device yet: if the
+menu doesn't show the item, or the tap that opens the menu also counts as a
+tap in Halo, press A instead.
 
 Set up before the take: move chat once in rehearsal so the drop spot is
 known, then put chat back (Esc while holding, or drag it home) so the take

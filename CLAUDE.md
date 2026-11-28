@@ -370,6 +370,23 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   the image sits in front of the text. Floating glyph icons (█ ▄ ╭ ╮ etc.
   have widths in pretext but aren't device-confirmed) would need a glyph test
   first.
+- **Arrange from the glasses' menu (2026-11-28, Jeff; not tried on the
+  device):** the G2 context menu (tap, then hold; the OS adds Display off,
+  Brightness and Close) has one item of ours, **Arrange icons**
+  (glasses/main.ts `MENU`, id 1). A pick (`menuItemClickEvent`) sends the
+  phone page's `controlAction: 'arrange'`, so it toggles the one arrange mode
+  (`toggleArrange`). Display.ts puts `menuObject` on the create and on every
+  rebuild (showImage, resync), since a rebuild without it drops the items
+  (conferences app, device-confirmed). The label stays "Arrange icons" while
+  arranging (a new label needs a rebuild); a tap or a second pick finishes.
+  A swipe while holding an icon cancels the move (`haloDragCancel`, the
+  glasses' Esc). foregroundEnter, which also fires as the menu slides in, now
+  starts a 2 s quiet window (`QUIET_MS`: pump() sends nothing, then the screen
+  is pushed again), because Bluetooth traffic during the slide-in put it out
+  of step between the eyes in conferences. Unknown until the device: whether
+  the tap that opens the menu also reaches Halo as a tap (it would finish
+  arranging or act on a card), and whether the menu opens from the ring.
+  The rest of the menu plan is in docs/NEXT-MENU-AND-POLISH.md.
 - **Preview room (2026-11-28, Jeff: "the window is too high in the page to simulate looking above it"):** in `?preview` the mouse used to map onto the physical screen, so it could not get above the screen's top edge and the top row (repos, spark, events) was out of reach. Now the page is a room map: the laptop sits low with headroom above the top row, the HUD window (2:1, at most 45% of the height) sits under it, and the mouse is where the open box points (`poseLookingAt`, so a saved aim or sight line doesn't shift it). Tested at 1366×657, 1440×789 and 1920×969 viewports (previewRoom.test.ts); smoke opens all five icons from the preview at 1366×657. Not looked at in a real browser yet (no Chrome in the cloud). The hosted copy at jeffxr.pages.dev/halo/app/ needs `npm run build:web` and a redeploy to get it.
 - **Pairing (2026-11-26, on `main`; worked on the glasses the same day with
   `HALO_PAIRING=on`, code shown on HUD and phone, typed on the tracker):** the glasses

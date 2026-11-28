@@ -79,6 +79,25 @@ let cardOpen = false
 /** After this many failures the image stays off until the page reloads. */
 const ICON_MAX_FAILS = 2
 
+/**
+ * Our block in the glasses' context menu (tap, then hold; the OS adds Display
+ * off, Brightness and Close around it). A pick goes to the tracker as the same
+ * controlAction as the phone page's button, so there is one arrange mode. The
+ * label stays put while arranging (changing it needs a rebuild); picking it
+ * again finishes, and so does a tap.
+ */
+const MENU = [{ id: 1, name: 'Arrange icons', action: 'arrange' as ControlAction }]
+
+/**
+ * The OS sends foregroundEnter as the context menu slides in, and Bluetooth
+ * traffic then puts the slide-in out of step between the two eyes (conferences
+ * app, on the device). So nothing goes to the glasses for QUIET_MS after one;
+ * then the screen is pushed again.
+ */
+const QUIET_MS = 2000
+let quietUntil = 0
+let quietTimer: ReturnType<typeof setTimeout> | null = null
+
 const el = (id: string) => document.getElementById(id) as HTMLElement
 const log: string[] = []
 function note(msg: string) {
@@ -305,7 +324,7 @@ function renderControls() {
 
 /** Single-flight, latest-wins push loop (display.ts rule 2). */
 async function pump() {
-  if (pumping || !display) return
+  if (pumping || !display || performance.now() < quietUntil) return
   pumping = true
   try {
     while (pending || micWanted !== null || imuWanted !== null || iconWanted !== undefined) {
@@ -436,6 +455,14 @@ async function boot() {
       if (pcm) { micChunks.push(pcm); micBytes += pcm.length }
       return
     }
+    // A pick in the context menu: our items only (the OS handles its own).
+    const pick = (raw as { menuItemClickEvent?: { itemID?: unknown } }).menuItemClickEvent
+    if (pick) {
+      const item = MENU.find(m => m.id === Number(pick.itemID))
+      note(`menu: ${item?.name ?? `item ${String(pick.itemID)}`}`)
+      if (item) controlAction(item.action)
+      return
+    }
     const ev = normalize(raw)
     switch (ev.kind) {
       case 'imu': {
@@ -469,7 +496,15 @@ async function boot() {
         forward(ev.kind, inputSource(raw))
         return
       case 'foregroundEnter':
-        if (display) void display.push(lastText, true).then(() => { iconAgain(); void pump() })
+        // Also fires as the context menu opens: stay quiet while it slides in,
+        // then push the screen again (it may have been away).
+        quietUntil = performance.now() + QUIET_MS
+        if (quietTimer) clearTimeout(quietTimer)
+        quietTimer = setTimeout(() => {
+          quietTimer = null
+          quietUntil = 0
+          if (display) void display.push(lastText, true).then(() => { iconAgain(); void pump() })
+        }, QUIET_MS)
         return
     }
   })
@@ -479,7 +514,7 @@ async function boot() {
   // timer all key off it, and create() is not covered by Display's busy flag.
   // A frame that arrives meanwhile (the tracker usually runs first) waits in
   // `pending` and goes out on the pump() below. One bridge call at a time.
-  const d = new Display(bridge, { containerName: 'spatial' })
+  const d = new Display(bridge, { containerName: 'spatial', menu: MENU })
   const created = await d.create('spatialG2 - waiting for tracker')
   display = d
   note(`page create=${created}`)

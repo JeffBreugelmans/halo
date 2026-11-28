@@ -72,7 +72,8 @@ def write_script(vo, live, path):
     out = ['# Voiceover for cut A, to read aloud', '',
            'One line per take, in order: 01, 02, ... Save each as its own file (or record them all in one file',
            'with two seconds of silence between lines, and I split it). Read at an easy pace; each line has',
-           'room to spare. Lines marked "live" are already your voice from the footage: skip them.', '',
+           'room to spare. Lines marked "live" are already your voice from the footage: skip them.',
+           'Say "I" and "my" instead of "you" and "your" if that feels more natural; the timing stays the same.', '',
            '| # | Starts at | Up to | Line |', '| --- | --- | --- | --- |']
     n = 0
     for kind, r in rows:

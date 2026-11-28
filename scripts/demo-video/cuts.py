@@ -60,6 +60,11 @@ ROAM = dict(kind='glass', src='IMG_5818.mp4', t0=26.0, t1=37.4, y0=110, grade=Tr
                    (4.8, 'A tap opens a card right here; chin up puts it away.'),
                    (8.4, 'Then I sit down at the laptop.')])
 FLYIN = dict(kind='clip', clip='09a-roam-desk-3d', t0=4.2, t1=10.5)
+# Cold open (Jeff, Nov 28: "a quick clip of the roam mode going into desk ... that is the hook"):
+# the real take, Roam over the deck, he sits down, the rows fly out to their icons (38.5 to 39.3 s).
+COLD = dict(kind='glass', src='IMG_5818.mp4', t0=34.8, t1=41.5, y0=110, grade=True,
+            kicker='Halo for Even Realities G2', head=None, big=True,
+            lines=[(3.6, 'When I sit down, everything goes back to where it lives.')])
 
 PAIR = dict(kind='glass', src='pairing-pov-720w.mp4', t0=12.0, t1=25.0, y0=120,
             kicker='Connect, step by step', head='1. Pair: the glasses show a code.',
@@ -93,15 +98,18 @@ REPOS = dict(kind='laptop', t0=40.0, t1=46.0, kicker='Every source has a place',
 # run past the segment's end into the next one); "vo" is the narration, (seconds into the segment, line).
 # A narrator line never overlaps a live line. "G two" / "D G X" are spelled out for text to speech.
 A = [
+    # His own words over the sit-down: "The power of Halo is when I sit down behind my laptop."
+    # (Ends at 41.5 s, before a finger crosses the lens.)
+    dict(COLD, live=[(35.3, 38.35)]),
+    dict(TITLE, vo=[(0.3, "This is Halo, for Even Realities G two.")]),
     dict(HOOK, vo=[(0.6, "Even AI answers what you ask. Halo brings you what your chats and agents need from you, "
                          "and gives each one a place around your desk.")]),
-    dict(TITLE, vo=[(0.3, "This is Halo, for Even Realities G two.")]),
-    # Jeff narrates Roam himself, walking outside; his last words run over the fly-in.
-    dict(ROAM, t0=20.5, live=[(20.55, 38.55)],
+    # Jeff narrates Roam himself, walking outside, up to "open them up"; the cold open already has the sit-down.
+    dict(ROAM, t0=20.5, t1=33.3, live=[(20.55, 32.4)],
          lines=[(0.5, 'Philippe, my repos, the Spark, events: each with its count.'),
-                (10.4, 'A tap opens a card right here; chin up puts it away.'),
-                (13.6, 'Then I sit down at the laptop.')]),
-    dict(FLYIN, vo=[(1.7, "Each one flies back to where it lives.")]),
+                (6.4, 'A tap opens a card right here; chin up puts it away.'),
+                (10.0, 'Then I sit down at the laptop.')]),
+    dict(FLYIN, vo=[(1.7, "At the laptop, each one flies to its own place.")]),
     dict(DESK, vo=[(0.4, "At the desk, the laptop's webcam tracks your head, so each icon stays put around the screen.")]),
     dict(PHILIPPE_1, live=[(105.2, 106.95)],
          vo=[(3.5, "Philippe has a question. Look, and the card opens with replies ready."), (7.8, "A swipe picks one.")]),

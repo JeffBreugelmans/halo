@@ -130,7 +130,7 @@ Telegram reply; mic B/s for `MIC_RATE`.
   Maya, site, chat/repo and the head shake. Update to Philippe, proxie (JB
   Proxie · jeffxr.com), chats / repos, thumbs-up and finger swipes, then
   build and deploy. The footer's GitHub link already points at /halo in
-   (uncommitted in the resume repo).
+  `site/src/raw/halo.html` (uncommitted in the resume repo).
 - Done Nov 27: /halo has an "In the room" section (`#in-the-room`) embedding
   Duet's 3D explainer (resume repo `site/static/halo/room3d/`, live at
   /halo/room3d/). The page (and the Halo for G2 artifact) still describe the

@@ -25,11 +25,48 @@ move (Roam), the ring or the temple trackpad does it.
 Hackathon: Heads Up (Even Realities × DoraHacks), **Track 4: AI Assistants &
 Work** (Claude, Claude Code).
 
+## For judges: three ways to try it
+
+1. **Nothing to install (1 minute):** watch the demo video, then open
+   [the hosted preview](https://jeffxr.pages.dev/halo/app/tracker.html?mode=halo&preview=1).
+   The mouse is your head: move it onto an icon and hold it there to open the card.
+2. **On your laptop, no glasses, no keys (about 5 minutes):** Node 20.19+ or
+   22.12+ and Chrome or Edge.
+
+   ```bash
+   git clone https://github.com/JeffBreugelmans/halo.git && cd halo
+   npm install                     # also fetches the webcam models into public/mediapipe/
+   npm run dev                     # then open http://localhost:4173/tracker.html?preview
+   ```
+
+   Sample cards play on their own; **N** brings the next one, **R** restarts.
+   Nothing calls a paid service without keys.
+3. **Full, with your own G2 and accounts (about 20 minutes):**
+   `cp .env.example .env.local` (git-ignored; every setting is listed and
+   commented there) and fill in what you want:
+   - `ANTHROPIC_API_KEY`: your own Anthropic Console key. Claude then writes
+     the summaries and drafts.
+   - `TELEGRAM_BOT_TOKEN` and `TELEGRAM_ALLOWED_CHAT_IDS`: your own bot from
+     [@BotFather](https://t.me/BotFather); `npm run telegram:check` lists the
+     chat ids ([Telegram chat](#telegram-chat)).
+   - `OPENAI_API_KEY` (or your own Whisper service in `HALO_STT_URL`) for hold to talk.
+
+   Restart `npm run dev`, open http://localhost:4173/tracker.html and press
+   **9**. For the glasses: install the Even Hub CLI, run `npm run glasses` and
+   scan the QR code with the Even App ([details](#try-it-in-2-minutes), level 3).
+
+**Your keys stay on your machine.** They are read only by the local dev server
+from `.env.local`. They never reach the phone or the glasses, and they are not
+in the `.ehpk` (it holds the glasses page and the laptop's address only). The
+repo holds no keys or tokens; [.env.example](.env.example) has names and
+comments, no values. What existed before the hackathon is listed under
+[Built before Nov 23 vs during](#built-before-nov-23-vs-during-the-hackathon).
+
 > **Status, Nov 27:** Halo runs on the G2 glasses. Tried on them so far: live
 > Telegram messages, real Conference Confetti picks from Discord, a spoken
 > "keep" through Whisper on a DGX Spark, icons moved onto real objects,
 > pairing by code, the switch between Roam and Desk, a webcam thumbs-up, and
-> Halo's settings on the phone. 333 tests and an end-to-end run in headless
+> Halo's settings on the phone. 342 tests and an end-to-end run in headless
 > Chrome pass. See [What is verified](#what-is-verified).
 
 ## What Halo does
@@ -134,7 +171,7 @@ accounts and no glasses; each next level only adds settings to `.env.local`
 ```bash
 git clone https://github.com/JeffBreugelmans/halo.git
 cd halo
-npm install          # about 5 s; also downloads the face-tracking model into public/mediapipe/
+npm install          # under a minute; also downloads the webcam models into public/mediapipe/
 npm run dev
 ```
 
@@ -146,8 +183,9 @@ then at each icon; hold **T** skips it. **N** brings in the next scripted
 item, **R** restarts the demo. Face an icon to open its card, ↑ / ↓ to pick a
 draft, **Space** to send, **Y** / **X** for yes / no, or type in the Halo
 box to "speak". The side panel shows the exact frame the glasses would get.
-`http://localhost:4173/tracker.html?preview` does the same with the HUD drawn
-large and no side panel.
+`http://localhost:4173/tracker.html?preview` is the simplest view: a map of
+the room around the laptop with the glasses' view under it, and the mouse is
+where you look (move up to reach the icons above the screen).
 
 With no keys every card uses its scripted summary and drafts, "shorter" or
 "warmer" rewrites a draft locally, and a hold to talk says "voice off · nod,
@@ -217,6 +255,10 @@ laptop dev server: /halo/assist → Claude      (API keys stay here, never on th
 - **Before (spatialG2, Oct 12 and Nov 18, 2026):** webcam head tracking, the
   laptop-to-phone relay, multi-point calibration, world-locked panels, the map
   and doc scenes. See [CLAUDE.md](CLAUDE.md) and [docs/PLAN.md](docs/PLAN.md).
+  The G2 display and input helpers ([src/g2/](src/g2/)) come from my earlier
+  headgames project. Conference Confetti and its Discord bot, and the
+  faster-whisper speech service on the DGX Spark, are my own existing projects:
+  Halo only reads and answers the bot's posts and sends audio to the service.
 - **During the hackathon (from Nov 23):** everything under Halo (mode 9):
   - the five slots, look-to-open cards and edge arrows ([src/tracker/halo.ts](src/tracker/halo.ts));
   - the scripted timelines, including the demo video's ([src/tracker/haloSources.ts](src/tracker/haloSources.ts));
@@ -579,7 +621,9 @@ baked in at build time) and keeps it.
 HALO_SERVER=http://<laptop as the phone reaches it>:4173 npm run ehpk    # → halo.ehpk
 ```
 
-It needs the Even Hub CLI on the PATH. Packing is offline and needs no
+It needs the Even Hub CLI on the PATH. No key or token from `.env.local` goes
+into the package: it holds only the glasses page and the laptop's address, and
+the keys stay with the laptop's server. Packing is offline and needs no
 account; uploading (`evenhub login`, `evenhub create`) is a separate step.
 Untested on a phone.
 

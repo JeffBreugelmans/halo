@@ -2,7 +2,7 @@
 
 **Five things want a minute of you. Answer each with a glance and a nod, without leaving your work.**
 
-![Halo in the room: Jeff at his laptop wearing G2 glasses. Five icons float around the screen: chats over his phone, spark over the DGX Spark, and proxie, repos and events above the screen. The chats card is open.](docs/halo-room.jpg)
+![Halo in the room, from the 3D explainer: Jeff at his laptop wearing G2 glasses. Icons float around the screen: chats beside it, proxie, repos and events above it, spark over the DGX Spark on the desk. He looks at spark and its card is open: "Run 3 done, eval up 4.1 points. Start run 4?"](docs/halo-room.jpg)
 
 Halo hangs five small icons in the air around your laptop, seen through Even
 Realities G2 glasses. When something needs you, an arrow points at its icon.
@@ -11,8 +11,7 @@ it up in a line and drafted replies. Nod (or give the webcam a thumbs-up) to
 send the first one, swipe for another or to "dismiss", or hold the touchpad and
 say what you want. Look back at your work and the card folds away. It works
 with or without the ring: the touchpad behind your ear does the same swipes
-and taps, at the desk (Desk) and on the
-move (Roam), the ring or the touchpad behind your ear does it.
+and taps, at the desk (Desk) and on the move (Roam).
 
 - **Demo video:** coming Saturday, Nov 28.
 - **Project page:** [jeffxr.pages.dev/halo](https://jeffxr.pages.dev/halo),
@@ -62,12 +61,14 @@ repo holds no keys or tokens; [.env.example](.env.example) has names and
 comments, no values. What existed before the hackathon is listed under
 [Built before Nov 23 vs during](#built-before-nov-23-vs-during-the-hackathon).
 
-> **Status, Nov 27:** Halo runs on the G2 glasses. Tried on them so far: live
-> Telegram messages, real Conference Confetti picks from Discord, a spoken
-> "keep" through Whisper on a DGX Spark, icons moved onto real objects,
-> pairing by code, the switch between Roam and Desk, a webcam thumbs-up, and
-> Halo's settings on the phone. 344 tests and an end-to-end run in headless
-> Chrome pass. See [What is verified](#what-is-verified).
+> **Status, Nov 28:** Halo runs on the G2 glasses, and the demo video was
+> filmed on them. Tried on them: live Telegram messages, real Conference
+> Confetti picks from Discord, a spoken "keep" through Whisper on a DGX Spark,
+> calibration, icons moved onto real objects with the ring (from the glasses'
+> menu), pairing by code, the switch between Roam and Desk, the card icon,
+> double-tap to close a card, a webcam thumbs-up, and Halo's settings on the
+> phone. 336 tests and an end-to-end run in headless Chrome pass. See
+> [What is verified](#what-is-verified).
 
 ## What Halo does
 
@@ -345,13 +346,15 @@ would split it like this:
   server every page loads, Claude and speech answer 503 `offline` instead of
   failing, and `/notify` and the hook download work. The tracker page itself
   is covered by `npm run smoke` (headless Chrome with the simulated head).
-- **On the glasses (Nov 25 to 27):** Halo with the open box and hold bar,
+- **On the glasses (Nov 25 to 28):** Halo with the open box and hold bar,
   Telegram messages from the allowed chat, three real Confetti picks kept and
   skipped as Halo Bot's reactions in Discord, a spoken "keep" through the
   speech service, the tracker running with its tab hidden, calibration and
-  setup with the sight line, arrange mode, pairing by code, the Roam / Desk
-  hand-off, a webcam thumbs-up, and the settings on the phone.
-- **Runs:** `npm test` (333 tests: Halo state and cards, launch, setup,
+  setup with the sight line, arrange mode with the ring and the glasses'
+  menu, pairing by code, the Roam / Desk hand-off, the card icon in the
+  corner, double-tap to close a card, a webcam thumbs-up, and the settings on
+  the phone.
+- **Runs:** `npm test` (336 tests: Halo state and cards, launch, setup,
   focus mode, revise, Roam, linking, gestures and hand gestures, the IMU
   detector and the probe's analysis, input routing, the phone controls, the
   server endpoints, the hub, Telegram and Discord against fake APIs, the
@@ -366,9 +369,7 @@ would split it like this:
   vs touchpad input and a Telegram reply sent from a card; a real Claude Code
   session through the hook (the demo video's beat 8 is the first), the
   packaged `.ehpk` on a phone, and `npm run activity` on Windows or macOS
-  (written and syntax-checked only). The base spatialG2 tracking
-  has run in Chrome with a real face, but its calibration hasn't run on the
-  glasses either.
+  (written and syntax-checked only).
 
 ## Setup reference
 

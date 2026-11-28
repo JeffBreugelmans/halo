@@ -244,7 +244,7 @@ restart `npm run dev`.
       already added both itself, so reacting with its token changes nothing.
       A separate bot's reaction counts with no change to Confetti. On start the
       dev server logs `discord: signed in as …`: it must not say Confetti Bot.
-      (Nov 25: it did; `DISCORD_FROM_USER_IDS=1562871221660418259`, Confetti
+      (Nov 25: it did; `DISCORD_FROM_USER_IDS=<its user id>`, Confetti
       Bot's id, is already in `.env.local`.)
 - [x] Halo Bot (its own app) is in `#confetti-updates` (a private channel:
       added under the channel's Permissions). Nov 25: three picks reached the
@@ -357,7 +357,8 @@ restart `npm run dev`.
       (or `curl -X POST $HALO_URL/halo/take` from the Spark) to start each take.
 - [ ] Test recordings first (from Fri Nov 27): try takes to check framing,
       timing and the HUD capture. They don't have to be the final cut.
-- [ ] Shoot, edit to 3 minutes or less, and upload.
+- [x] Shoot (Sat Nov 28: "everything worked well").
+- [ ] Edit to 3 minutes or less, and upload.
 - [ ] **Where the final video goes (all three):**
       1. **YouTube** (public or unlisted): the one copy everything links to.
       2. **DoraHacks Build:** the "+ Video" link, and optionally embedded in

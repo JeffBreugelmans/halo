@@ -15,7 +15,19 @@ no yaw"). The camera supplies the heading the glasses can't.
 
 ## Halo (hackathon build, 2026-11-26)
 
-### Pick up here (end of Fri 2026-11-27): dev work is done
+### Pick up here (Sat 2026-11-28): filmed; edit, upload, submit
+
+Jeff filmed the demo on Sat Nov 28 ("everything worked well"). Left: edit to
+≤ 3 min, upload to YouTube, embed it on jeffxr.pages.dev/halo and replace the
+README's "Demo video: coming" line with the link, then the BUIDL (TODO-JEFF
+sections 7 and 8). Same day: the README's hero still (docs/halo-room.jpg) was
+re-rendered from the current 3D explainer (resume repo room3d, t = 9.2 s, the
+spark card), replacing the older all-green render; Duet's submission GIFs are
+in docs/media/ (docs/media/README.md).
+
+### Before that (end of Fri 2026-11-27): dev work is done
+
+Sarturday morning and I am currently recording 
 
 Jeff, Fri night: "the dev work for this demo is done". Saturday is for the
 **demo recording**, the **web page** and the **DoraHacks BUIDL page**

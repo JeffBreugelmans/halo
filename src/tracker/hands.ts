@@ -43,6 +43,12 @@ export interface HandConfig {
   holdMs: number
   /** Gaps in the thumbs-up (a missed frame) up to this long don't restart the hold. */
   gapMs: number
+  /**
+   * After a thumbs-up fires, the thumb has to be seen down (frames without it)
+   * this long before the next one counts, so a held thumb can't answer the
+   * next card too (Jeff, Nov 27: one thumbs-up kept two events).
+   */
+  rearmMs: number
   minScore: number
   /** Index tip travel, as a fraction of the image width. */
   swipeFrac: number
@@ -62,6 +68,7 @@ export interface HandConfig {
 export const HAND_DEFAULTS: HandConfig = {
   holdMs: 500,
   gapMs: 200,
+  rearmMs: 600,
   minScore: 0.6,
   swipeFrac: 0.18,
   swipeFracY: 0.15,
@@ -118,14 +125,20 @@ export function pointing(h: HandObs): boolean {
 export class HandGestures {
   private thumbSince: number | null = null
   private thumbLast = -Infinity
-  /** A thumbs-up fired; it must be lowered before the next one counts. */
+  /** A thumbs-up fired; it must be lowered (rearmMs without it) before the next one counts. */
   private thumbSpent = false
+  /** Since when the frames have shown no thumbs-up (null while one shows, or after a reset). */
+  private noThumbSince: number | null = null
   private trail: { t: number; x: number; y: number }[] = []
   private quietUntil = -Infinity
 
   constructor(public cfg: HandConfig = HAND_DEFAULTS) {}
 
-  reset() { this.thumbSince = null; this.trail = []; this.thumbSpent = false }
+  /**
+   * The model stopped running (no card open). A spent thumb stays spent: the
+   * thumb may still be up when it starts again, so it has to be seen down first.
+   */
+  reset() { this.thumbSince = null; this.trail = []; this.noThumbSince = null }
 
   /** 0..1 while a thumbs-up is being held, for a hold bar. */
   thumbProgress(now: number): number {
@@ -143,9 +156,11 @@ export class HandGestures {
     if (thumb) {
       if (this.thumbSince === null || t - this.thumbLast > c.gapMs) this.thumbSince = t
       this.thumbLast = t
-    } else if (t - this.thumbLast > c.gapMs) {
-      this.thumbSince = null
-      this.thumbSpent = false
+      this.noThumbSince = null
+    } else {
+      if (t - this.thumbLast > c.gapMs) this.thumbSince = null
+      this.noThumbSince ??= t
+      if (t - this.noThumbSince >= c.rearmMs) this.thumbSpent = false
     }
 
     // Swipe: the pointing fingertip's recent path.

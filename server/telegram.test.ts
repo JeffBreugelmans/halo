@@ -52,7 +52,7 @@ describe('telegram source', () => {
     const hub = new HaloHub(() => 1, () => 1)
     const log: string[] = []
     const cfg = telegramConfig({ TELEGRAM_BOT_TOKEN: 'T', TELEGRAM_ALLOWED_CHAT_IDS: '77' })!
-    // Without HALO_LIVE_SLOTS listing chat, the scripts keep the slot (the demo video's Maya).
+    // Without HALO_LIVE_SLOTS listing chat, the scripts keep the slot (the demo video's Philippe).
     const guest = new TelegramSource(cfg, hub, () => {}, fakeTelegram([]).http, () => NOW)
     guest.start()
     expect(hub.sources.chat).toBeUndefined()

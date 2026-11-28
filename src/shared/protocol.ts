@@ -51,6 +51,11 @@ export type ToGlasses =
    * leaves the page as plain text.
    */
   | { t: 'icon'; slot: string | null }
+  /**
+   * Whether a Halo card is open. While one is, the phone hands a double-tap to
+   * the tracker (which closes the card) instead of offering to exit, once.
+   */
+  | { t: 'card'; open: boolean }
   /** Halo's settings and state for the phone page's controls (src/shared/controls.ts); sent when they change. */
   | { t: 'controls'; c: HaloControls }
 
@@ -154,6 +159,8 @@ export interface ExtItem {
   slot: string
   from: string
   text: string
+  /** The app it came through ("Telegram"), shown after the sender on the card header. */
+  via?: string
   meta?: string
   /** Fixed answers (e.g. Allow / Deny); a chat card shows these instead of Claude's drafts. */
   choices?: string[]

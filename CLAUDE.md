@@ -30,7 +30,7 @@ run `npm run smoke` on the laptop after pulling cloud work (no Chrome there).
   replies ("two"), nod by shape + "nod once" setup step, look and grab (Chrome
   extension), pairing by code, `build:web` / `?preview`.
 - Fixed on the laptop: the pairing code crashed the tracker on load (smoke
-  failed 20 checks; `linkReady` guard); Maya's follow-up repeated after being
+  failed 20 checks; `linkReady` guard); Philippe's follow-up repeated after being
   answered and fired for live Telegram chats.
 - New: **arrange mode** (A; hold grabs the icon in the box, it follows the
   sight line on the screen plane, release drops; R resets, Esc cancels or
@@ -159,7 +159,7 @@ Telegram reply; mic B/s for `MIC_RATE`.
 
 For the Even Realities "Heads Up" hackathon (deadline Sun Nov 29, 11:59 AM PT;
 Track 4, AI Assistants & Work). Mode 9 `halo`: five world-locked icons around
-the monitor (chat left, site right, repo / spark / events above). Facing one
+the monitor (chat left, proxie right, repo / spark / events above). Facing one
 opens a head-locked card; a slot with anything waiting (read or not, since
 Nov 27) draws an edge arrow toward its icon until it is answered.
 Chat cards get a Claude summary and drafts; hold to talk sends speech to Claude.
@@ -238,6 +238,30 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   on). Wording, Jeff Nov 27: Halo "works with or without the ring"; never
   "no ring needed" (Even Realities sells it). Unknown until tried: the
   thresholds, the extra GPU load next to the face model, false triggers.
+- **Names (2026-11-27, Jeff):** the web slot's label is **proxie** (id stays
+  `web`, so saved positions, links and env vars keep working): JB Proxie is
+  Jeff's chat agent on jeffxr.com, and the JB globe icon pairs with it. The
+  demo's Maya is **Philippe**, Jeff's cofounder at AfterNow (texts reworded
+  around the name, no pronouns); Sam stays. Card headers name the app an item
+  came through (`via`): "chats · Philippe · Telegram"; a slot whose sender
+  names it puts the sender first (`nameFirst`): "JB Proxie · jeffxr.com".
+  Live Telegram items get `via: 'Telegram'` from server/telegram.ts. The chat
+  slot is pitched as all messages: Telegram today, any app that can forward
+  (Discord, WhatsApp, iMessage through a bridge) later. Labels are plural
+  where a slot gathers many (**chats**, **repos**, events) and singular for
+  one thing (spark, proxie); ids stay `chat` / `repo`.
+- **Late Nov 27 (from Jeff on the glasses):**
+  - **Double-tap closes a card** ("look away or double-tap to close"):
+    routing `haloClose` → `halo.closeCard`; a Desk card stays shut (`shut`)
+    until its icon leaves the box, a pinned one goes back to the list. See
+    the inherited-rules note for the exit safeguard.
+  - **Thumbs-up re-arms only when seen down** for `rearmMs` (600 ms), and
+    `reset()` (model paused between cards) keeps a spent thumb spent: one
+    thumbs-up had kept two events.
+  - **Text in front of the corner icon** (display.ts `Z_TEXT = 2, Z_IMAGE = 1`;
+    on the G2 the higher index draws in front). A cleared icon is a black
+    square that hid "events >" between cards. Unknown: whether the text
+    layer's background now hides the icon itself; if so, swap them back.
 - **Phone controls (2026-11-27, Jeff: "the halo page is quite overwhelming";
   the laptop page should stay in the background):** glasses.html shows a Halo
   card: Desk / Roam, Arrange icons (Done arranging), Run setup, Reset icon
@@ -335,7 +359,7 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   you add something only he can do (keys, accounts, device checks, filming).
 - **Live slots:** a bot (Telegram, Discord) takes its slot from the scripts only
   when `HALO_LIVE_SLOTS` lists it; otherwise its items arrive between the
-  scripted ones (so the film script keeps its Maya and Confetti beats). A
+  scripted ones (so the film script keeps its Philippe and Confetti beats). A
   `/halo/ask` item always takes its slot.
 - **Packaged app:** `npm run ehpk` (scripts/pack-ehpk.mjs, `vite build --mode
   ehpk` → dist-ehpk, app.json, `evenhub pack`). The glasses page takes the
@@ -412,7 +436,7 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   **Works on the glasses** (Nov 26): Jeff put icons on real objects around him
   and wants it in the film (DEMO-SCRIPT "Make it yours"; at home: the spark
   icon on the real DGX Spark). Ring hold events still unverified.
-- **Icon layout (2026-11-25):** a rectangle like the app icon: chat / site at
+- **Icon layout (2026-11-25):** a rectangle like the app icon: chat / proxie at
   mid height beside the screen, repo / events straight above them, level with
   spark, all `panelGapCm` out (top row 0.9 × gap above the top edge). Jeff found
   them too far out at the 10 cm default on his 16" laptop: try 5 to 6 cm, and
@@ -723,7 +747,10 @@ All of these are from `c:\git\headgames\CLAUDE.md`, and the copied g2/ files
 enforce them: create the page **small**, then push frames with
 `textContainerUpgrade`. Make **one bridge call at a time**. A **typeless event
 means click**. **Double-tap must always exit**, checked before any readiness
-gate. The font is proportional and kerned. Only the glyphs in `GLYPH`
+gate. Halo's one exception (Nov 27, Jeff): while a card is open and the
+laptop is connected, the first double-tap closes the card instead (the
+tracker sends `{t:'card', open}`; glasses/main.ts drops its flag on use), so
+the next double-tap always offers to exit. The font is proportional and kerned. Only the glyphs in `GLYPH`
 (hud.ts) are device-confirmed. Full-screen text updates run at about 6 fps; a
 sparse frame should be faster (measure it, see the test pattern).
 

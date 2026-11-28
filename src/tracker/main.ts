@@ -251,6 +251,8 @@ let layer: HudItem[] = []
 /** The corner icon the HUD should show now (halo's open card), and the last one sent; undefined = send again. */
 let haloIcon: string | null = null
 let sentIcon: string | null | undefined
+/** Whether the phone knows a Halo card is open (a double-tap then closes it instead of exiting). */
+let sentCard: boolean | undefined
 let iconState = 'not used yet'
 let panels: Panel[] = []
 let gazeCity: City | null = null
@@ -276,7 +278,7 @@ function addLive(x: ExtItem) {
     halo.goLive(x.slot)
     if (!haloSources[x.slot]) haloSources = { ...haloSources, [x.slot]: x.source }
   }
-  halo.add({ id: x.id, slot: x.slot, from: x.from, text: x.text, meta: x.meta, choices: x.choices, live: x.source, at: performance.now() })
+  halo.add({ id: x.id, slot: x.slot, from: x.from, via: x.via, text: x.text, meta: x.meta, choices: x.choices, live: x.source, at: performance.now() })
 }
 
 /** Live items still waiting on the server, and which slots have a live source. */
@@ -631,6 +633,7 @@ function onGlassesMessage(m: ToTracker | Notify | HaloPush | FromPairing) {
       // A (re)connected glasses page starts with its IMU off: ask again if needed.
       imuAsked = false
       sentIcon = undefined
+      sentCard = undefined
       stats.bridge = m.bridge + (m.created !== undefined ? ` (create=${m.created})` : '')
       note(`glasses: bridge ${stats.bridge}`)
       break
@@ -1098,6 +1101,7 @@ function onInput(kind: GlassesInput, source: InputSource = 'unknown') {
     case 'scrollDoc': return scrollDoc(a.dir)
     case 'zoomMap': return zoomMap(a.dz)
     case 'haloTap': { halo.tap(performance.now()); return }
+    case 'haloClose': { if (halo.closeCard(performance.now())) note('halo: card closed (double-tap)'); return }
     case 'haloMove': { halo.move(a.dir); return }
     case 'haloTalk': return haloTalk(a.on, source === 'unknown' && kindFromKeyboard)
     case 'haloSkipSetup': { halo.skipSetup(performance.now()); return }
@@ -1546,6 +1550,8 @@ function sendFrame(now: number) {
   }))
   // The corner icon goes with the frame that leaves room for it.
   if (haloIcon !== sentIcon && link.send({ t: 'icon', slot: haloIcon })) sentIcon = haloIcon
+  const cardOpen = settings.mode === 'halo' && halo.open !== null
+  if (cardOpen !== sentCard && link.send({ t: 'card', open: cardOpen })) sentCard = cardOpen
   // Unchanged frames are not re-sent, but a 1 s keepalive covers a phone that
   // reconnected and missed the last one.
   if (lastFrameText === lastSentText && now - lastSentAt < 1000) return

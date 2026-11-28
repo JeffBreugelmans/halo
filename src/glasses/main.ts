@@ -73,6 +73,9 @@ const IMU_MIN_GAP_MS = 15
 let iconWanted: string | null | undefined
 let iconShown: string | null | undefined = null
 let iconFails = 0
+
+/** A Halo card is open (the tracker's { t: 'card' }): a double-tap closes it instead of exiting, once. */
+let cardOpen = false
 /** After this many failures the image stays off until the page reloads. */
 const ICON_MAX_FAILS = 2
 
@@ -208,6 +211,9 @@ function onMessage(m: ToGlasses | FromPairing) {
     case 'icon':
       iconWanted = m.slot
       void pump()
+      break
+    case 'card':
+      cardOpen = m.open
       break
     case 'controls':
       controls = m.c
@@ -441,6 +447,15 @@ async function boot() {
         return
       }
       case 'double':
+        // A Halo card is open: the tracker closes it, the app stays (Jeff,
+        // Nov 27). Only while the laptop is there to do it, and only once: the
+        // flag drops now, so the next double-tap always offers to exit.
+        if (cardOpen && link.state === 'open' && link.peers.tracker > 0) {
+          cardOpen = false
+          note('double-tap: close the card')
+          forward('double')
+          return
+        }
         forward('double')
         void bridge!.shutDownPageContainer(1)
         return

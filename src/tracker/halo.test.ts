@@ -22,8 +22,8 @@ const offline: AssistFn = async () => ({ offline: true })
 const flush = () => new Promise(r => setTimeout(r, 0))
 
 const item = (slot: string, over: Partial<HaloItem> = {}): HaloItem => ({
-  id: `${slot}-1`, slot, from: 'Maya', text: 'Are we still on for Thursday? 3 or 5 pm.', at: 0,
-  fallback: { summary: 'Maya asks about Thursday, 3 or 5 pm.', drafts: ['Yes, 3 pm works', '5 pm is better'] }, ...over,
+  id: `${slot}-1`, slot, from: 'Philippe', text: 'Are we still on for Thursday? 3 or 5 pm.', at: 0,
+  fallback: { summary: 'Philippe asks about Thursday, 3 or 5 pm.', drafts: ['Yes, 3 pm works', '5 pm is better'] }, ...over,
 })
 
 function setup(assist: AssistFn = offline) {
@@ -77,11 +77,11 @@ describe('halo open zone', () => {
     const h = setup()
     h.add(item('chat'))
     expect(h.hitDeg).toBe(HIT_DEG)
-    expect(run(h, shortOf(h, 'chat', 2.5), 0, DWELL_MS + 100)).toContain('Maya')
+    expect(run(h, shortOf(h, 'chat', 2.5), 0, DWELL_MS + 100)).toContain('Philippe')
     const tight = setup()
     tight.hitDeg = 2
     tight.add(item('chat'))
-    expect(run(tight, shortOf(tight, 'chat', 2.5), 0, DWELL_MS + 100)).not.toContain('Maya')
+    expect(run(tight, shortOf(tight, 'chat', 2.5), 0, DWELL_MS + 100)).not.toContain('Philippe')
   })
 
   it('sightPoint: the display centre without a sight line, lower for a sight line below the display, clamped on screen', () => {
@@ -99,12 +99,12 @@ describe('halo open zone', () => {
     h.sight = sightPoint(hud, { yaw: 6, pitch: 0 })
     // Head axis straight at the icon: it sits at the display centre, outside the zone now.
     const { yaw, pitch } = yawPitchFromDir(normalize(sub(h.anchor('chat'), EYE)))
-    expect(run(h, { R: rotationFromEuler({ yaw, pitch, roll: 0 }), t: EYE }, 0, DWELL_MS + 100)).not.toContain('Maya')
+    expect(run(h, { R: rotationFromEuler({ yaw, pitch, roll: 0 }), t: EYE }, 0, DWELL_MS + 100)).not.toContain('Philippe')
     // Head 6° to the left, so the icon lies along his sight line: it opens.
     const g = setup()
     g.add(item('chat'))
     g.sight = h.sight
-    expect(run(g, { R: rotationFromEuler({ yaw: yaw - 6, pitch, roll: 0 }), t: EYE }, 0, DWELL_MS + 100)).toContain('Maya')
+    expect(run(g, { R: rotationFromEuler({ yaw: yaw - 6, pitch, roll: 0 }), t: EYE }, 0, DWELL_MS + 100)).toContain('Philippe')
   })
 
   it('places the top corner icons straight above the side ones, level with the top one', () => {
@@ -126,7 +126,7 @@ describe('halo open zone', () => {
     const start = run(h, pose, 300, 300)
     const rows = start.split('\n')
     const top = rows.findIndex(r => r.includes('┌')), bottom = rows.findIndex(r => r.includes('└'))
-    const icon = rows.findIndex(r => r.includes(`${GLYPH.dot} chat (1)`))
+    const icon = rows.findIndex(r => r.includes(`${GLYPH.dot} chats (1)`))
     expect(rows[top]).toMatch(/┌\s+┐/)
     expect(rows[bottom]).toMatch(/└\s+┘/)
     expect(top).toBeLessThan(icon)
@@ -140,7 +140,7 @@ describe('halo open zone', () => {
     expect(tr.x - tl.x).toBeLessThan(box.x * 2 + 10)
     // ...that fills (row under the icon), then the card opens.
     expect(run(h, pose, 350, 800)).toContain(holdBar(500 / DWELL_MS))
-    expect(run(h, pose, 300 + DWELL_MS * 0.6 + 50, 300 + DWELL_MS + 50)).toContain('Maya')
+    expect(run(h, pose, 300 + DWELL_MS * 0.6 + 50, 300 + DWELL_MS + 50)).toContain('Philippe')
   })
 
   it('holdBar fills in five steps with confirmed glyphs', () => {
@@ -185,6 +185,27 @@ describe('halo icons and arrows', () => {
     expect(text).not.toContain(`${GLYPH.dot} chat`)
   })
 
+  it('double-tap closes the card, which stays shut until the icon leaves the box', () => {
+    const h = setup()
+    h.add(item('chat'))
+    let t = open(h, 'chat')
+    expect(h.open?.id).toBe('chat')
+    expect(composeFrame(h.card())).toContain('chats · Philippe')
+    expect(h.closeCard(t)).toBe(true)
+    // Still looking straight at the icon, well past the dwell: no card.
+    const still = run(h, lookAt(h.anchor('chat')), t, t + DWELL_MS * 3)
+    expect(h.open).toBeNull()
+    expect(still).not.toContain('chats · Philippe')
+    // Look away, then back: it opens again.
+    t += DWELL_MS * 3
+    run(h, laptop(), t, t + 300)
+    open(h, 'chat', t + 400)
+    expect(h.open?.id).toBe('chat')
+    // Nothing open: nothing to close.
+    const g = setup()
+    expect(g.closeCard(0)).toBe(false)
+  })
+
   it('shows a pending count on the icon you are near', () => {
     const h = setup()
     h.add(item('chat'))
@@ -192,7 +213,7 @@ describe('halo icons and arrows', () => {
     // Slightly off the icon: close enough to see it, not enough to open it.
     const a = h.anchor('chat')
     const text = run(h, lookAt([a[0] + 6, a[1] + 4, 0]), 0, 400)
-    expect(text).toContain(`${GLYPH.dot} chat (2)`)
+    expect(text).toContain(`${GLYPH.dot} chats (2)`)
     expect(h.open).toBeNull()
   })
 })
@@ -204,8 +225,8 @@ describe('halo chat card', () => {
     await flush()
     const text = run(h, lookAt(h.anchor('chat')), 0, DWELL_MS + 100)
     expect(h.open?.id).toBe('chat')
-    expect(text).toContain('chat · Maya')
-    expect(text).toContain('Maya asks about Thursday')
+    expect(text).toContain('chats · Philippe')
+    expect(text).toContain('Philippe asks about Thursday')
     expect(text).toContain(`${GLYPH.diamond} Yes, 3 pm works`)
     expect(text).toContain(`${GLYPH.bullet} 5 pm is better`)
     expect(text).toContain(`${GLYPH.bullet} dismiss`)
@@ -247,20 +268,20 @@ describe('halo chat card', () => {
     expect(report).toHaveBeenCalledWith(expect.objectContaining({ id: 'chat-1' }), { do: 'send', text: '5 pm is better' }, t)
     const text = run(h, lookAt(h.anchor('chat')), t, t + 100)
     expect(text).toContain('Nothing waiting.')
-    expect(text).toContain('sent to Maya')
+    expect(text).toContain('sent to Philippe')
   })
 
   it('asks Claude for a brief when an item arrives, and uses its answer', async () => {
     const calls: AssistRequest[] = []
     const h = setup(async r => {
       calls.push(r)
-      return { summary: 'Maya needs a time for Thursday.', say: '', drafts: ['3 pm is good', 'Make it 5'] }
+      return { summary: 'Philippe needs a time for Thursday.', say: '', drafts: ['3 pm is good', 'Make it 5'] }
     })
     h.add(item('chat'))
     await flush()
-    expect(calls[0]).toMatchObject({ kind: 'brief', slot: 'chat', from: 'Maya', history: [] })
+    expect(calls[0]).toMatchObject({ kind: 'brief', slot: 'chats', from: 'Philippe', history: [] })
     const text = run(h, lookAt(h.anchor('chat')), 0, DWELL_MS + 100)
-    expect(text).toContain('Maya needs a time for Thursday.')
+    expect(text).toContain('Philippe needs a time for Thursday.')
     expect(text).toContain(`${GLYPH.diamond} 3 pm is good`)
     expect(h.current()?.brief.by).toBe('claude')
   })
@@ -271,7 +292,7 @@ describe('halo chat card', () => {
       calls.push(r)
       return r.kind === 'talk'
         ? { summary: 'You want 5 pm.', say: 'I will tell her 5 pm works.', drafts: ['5 pm works for me, see you then', 'Yes, 3 pm works'] }
-        : { summary: 'Maya asks about Thursday.', say: '', drafts: ['Yes, 3 pm works'] }
+        : { summary: 'Philippe asks about Thursday.', say: '', drafts: ['Yes, 3 pm works'] }
     })
     h.add(item('chat'))
     await flush()
@@ -381,14 +402,14 @@ describe('halo away list', () => {
     h.add({ id: 'r', slot: 'repo', from: 'spatialG2 agent', text: 'Open a PR?', at: 0 })
     const text = composeFrame(h.frame(null, hud, 0))
     expect(text).toContain('roam · 2 waiting')
-    expect(text).toContain(`${GLYPH.diamond} chat (1)  Maya:`)
-    expect(text).toContain(`${GLYPH.dot} repo (1)  spatialG2 agent: Open a PR?`)
+    expect(text).toContain(`${GLYPH.diamond} chats (1)  Philippe:`)
+    expect(text).toContain(`${GLYPH.dot} repos (1)  spatialG2 agent: Open a PR?`)
     expect(text).toContain(`${GLYPH.mid} spark  nothing waiting`)
   })
 })
 
 describe('halo hand-off between the away list and the icons', () => {
-  /** The item drawn for `label` in a frame (the row's "· site" or the arrow "site >"). */
+  /** The item drawn for `label` in a frame (the row's "· proxie" or the arrow "proxie >"). */
   const find = (items: { x: number; y: number; text: string }[], label: string) =>
     items.find(i => new RegExp(`(^|\\s)${label}(\\s|$)`).test(i.text))
 
@@ -414,8 +435,8 @@ describe('halo hand-off between the away list and the icons', () => {
     // Stepped, so each glasses push shows a new position: about HANDOFF_MS / HANDOFF_STEP_MS of them.
     const distinct = new Set(during.map(f => composeFrame(f.items)))
     expect(distinct.size).toBe(Math.round(HANDOFF_MS / HANDOFF_STEP_MS))
-    // The site row (left, row 3) slides right toward its icon; spark goes up.
-    const site = during.map(f => find(f.items, 'site')!.x)
+    // The proxie row (left, row 3) slides right toward its icon; spark goes up.
+    const site = during.map(f => find(f.items, 'proxie')!.x)
     for (let i = 1; i < site.length; i++) expect(site[i]).toBeGreaterThanOrEqual(site[i - 1])
     expect(site.at(-1)!).toBeGreaterThan(site[0] + 200)
     const spark = during.map(f => find(f.items, 'spark')!.y)
@@ -435,7 +456,7 @@ describe('halo hand-off between the away list and the icons', () => {
     h.add(item('web', { id: 'w', from: 'Visitor' }))
     const first = sitDown(h)[0]
     const text = composeFrame(first.items)
-    expect(text).toContain('site >')
+    expect(text).toContain('proxie >')
     expect(text).not.toContain('roam')
   })
 
@@ -460,7 +481,7 @@ describe('halo hand-off between the away list and the icons', () => {
     let mid: ReturnType<Halo['frame']> = []
     for (let t = 550; t <= 550 + HANDOFF_MS / 2; t += 25) mid = h2.frame(laptop(), hud, t)
     const back = h2.frame(null, hud, 550 + HANDOFF_MS / 2 + 25)
-    const midSite = find(mid, 'site')!, backSite = find(back, 'site')!
+    const midSite = find(mid, 'proxie')!, backSite = find(back, 'proxie')!
     expect(Math.abs(backSite.x - midSite.x)).toBeLessThan(30)
   })
 
@@ -501,8 +522,8 @@ describe('mock feed', () => {
     expect(next.slot).toBe(SCRIPT[1].slot)
     expect(f.remaining).toBe(SCRIPT.length - 2)
     f.report(first[0], { do: 'send', text: 'Yes, 3 pm works' }, 6000)
-    expect(f.due(6000 + 14_000).some(i => i.from === 'Maya' && /glasses/.test(i.text))).toBe(false)
-    expect(f.due(6000 + 15_000).some(i => i.from === 'Maya' && /glasses/.test(i.text))).toBe(true)
+    expect(f.due(6000 + 14_000).some(i => i.from === 'Philippe' && /glasses/.test(i.text))).toBe(false)
+    expect(f.due(6000 + 15_000).some(i => i.from === 'Philippe' && /glasses/.test(i.text))).toBe(true)
   })
 
   it('plays the demo-video timeline with no follow-ups and nothing in the repo slot', () => {
@@ -510,9 +531,9 @@ describe('mock feed', () => {
     f.use('film')
     f.restart(0)
     expect(f.due(7999)).toEqual([])
-    expect(f.due(8000).map(i => i.from)).toEqual(['Maya'])
+    expect(f.due(8000).map(i => i.from)).toEqual(['Philippe'])
     expect(f.due(41_200).map(i => i.slot)).toEqual(['events', 'events', 'events'])
-    f.report({ id: 'm1', slot: 'chat', from: 'Maya', text: 'x', at: 0 }, { do: 'send', text: 'Yes, 3 pm works' }, 9000)
+    f.report({ id: 'm1', slot: 'chat', from: 'Philippe', text: 'x', at: 0 }, { do: 'send', text: 'Yes, 3 pm works' }, 9000)
     const rest = f.due(300_000)
     expect(rest.map(i => i.slot)).toEqual(['web', 'chat', 'spark', 'spark', 'chat'])
     expect(rest.find(i => i.urgent)?.text).toMatch(/^Disk 96% full/)
@@ -540,21 +561,21 @@ describe('mock feed', () => {
     expect(followUp(repo, { do: 'skip' })).toBeNull()
   })
 
-  it("asks Maya's follow-up once: not after answering it, and never for a live chat", () => {
+  it("asks Philippe's follow-up once: not after answering it, and never for a live chat", () => {
     const send = { do: 'send', text: 'Yes please' } as const
-    const maya = { id: 'm', slot: 'chat', from: 'Maya', text: 'Are we still on for Thursday?', at: 0 }
+    const maya = { id: 'm', slot: 'chat', from: 'Philippe', text: 'Are we still on for Thursday?', at: 0 }
     const second = followUp(maya, send)!
     expect(second.text).toContain('second pair of glasses')
     // Answering the follow-up asks nothing more (it came back on Nov 26).
     expect(followUp({ ...second, id: 'm2', at: 0 }, send)).toBeNull()
-    // A real Telegram chat in the same slot gets no scripted Maya reply.
+    // A real Telegram chat in the same slot gets no scripted Philippe reply.
     expect(followUp({ id: 't', slot: 'chat', from: 'Jeff', text: 'Hi!', at: 0 }, send)).toBeNull()
     const f = new MockFeed()
     f.script = { id: 't', label: 't', items: [], followUps: true } // only follow-ups can appear
     f.restart(0)
-    f.report({ id: 't', slot: 'chat', from: 'Maya', text: 'Are we still on?', at: 0, live: 'telegram' }, send, 1000)
+    f.report({ id: 't', slot: 'chat', from: 'Philippe', text: 'Are we still on?', at: 0, live: 'telegram' }, send, 1000)
     expect(f.due(60_000)).toEqual([])
-    f.report(maya, send, 1000) // the scripted Maya still gets hers
+    f.report(maya, send, 1000) // the scripted Philippe still gets hers
     expect(f.due(60_000).map(i => i.text)).toEqual([second.text])
   })
 })
@@ -710,14 +731,14 @@ describe('halo launch and links', () => {
   it('says which slots are not linked, dims them, and lights one up when linked', () => {
     const h = setup()
     h.setLinks({ ...all, repo: null, chat: { source: 'telegram', state: 'connected' } })
-    expect(h.statusLine()).toBe('4 slots ready · repo not linked')
+    expect(h.statusLine()).toBe('4 slots ready · repos not linked')
     const near = lookAt(h.anchor('repo'))
     // Near the repo icon, not on it long enough to open: dimmed.
-    expect(composeFrame(h.frame(near, hud, 0))).toContain(`${GLYPH.cross} repo`)
+    expect(composeFrame(h.frame(near, hud, 0))).toContain(`${GLYPH.cross} repos`)
     h.link('repo', { source: 'claude-code', state: 'connected' }, 100)
-    expect(composeFrame(h.frame(near, hud, 150))).toContain(`${GLYPH.star} repo linked`)
-    expect(h.statusLine()).toBe('5 slots ready · chat, repo live')
-    expect(run(h, laptop(), 200, 3500)).not.toContain('repo linked')
+    expect(composeFrame(h.frame(near, hud, 150))).toContain(`${GLYPH.star} repos linked`)
+    expect(h.statusLine()).toBe('5 slots ready · chats, repos live')
+    expect(run(h, laptop(), 200, 3500)).not.toContain('repos linked')
   })
 })
 
@@ -736,13 +757,13 @@ describe('halo first-run setup', () => {
     expect(h.wantsNod).toBe(true)
     expect(run(h, laptop(), 160, 190)).toContain("Nod once, the way you'd say yes.")
     h.tap(195) // tap skips the nod
-    expect(run(h, laptop(), 200, 300)).toContain('look left: chat (1/5)')
-    // Find the chat icon: it moves on to the site, and the chat card stays shut.
+    expect(run(h, laptop(), 200, 300)).toContain('look left: chats (1/5)')
+    // Find the chat icon: it moves on to proxie, and the chat card stays shut.
     const t = run(h, lookAt(h.anchor('chat')), 400, 400 + DWELL_MS + 100)
     expect(h.open).toBeNull()
-    expect(t).not.toContain('Maya asks')
+    expect(t).not.toContain('Philippe asks')
     // After the "★ chat" toast (900 ms) the next prompt shows.
-    expect(run(h, laptop(), 2300, 2400)).toContain('look right: site (2/5)')
+    expect(run(h, laptop(), 2300, 2400)).toContain('look right: proxie (2/5)')
     for (let i = 0; i < 4; i++) h.tap(2500 + i) // tap skips an icon
     expect(done).toHaveBeenCalledWith(false)
     expect(run(h, laptop(), 2600, 2700)).toContain('All set.')
@@ -768,7 +789,7 @@ describe('halo first-run setup', () => {
     expect(run(h, laptop(), 0, 50)).toContain('Halo setup 1/2')
     h.tap(60)
     expect(h.wantsNod).toBe(false)
-    expect(run(h, laptop(), 100, 150)).toContain('look left: chat (1/5)')
+    expect(run(h, laptop(), 100, 150)).toContain('look left: chats (1/5)')
   })
 
   it('hold skips it', () => {
@@ -836,7 +857,7 @@ describe('halo revise by voice', () => {
     const assist: AssistFn = async r => {
       reqs.push(r)
       if (r.kind === 'revise') return { summary: '', say: '', drafts: ['5 pm?', '5 pm is better'] }
-      return { summary: 'Maya asks about Thursday.', say: '', drafts: ['Yes, 3 pm works', '5 pm is better'] }
+      return { summary: 'Philippe asks about Thursday.', say: '', drafts: ['Yes, 3 pm works', '5 pm is better'] }
     }
     const h = setup(assist)
     const sent = vi.fn()
@@ -893,15 +914,15 @@ describe('halo ring-only', () => {
     const h = setup()
     const sent = vi.fn()
     h.onResolve = sent
-    h.add({ id: 'w', slot: 'web', from: 'jeffxr.com bot', text: 'Visitor asks about retail AR.', at: 0, fallback: { summary: 'Retail AR question.', drafts: ['Send the bot draft'] } })
-    expect(composeFrame(h.frame(null, hud, 0))).toContain(`${GLYPH.diamond} chat  nothing waiting`)
+    h.add({ id: 'w', slot: 'web', from: 'JB Proxie', via: 'jeffxr.com', text: 'Visitor asks about retail AR.', at: 0, fallback: { summary: 'Retail AR question.', drafts: ['Send the bot draft'] } })
+    expect(composeFrame(h.frame(null, hud, 0))).toContain(`${GLYPH.diamond} chats  nothing waiting`)
     expect(h.away).toBe(true)
     h.move(1)
-    expect(composeFrame(h.frame(null, hud, 50))).toContain(`${GLYPH.diamond} site (1)`)
+    expect(composeFrame(h.frame(null, hud, 50))).toContain(`${GLYPH.diamond} proxie (1)`)
     h.tap(100)
     let text = run(h, null, 100, 200 + SEEN_MS)
     expect(h.open?.id).toBe('web')
-    expect(text).toContain('site · jeffxr.com bot')
+    expect(text).toContain('JB Proxie · jeffxr.com')
     expect(text).toContain(`${GLYPH.bullet} back`)
     h.tap(900) // the ◆ is on the first draft
     expect(sent).toHaveBeenCalledWith(expect.objectContaining({ id: 'w' }), { do: 'send', text: 'Send the bot draft' })
@@ -910,25 +931,25 @@ describe('halo ring-only', () => {
     h.tap(1050) // back
     text = run(h, null, 1100, 1150)
     expect(h.open).toBeNull()
-    expect(text).toContain(`${GLYPH.diamond} site  nothing waiting`)
+    expect(text).toContain(`${GLYPH.diamond} proxie  nothing waiting`)
   })
 
   it('swipes skip empty slots, and step through all of them when every slot is empty', () => {
     const h = setup()
-    h.add({ id: 'w', slot: 'web', from: 'jeffxr.com bot', text: 'Visitor asks about retail AR.', at: 0 })
+    h.add({ id: 'w', slot: 'web', from: 'JB Proxie', via: 'jeffxr.com', text: 'Visitor asks about retail AR.', at: 0 })
     h.add({ id: 'e', slot: 'events', from: 'Conference Confetti', text: 'FOSDEM 2027', at: 0 })
     const at = (t: number) => composeFrame(h.frame(null, hud, t))
     h.move(1)
-    expect(at(10)).toContain(`${GLYPH.diamond} site (1)`)
+    expect(at(10)).toContain(`${GLYPH.diamond} proxie (1)`)
     h.move(1) // past repo and spark
     expect(at(20)).toContain(`${GLYPH.diamond} events (1)`)
     h.move(1) // wraps past chat
-    expect(at(30)).toContain(`${GLYPH.diamond} site (1)`)
+    expect(at(30)).toContain(`${GLYPH.diamond} proxie (1)`)
     h.move(-1) // backwards, wrapping
     expect(at(40)).toContain(`${GLYPH.diamond} events (1)`)
     const empty = setup()
     empty.move(1)
-    expect(composeFrame(empty.frame(null, hud, 0))).toContain(`${GLYPH.diamond} site  nothing waiting`)
+    expect(composeFrame(empty.frame(null, hud, 0))).toContain(`${GLYPH.diamond} proxie  nothing waiting`)
   })
 })
 
@@ -955,13 +976,13 @@ describe('halo glasses-only gestures (IMU)', () => {
     const { h, sent, t } = pinnedChat()
     expect(h.imuGesture('down', t)).toBe(true)
     let text = run(h, null, t, t + 100)
-    expect(text).toContain('sending to Maya... tap to cancel')
+    expect(text).toContain('sending to Philippe... tap to cancel')
     expect(text).toContain('Nothing waiting.')
     expect(sent).not.toHaveBeenCalled()
     h.tap(t + 200)
     text = run(h, null, t + 250, t + 300)
     expect(text).toContain('cancelled, nothing sent')
-    expect(text).toContain('chat · Maya')
+    expect(text).toContain('chats · Philippe')
     run(h, null, t + 300, t + SEND_GRACE_MS + 500)
     expect(sent).not.toHaveBeenCalled()
 
@@ -969,7 +990,7 @@ describe('halo glasses-only gestures (IMU)', () => {
     run(h, null, t2 - 100, t2) // card open again long enough
     h.imuGesture('down', t2)
     run(h, null, t2, t2 + SEND_GRACE_MS + 100)
-    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ from: 'Maya' }), expect.objectContaining({ do: 'send' }))
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ from: 'Philippe' }), expect.objectContaining({ do: 'send' }))
   })
 
   it('chin up dismisses with "tap to undo", and passes nothing on until the undo line runs out', () => {
@@ -979,7 +1000,7 @@ describe('halo glasses-only gestures (IMU)', () => {
     run(h, null, t + 100, t + UNDO_MS - 100)
     expect(sent).not.toHaveBeenCalled()
     run(h, null, t + UNDO_MS - 100, t + UNDO_MS + 100)
-    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ from: 'Maya' }), { do: 'skip' })
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ from: 'Philippe' }), { do: 'skip' })
   })
 
   it('undo puts the item back on top of its card', () => {
@@ -988,7 +1009,7 @@ describe('halo glasses-only gestures (IMU)', () => {
     h.tap(t + 500)
     const text = run(h, null, t + 550, t + 600)
     expect(text).toContain('undone')
-    expect(text).toContain('chat · Maya')
+    expect(text).toContain('chats · Philippe')
     run(h, null, t + 600, t + UNDO_MS + 500)
     expect(sent).not.toHaveBeenCalled()
   })
@@ -1000,7 +1021,7 @@ describe('halo glasses-only gestures (IMU)', () => {
     run(h, null, 0, 100)
     expect(h.imuGesture('down', 100)).toBe(false)
     const e = setup()
-    e.move(1); e.tap(0) // site: nothing waiting
+    e.move(1); e.tap(0) // proxie: nothing waiting
     run(e, null, 0, GESTURE_AFTER_MS + 100)
     expect(e.imuGesture('down', GESTURE_AFTER_MS + 100)).toBe(false)
   })
@@ -1034,7 +1055,7 @@ describe('halo webcam hand gestures', () => {
   it('thumbs-up sends after "sending... swipe to cancel", and a swipe in time cancels it', () => {
     const { h, sent, t } = openChat()
     expect(h.handGesture('thumb', t)).toBe(true)
-    expect(run(h, null, t, t + 100)).toContain('sending to Maya... swipe to cancel')
+    expect(run(h, null, t, t + 100)).toContain('sending to Philippe... swipe to cancel')
     expect(h.waiting).toBe(true)
     expect(h.handGesture('swipe', t + 300)).toBe(true)
     expect(run(h, null, t + 350, t + 400)).toContain('cancelled, nothing sent')
@@ -1045,7 +1066,7 @@ describe('halo webcam hand gestures', () => {
     run(h, null, t2 - 100, t2)
     h.handGesture('thumb', t2)
     run(h, null, t2, t2 + SEND_GRACE_MS + 100)
-    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ from: 'Maya' }), expect.objectContaining({ do: 'send' }))
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ from: 'Philippe' }), expect.objectContaining({ do: 'send' }))
   })
 
   it('a swipe dismisses with "tap to undo"', () => {
@@ -1053,7 +1074,7 @@ describe('halo webcam hand gestures', () => {
     expect(h.handGesture('swipe', t)).toBe(true)
     expect(run(h, null, t, t + 100)).toContain('dismissed · tap to undo')
     run(h, null, t + 100, t + UNDO_MS + 100)
-    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ from: 'Maya' }), { do: 'skip' })
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ from: 'Philippe' }), { do: 'skip' })
   })
 
   it('nothing happens right after the card opens', () => {
@@ -1268,7 +1289,7 @@ describe('halo arrange', () => {
     expect(h.anchor('web')).toEqual(setup().anchor('web'))
     h.endArrange(DWELL_MS * 3)
     expect(h.arranging).toBe(false)
-    expect(run(h, lookAt(target), DWELL_MS * 3, DWELL_MS * 4 + 100)).toContain('Maya')
+    expect(run(h, lookAt(target), DWELL_MS * 3, DWELL_MS * 4 + 100)).toContain('Philippe')
     h.setCustom({})
     h.layout(screen, 10)
     expect(h.anchor('chat')).toEqual(home)
@@ -1305,7 +1326,7 @@ describe('halo corner icon', () => {
     const { ICON_TEXT_RIGHT } = await import('../shared/icons')
     const h = setup()
     h.cornerIcon = true
-    h.add(item('chat', { from: 'Maya with a very long name that would run all the way across the card' }))
+    h.add(item('chat', { from: 'Philippe with a very long name that would run all the way across the card' }))
     open(h, 'chat')
     expect(h.iconSlot).toBe('chat')
     const glyphs = layoutFrame(composeFrame(h.card()))
@@ -1324,6 +1345,17 @@ describe('halo corner icon', () => {
     const body = items.filter(i => i.align === 'left' && i.y > 0 && i.y < rowY(4)).map(i => i.text)
     expect(body.join(' ')).toBe(`${text} Feb 17-19, 2027 · Tokyo`)
     for (const g of layoutFrame(composeFrame(items)).filter(g => g.y < 54)) expect(g.x).toBeLessThan(ICON_TEXT_RIGHT)
+  })
+
+  it('wraps the last answer on an empty card instead of cutting it', () => {
+    const long = 'Yes, still on. 5 pm Thursday works best for me, and I will bring the second pair of glasses.'
+    const h = setup()
+    h.add(item('chat', { fallback: { summary: 'Thursday?', drafts: [long] } }))
+    const t = open(h, 'chat')
+    expect(h.tap(t)).toBe(true)
+    const rows = h.card().filter(i => i.align === 'left' && i.y >= rowY(3) && i.y < rowY(7)).map(i => i.text)
+    expect(rows.length).toBeGreaterThan(1)
+    expect(rows.join(' ')).toBe(`last: sent "${long}" (Philippe)`)
   })
 
   it("ends the card text with '...' when it runs past its rows", () => {

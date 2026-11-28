@@ -24,6 +24,11 @@ export interface SlotDef {
   pos: SlotPos
   /** chat: Claude drafts replies, hold to talk. queue: approve or skip, one by one. */
   kind: SlotKind
+  /**
+   * The card header starts with the sender, not the label, because the sender
+   * already names the slot: "JB Proxie · jeffxr.com", not "proxie · JB Proxie".
+   */
+  nameFirst?: boolean
 }
 
 export interface HaloItem {
@@ -32,6 +37,8 @@ export interface HaloItem {
   from: string
   /** Full text of what needs attention. */
   text: string
+  /** The app or place it came through (Telegram, jeffxr.com), after the sender on the card header. */
+  via?: string
   at: number
   /** Offline stand-ins for Claude's answer. */
   fallback?: { summary: string; drafts: string[] }
@@ -48,9 +55,9 @@ export interface HaloItem {
 
 /** Two icons beside the laptop, three above it. */
 export const SLOTS: SlotDef[] = [
-  { id: 'chat', label: 'chat', role: 'a chat on the phone', pos: 'left', kind: 'chat' },
-  { id: 'web', label: 'site', role: 'the visitor chat on his website, run by a bot he supervises', pos: 'right', kind: 'chat' },
-  { id: 'repo', label: 'repo', role: 'a cloud coding agent working on a repository', pos: 'topLeft', kind: 'chat' },
+  { id: 'chat', label: 'chats', role: 'his messages on the phone (Telegram today; any messaging app that forwards)', pos: 'left', kind: 'chat' },
+  { id: 'web', label: 'proxie', role: 'JB Proxie, his chat agent on his website jeffxr.com: it answers visitors and asks him before it commits him to anything', pos: 'right', kind: 'chat', nameFirst: true },
+  { id: 'repo', label: 'repos', role: 'a cloud coding agent working on a repository', pos: 'topLeft', kind: 'chat' },
   { id: 'spark', label: 'spark', role: 'a training job running on his DGX Spark', pos: 'top', kind: 'chat' },
   { id: 'events', label: 'events', role: 'Conference Confetti event suggestions to keep or skip', pos: 'topRight', kind: 'queue' },
 ]
@@ -64,9 +71,9 @@ type Script = Omit<HaloItem, 'id' | 'at'> & { afterMs: number }
  */
 export const SCRIPT: Script[] = [
   {
-    afterMs: 4000, slot: 'chat', from: 'Maya',
+    afterMs: 4000, slot: 'chat', from: 'Philippe', via: 'Telegram',
     text: 'Are we still on for the demo dry run Thursday? I can do 3 or 5 pm.',
-    fallback: { summary: 'Maya asks if Thursday still works, 3 or 5 pm.', drafts: ['Yes, 3 pm works', '5 pm is better for me', 'Can we move it to Friday?'] },
+    fallback: { summary: 'Philippe asks if Thursday still works, 3 or 5 pm.', drafts: ['Yes, 3 pm works', '5 pm is better for me', 'Can we move it to Friday?'] },
   },
   {
     afterMs: 9000, slot: 'events', from: 'Conference Confetti',
@@ -91,7 +98,7 @@ export const SCRIPT: Script[] = [
     fallback: { summary: 'Run 3 done, eval up 4.1 points. Start run 4?', drafts: ['Start run 4', 'Wait, send me the eval report', 'Stop here for today'] },
   },
   {
-    afterMs: 33000, slot: 'web', from: 'jeffxr.com bot',
+    afterMs: 33000, slot: 'web', from: 'JB Proxie', via: 'jeffxr.com',
     text: 'A visitor asks whether you take AR consulting for retail. My draft: Yes, Jeff does XR strategy and prototypes for retail. Want me to book a call?',
     fallback: { summary: 'Visitor asks about AR retail consulting. Bot has a draft.', drafts: ['Send the bot draft', 'Yes, and share my calendar link', 'Ask what their timeline is'] },
   },
@@ -99,19 +106,19 @@ export const SCRIPT: Script[] = [
 
 /**
  * The demo video's staged timeline (docs/DEMO-SCRIPT.md). From R or G: the
- * launch splash, one chat item, a burst of three event picks, the site card
+ * launch splash, one chat item, a burst of three event picks, the proxie card
  * (revised by voice), a busy stretch in Blender (focus mode holds Sam's
  * message, the urgent Spark alert breaks through), the fine-tune result, and
- * Maya's second message while he is away. The repo slot has nothing scripted:
+ * Philippe's second message while he is away. The repo slot has nothing scripted:
  * it is linked to Claude Code on the Spark on camera at about 135 s, and the
  * live session fills it (asks at about 150, 175 and 200 s, set by the prompt
  * sent at T0).
  */
 export const FILM_SCRIPT: Script[] = [
   {
-    afterMs: 8000, slot: 'chat', from: 'Maya',
+    afterMs: 8000, slot: 'chat', from: 'Philippe', via: 'Telegram',
     text: 'Are we still on for the demo dry run Thursday? I can do 3 or 5 pm.',
-    fallback: { summary: 'Maya asks if Thursday still works, 3 or 5 pm.', drafts: ['Yes, 3 pm works', '5 pm is better for me', 'Can we move it to Friday?'] },
+    fallback: { summary: 'Philippe asks if Thursday still works, 3 or 5 pm.', drafts: ['Yes, 3 pm works', '5 pm is better for me', 'Can we move it to Friday?'] },
   },
   {
     afterMs: 40000, slot: 'events', from: 'Conference Confetti',
@@ -126,12 +133,12 @@ export const FILM_SCRIPT: Script[] = [
     text: 'FOSDEM 2027. Free open source developer event, no XR or glasses focus.', meta: 'Jan 30-31, 2027 · Brussels',
   },
   {
-    afterMs: 75000, slot: 'web', from: 'jeffxr.com bot',
+    afterMs: 75000, slot: 'web', from: 'JB Proxie', via: 'jeffxr.com',
     text: 'A visitor asks whether you take AR consulting for retail. My draft: Yes, Jeff does XR strategy and prototypes for retail. Want me to book a call?',
     fallback: { summary: 'Visitor asks about AR retail consulting. Bot has a draft.', drafts: ['Send the bot draft', 'Yes, and share my calendar link', 'Ask what their timeline is'] },
   },
   {
-    afterMs: 92000, slot: 'chat', from: 'Sam',
+    afterMs: 92000, slot: 'chat', from: 'Sam', via: 'Telegram',
     text: 'Sent you the renders for the booth, no rush, look when you have a minute.',
     fallback: { summary: 'Sam sent the booth renders, no rush.', drafts: ['Thanks, looking now', 'Will look tonight'] },
   },
@@ -146,9 +153,9 @@ export const FILM_SCRIPT: Script[] = [
     fallback: { summary: 'Run 3 done, eval up 4.1 points. Start run 4?', drafts: ['Start run 4', 'Wait, send me the eval report', 'Stop here for today'] },
   },
   {
-    afterMs: 215000, slot: 'chat', from: 'Maya',
+    afterMs: 215000, slot: 'chat', from: 'Philippe', via: 'Telegram',
     text: 'Great, see you Thursday at 3. Should I bring the second pair of glasses?',
-    fallback: { summary: 'Maya asks if she should bring the second glasses.', drafts: ['Yes please', 'No need, I have two'] },
+    fallback: { summary: 'Philippe asks whether to bring the second glasses.', drafts: ['Yes please', 'No need, I have two'] },
   },
 ]
 
@@ -178,26 +185,26 @@ export const SCRIPTS: DemoScript[] = [
 export const scriptById = (id: string | undefined): DemoScript => SCRIPTS.find(s => s.id === id) ?? SCRIPTS[0]
 
 const FOLLOW_PR = 'Opened the pull request. CI is green and one reviewer is assigned. Want me to watch it and fix review comments?'
-const FOLLOW_MAYA = 'Great, see you then. Should I bring the second pair of glasses?'
+const FOLLOW_PHILIPPE = 'Great, see you then. Should I bring the second pair of glasses?'
 
 /**
  * Follow-ups a mock source sends after an outcome, to keep the demo alive.
- * Only once per thread: answering a follow-up sends nothing more (Nov 26: Maya's
+ * Only once per thread: answering a follow-up sends nothing more (Nov 26: Philippe's
  * "second pair of glasses" came back after Jeff had answered it), and only
- * Maya's chat gets one, not a live Telegram chat in the same slot.
+ * Philippe's chat gets one, not a live Telegram chat in the same slot.
  */
 export function followUp(item: HaloItem, o: Outcome): (Omit<HaloItem, 'id' | 'at'> & { afterMs: number }) | null {
-  if (item.text === FOLLOW_PR || item.text === FOLLOW_MAYA) return null
+  if (item.text === FOLLOW_PR || item.text === FOLLOW_PHILIPPE) return null
   if (item.slot === 'repo' && o.do === 'send' && /pr|pull/i.test(o.text)) {
     return {
       afterMs: 12000, slot: 'repo', from: 'spatialG2 agent', text: FOLLOW_PR,
       fallback: { summary: 'PR open, CI green. Watch it and fix review comments?', drafts: ['Yes, watch it', 'No, I will review it myself'] },
     }
   }
-  if (item.slot === 'chat' && item.from === 'Maya' && o.do === 'send') {
+  if (item.slot === 'chat' && item.from === 'Philippe' && o.do === 'send') {
     return {
-      afterMs: 15000, slot: 'chat', from: 'Maya', text: FOLLOW_MAYA,
-      fallback: { summary: 'Maya asks if she should bring the second glasses.', drafts: ['Yes please', 'No need, I have two'] },
+      afterMs: 15000, slot: 'chat', from: 'Philippe', via: 'Telegram', text: FOLLOW_PHILIPPE,
+      fallback: { summary: 'Philippe asks whether to bring the second glasses.', drafts: ['Yes please', 'No need, I have two'] },
     }
   }
   return null

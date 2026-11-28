@@ -36,6 +36,7 @@ export type Action =
   | { do: 'scrollDoc'; dir: 1 | -1 }
   | { do: 'zoomMap'; dz: number }
   | { do: 'haloTap' }
+  | { do: 'haloClose' }
   | { do: 'haloMove'; dir: 1 | -1 }
   | { do: 'haloTalk'; on: boolean }
   | { do: 'haloSkipSetup' }
@@ -63,7 +64,9 @@ export interface RouteState {
 export function route(kind: GlassesInput, source: InputSource, s: RouteState): Action {
   switch (kind) {
     case 'double':
-      return { do: 'none' }
+      // Halo: a double-tap closes the open card (the phone passes it on only
+      // then, and only once, so the next one still offers to exit the app).
+      return s.mode === 'halo' && s.halo?.open && !s.halo.arranging ? { do: 'haloClose' } : { do: 'none' }
     case 'holdRelease':
       if (s.mode === 'halo' && s.halo?.dragging) return { do: 'haloDrag', on: false }
       if (s.mode === 'halo' && s.halo?.pointing) return { do: 'haloPoint', on: false }

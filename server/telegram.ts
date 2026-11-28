@@ -183,7 +183,7 @@ export class TelegramSource {
       this.log(`telegram: first message from chat ${chat} (${senderName(m)})`)
       this.told.add(chat)
     }
-    this.hub.add({ slot: this.cfg.slot, source: 'telegram', from: senderName(m), text: text.slice(0, 400) }, o => void this.apply(m.chat.id, m.message_id, o))
+    this.hub.add({ slot: this.cfg.slot, source: 'telegram', via: 'Telegram', from: senderName(m), text: text.slice(0, 400) }, o => void this.apply(m.chat.id, m.message_id, o))
   }
 
   /** Jeff's own chat id, if known (look and grab sends there only). */

@@ -10,7 +10,7 @@
  *   KEEP_X/KEEP_Y) and closes RELEASE_MS after you look away, for example back
  *   at the laptop screen.
  * - An item nobody has opened yet puts an edge arrow on the HUD that points
- *   at its icon: "< chat", "^ repo", "site >".
+ *   at its icon: "< chat", "^ repo", "proxie >".
  *
  * Two kinds of card:
  *  chat   Claude's one-line summary, then up to three replies Claude drafted
@@ -289,6 +289,8 @@ export class Halo {
   /** Ring-only: the ◆ in the away list, and the card pinned open from it. */
   private awaySel = 0
   private pinned: string | null = null
+  /** A Desk card closed by double-tap: kept shut until its icon leaves the box. */
+  private shut: string | null = null
   private lastPose = false
   /** Hand-off animation length (side panel: "rows fly to icons"); 0 = the instant switch. */
   handoffMs = HANDOFF_MS
@@ -715,6 +717,21 @@ export class Halo {
     return true
   }
 
+  /**
+   * Close the open card now (double-tap; Jeff, Nov 27: "look away or
+   * double-tap to close"). A pinned card goes back to the list; a Desk card
+   * stays shut until its icon leaves the box, so it doesn't open again at once.
+   */
+  closeCard(now: number): boolean {
+    if (this.talking || this.transcribing) return false
+    if (this.pinned) { this.unpin(now); return true }
+    const id = this.focus.focused
+    if (!id) return false
+    this.focus.force(null, now)
+    this.shut = id
+    return true
+  }
+
   /** "back" on a pinned card: close it and leave the away list's ◆ on that slot. */
   private unpin(now: number) {
     const id = this.pinned
@@ -1042,6 +1059,8 @@ export class Halo {
     const hits = icons.filter(i => onDisplay(i.at) && near(i.at, box.x, box.y))
     const dist = (i: (typeof icons)[number]) => Math.hypot(i.at!.x - s.x, i.at!.y - s.y)
     let hit: string | null = hits.length ? hits.reduce((a, b) => (dist(b) < dist(a) ? b : a)).def.id : null
+    // A card closed by double-tap stays shut until its icon leaves the box.
+    if (this.shut) { if (hit === this.shut) hit = null; else this.shut = null }
     const open = this.focus.focused
     if (open && (hit === null || hit === open)) {
       const mine = icons.find(i => i.def.id === open)!
@@ -1136,7 +1155,7 @@ export class Halo {
   /**
    * A hand-off frame, `t` ms in: every slot's line between where it was drawn
    * and where it goes, eased and stepped (HANDOFF_STEP_MS), so on the glasses
-   * the chat row slides left toward the chat icon, spark goes up, site goes
+   * the chat row slides left toward the chat icon, spark goes up, proxie goes
    * right. 'in' flies to the icons (or their edge arrows), 'out' back to the rows.
    */
   private handoffFrame(pose: Pose | null, hud: HudModel, t: number): HudItem[] {
@@ -1249,15 +1268,18 @@ export class Halo {
       return ls.length > n ? [...ls.slice(0, n - 1), truncate(`${ls[n - 1]} ${ls[n]}`, right(r0 + n - 1) - LEFT)] : ls
     }
     const more = q.length > 1 ? `  1/${q.length}` : ''
-    const header = st ? `${def.label} ${GLYPH.mid} ${hudSafe(st.item.from)}${more}` : def.label
+    // "chat · Philippe · Telegram"; a slot whose sender names it starts with the sender: "JB Proxie · jeffxr.com".
+    const who = st ? [st.item.from, st.item.via].filter(Boolean).map(w => hudSafe(w!)).join(` ${GLYPH.mid} `) : ''
+    const header = !st ? def.label : def.nameFirst ? `${who}${more}` : `${def.label} ${GLYPH.mid} ${who}${more}`
     items.push({ x: GAZE.x, y: rowY(0), text: truncate(header, icon ? 2 * (right(0) - GAZE.x) : CARD_W) })
 
     if (!st) {
       line(2, 'Nothing waiting.')
       const last = this.log.find(l => l.slot === def.id)
-      if (last) line(3, `last: ${hudSafe(last.text)}`)
+      // Wrapped over the free rows (Jeff, Nov 27: it was cut at one row): two with "back" below, else four.
+      if (last) para(3, `last: ${hudSafe(last.text)}`, this.pinned ? 2 : 4).forEach((l, i) => line(3 + i, l))
       if (this.pinned) line(5, `${GLYPH.diamond} back`)
-      items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(this.notice() ?? (this.pinned ? 'tap to go back' : 'look away to close'), CARD_W) })
+      items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(this.notice() ?? (this.pinned ? 'tap to go back' : 'look away or double-tap to close'), CARD_W) })
       return items
     }
 

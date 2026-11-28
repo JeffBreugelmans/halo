@@ -25,9 +25,9 @@ Work** (Claude, Claude Code).
 
 | Icon | Where | Live source | What you do |
 | --- | --- | --- | --- |
-| **chat** | left of the laptop | Telegram bot (`@halo_g2_bot`) | read Claude's one-line summary, send a drafted or spoken reply |
-| **site** | right | scripted (a website visitor chat) | approve or rewrite the site bot's draft |
-| **repo** | above, left | Claude Code on a remote DGX Spark, via a hook | Allow / Deny its tool use, or tell it what to do next |
+| **chats** | left of the laptop | Telegram bot (`@halo_g2_bot`) today; the slot takes any messaging app that can forward to it (Discord, WhatsApp, iMessage through a bridge) | read Claude's one-line summary, send a drafted or spoken reply |
+| **proxie** | right | scripted: JB Proxie, my chat agent on jeffxr.com, talking to a visitor | approve or rewrite JB Proxie's draft |
+| **repos** | above, left | Claude Code on a remote DGX Spark, via a hook | Allow / Deny its tool use, or tell it what to do next |
 | **spark** | above, middle | scripted (a training run), or any script via `/halo/ask` | start the next run, stop, ask for the report |
 | **events** | above, right | Discord: Conference Confetti's event picks | keep or skip, one at a time |
 
@@ -339,7 +339,7 @@ The mock slots play one of two timelines, picked under Halo in the side panel:
 - **quick tour (35 s):** everything arrives early, and answers get follow-ups.
 - **demo video (4 min):** the staged timeline from
   [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md), with a busy stretch from 88 s
-  to 108 s for focus mode. Maya's second message is scripted at 215 s instead
+  to 108 s for focus mode. Philippe's second message is scripted at 215 s instead
   of following your reply, and the repo slot is left to the live Claude Code
   session, linked on camera.
 
@@ -450,7 +450,7 @@ works on a laptop with no public address.
 `HALO_LIVE_SLOTS=repo,chat` hands the chat slot to Telegram: no scripted chat
 items, only real messages. Without `chat` in that list, Telegram messages
 arrive between the scripted ones, so the demo-video timeline still plays its
-Maya messages on cue.
+Philippe messages on cue.
 
 Only one program can read a bot at a time: a second dev server (or a webhook
 set on the bot) makes Telegram answer 409, and the log says so.

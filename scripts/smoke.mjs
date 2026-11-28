@@ -215,12 +215,14 @@ async function browserChecks(chromePath, outDir) {
     const frames = []
     const icons = []
     const controls = []
+    const cards = []
     const gl = new WebSocket(`${WSB}/relay?role=glasses`)
     gl.on('message', d => {
       const m = JSON.parse(d.toString())
       if (m.t === 'frame') frames.push(m.text)
       if (m.t === 'icon') icons.push(m.slot)
       if (m.t === 'controls') controls.push(m.c)
+      if (m.t === 'card') cards.push(m.open)
     })
     await new Promise(r => gl.once('open', r))
     const tap = (kind, source) => gl.send(JSON.stringify({ t: 'input', kind, source }))
@@ -360,17 +362,21 @@ async function browserChecks(chromePath, outDir) {
     await mouse(W / 2, H / 2)
     await wait(3000) // launch splash (SPLASH_MS 2600) covers the icons
     await fetch(`${BASE}/notify?from=smoke&slot=repo&text=${encodeURIComponent('tests pass, open a PR?')}`)
-    ok(await frameMatches(f => f.includes('^ repo')), 'a new halo item points an arrow at its icon', JSON.stringify(frame()))
+    ok(await frameMatches(f => f.includes('^ repos')), 'a new halo item points an arrow at its icon', JSON.stringify(frame()))
     const HA = haloAnchors()
     await look(HA.repo)
-    ok(await frameMatches(f => f.includes('repo · smoke')), 'looking at the repo icon opens its card', JSON.stringify(frame()))
+    ok(await frameMatches(f => f.includes('repos · smoke')), 'looking at the repo icon opens its card', JSON.stringify(frame()))
     ok(await frameMatches(f => f.includes('tests pass, open a PR?')), 'the card shows the item (no Claude key in smoke)')
     ok(await until(() => icons.at(-1) === 'repo'), 'the open card asks the glasses for its corner icon', JSON.stringify(icons))
     await shot('halo-card')
     tap('click', 'unknown')
     ok(await frameMatches(f => f.includes('Nothing waiting.')), 'a tap acts on the card')
+    ok(await until(() => cards.at(-1) === true), 'the phone hears a card is open', JSON.stringify(cards))
+    tap('double', 'unknown')
+    ok(await frameMatches(f => !f.includes('Nothing waiting.')), 'double-tap closes the card while still looking at it')
+    ok(await until(() => cards.at(-1) === false), 'and the phone hears it closed', JSON.stringify(cards))
     await mouse(W / 2, H / 2)
-    ok(await frameMatches(f => !f.includes('Nothing waiting.') && !f.includes('^ repo'), 3000), 'looking away closes the card; no arrow once handled')
+    ok(await frameMatches(f => !f.includes('Nothing waiting.') && !f.includes('^ repos'), 3000), 'looking away closes the card; no arrow once handled')
     ok(await until(() => icons.at(-1) === null), 'closing the card clears the corner icon', JSON.stringify(icons))
 
     // The phone page's Halo controls (src/shared/controls.ts): values arrive,

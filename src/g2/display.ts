@@ -57,6 +57,16 @@ export type DisplayOptions = {
   seed?: string
 }
 
+/**
+ * Layer order once the page has the icon's image container (higher draws in
+ * front: on the G2 the image at 2 covered text at 1). The text is in front
+ * since Nov 27: a cleared icon is a black square, and in front it hid what
+ * Halo draws there between cards ("events >"). The card keeps its own text
+ * clear of the icon. If the G2 then hides the icon behind the text layer's
+ * background, swap these two back.
+ */
+const Z_TEXT = 2, Z_IMAGE = 1
+
 export class Display {
   private bridge: EvenAppBridge
   private id: number
@@ -86,16 +96,15 @@ export class Display {
       containerID: this.id, containerName: this.name,
       content,
       isEventCapture: 1,
-      // zOrderIndex goes on every container or on none (SDK rule); the image
-      // draws in front so a stray glyph can't cover it.
-      ...(this.image ? { zOrderIndex: 1 } : {}),
+      // zOrderIndex goes on every container or on none (SDK rule).
+      ...(this.image ? { zOrderIndex: Z_TEXT } : {}),
     })
   }
 
   private imageContainer(b: ImageBox): ImageContainerProperty {
     return new ImageContainerProperty({
       xPosition: b.x, yPosition: b.y, width: b.w, height: b.h,
-      containerID: IMAGE_ID, containerName: IMAGE_NAME, zOrderIndex: 2,
+      containerID: IMAGE_ID, containerName: IMAGE_NAME, zOrderIndex: Z_IMAGE,
     })
   }
 

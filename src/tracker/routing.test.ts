@@ -89,6 +89,13 @@ describe('halo routing', () => {
     }
   })
 
+  it('double-tap closes an open card; with no card, or while arranging, it does nothing here', () => {
+    expect(route('double', 'unknown', halo(true))).toEqual({ do: 'haloClose' })
+    expect(route('double', 'ring', halo(false))).toEqual({ do: 'none' })
+    const arranging = { ...halo(true), halo: { ...halo(true).halo, arranging: true } }
+    expect(route('double', 'unknown', arranging)).toEqual({ do: 'none' })
+  })
+
   it('hold is push-to-talk on a chat card, else nothing (the status row is S on the laptop)', () => {
     expect(route('hold', 'unknown', halo(true, true))).toEqual({ do: 'haloTalk', on: true })
     expect(route('holdRelease', 'unknown', halo(true, true, true))).toEqual({ do: 'haloTalk', on: false })

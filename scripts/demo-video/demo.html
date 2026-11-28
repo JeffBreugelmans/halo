@@ -63,11 +63,11 @@ const DW = 3975, DH = 2422
 const SCREEN = { tl: [1390, 984], tr: [2574, 984], br: [2574, 1718], bl: [1390, 1718] }
 const HOME = [1982, 1385]
 const SLOTS = {
-  chat:   { label: 'chat',   at: [1000, 1330], art: 'chat' },
-  repo:   { label: 'repo',   at: [1000, 650],  art: 'repo' },
+  chat:   { label: 'chats',  at: [1000, 1330], art: 'chat' },
+  repo:   { label: 'repos',  at: [1000, 650],  art: 'repo' },
   spark:  { label: 'spark',  at: [1985, 600],  art: 'spark' },
   events: { label: 'events', at: [2960, 650],  art: 'events' },
-  site:   { label: 'site',   at: [2960, 1330], art: 'web' },
+  site:   { label: 'proxie', at: [2960, 1330], art: 'web' },
 }
 const ORDER = ['chat', 'repo', 'spark', 'events', 'site']
 
@@ -351,7 +351,9 @@ function cardFrame(c) {
   const items = []
   const right = r => (r * LINE < ICON_BOX.y + ICON_PX ? ICON_TEXT_RIGHT : LEFT + CARD_W)
   const line = (r, text) => items.push({ x: LEFT, y: rowY(r), text: truncate(text, right(r) - LEFT), align: 'left' })
-  const header = c.from ? `${c.label} ${G.mid} ${c.from}${c.more ? `  ${c.more}` : ''}` : c.label
+  // As halo.ts: "chats · Philippe · Telegram"; a sender that names its slot goes first: "JB Proxie · jeffxr.com".
+  const who = [c.from, c.via].filter(Boolean).join(` ${G.mid} `)
+  const header = c.from ? `${c.nameFirst ? who : `${c.label} ${G.mid} ${who}`}${c.more ? `  ${c.more}` : ''}` : c.label
   items.push({ x: HW / 2, y: rowY(0), text: truncate(header, 2 * (ICON_TEXT_RIGHT - HW / 2)) })
   let r = 1
   if (c.empty) {
@@ -557,7 +559,7 @@ function sidePanel(t, spec) {
   g.fillStyle = '#161d1a'; roundRect(g, px, py, pw, 820, 18); g.fill()
   g.fillStyle = INK; g.font = `700 34px ${UI}`; g.fillText('Halo', px + 36, py + 60)
   g.font = `500 26px ${UI}`; g.fillStyle = MUTED
-  const rows = [['chat', 'telegram · connected'], ['repo', step(spec.repoState, t, 'not linked')], ['spark', 'demo'], ['events', 'discord · connected'], ['site', 'demo']]
+  const rows = [['chats', 'telegram · connected'], ['repos', step(spec.repoState, t, 'not linked')], ['spark', 'demo'], ['events', 'discord · connected'], ['proxie', 'demo']]
   rows.forEach(([s, v], i) => { g.fillStyle = INK; g.fillText(s, px + 36, py + 130 + i * 48); g.fillStyle = v.startsWith('waiting') ? '#ffd27a' : v === 'not linked' ? '#ff9a8a' : MUTED; g.fillText(v, px + 190, py + 130 + i * 48) })
   g.fillStyle = INK; g.font = `600 28px ${UI}`; g.fillText('link', px + 36, py + 420)
   const box = (x, y, w, txt, hi) => { g.fillStyle = hi ? '#244a35' : '#0f1412'; roundRect(g, x, y, w, 56, 10); g.fill(); g.strokeStyle = hi ? GREEN : '#33413a'; g.lineWidth = 2; g.stroke(); g.fillStyle = INK; g.font = `500 25px ${UI}`; g.fillText(txt, x + 18, y + 29) }
@@ -640,18 +642,18 @@ function endCard(t, dur) {
 
 // ── The cards of the film ────────────────────────────────────────────────────
 const C = {
-  maya: { label: 'chat', from: 'Maya', icon: 'chat', summary: 'Maya asks if Thursday still works, 3 or 5 pm.', opts: ['Yes, 3 pm works', '5 pm is better for me', 'Can we move it to Friday?'] },
+  maya: { label: 'chats', from: 'Philippe', via: 'Telegram', icon: 'chat', summary: 'Philippe asks if Thursday still works, 3 or 5 pm.', opts: ['Yes, 3 pm works', '5 pm is better for me', 'Can we move it to Friday?'] },
   ev1: { label: 'events', from: 'Conference Confetti', more: '1/3', icon: 'events', queue: true, text: 'Factory Innovation Week Tokyo 2027, Wearable Expo. AR and wearable devices at Tokyo Big Sight.', meta: 'Feb 17-19, 2027 · Tokyo' },
   ev2: { label: 'events', from: 'Conference Confetti', more: '1/2', icon: 'events', queue: true, text: 'AI EXPO KOREA 2027. Korea\'s AI exhibition at COEX, about 330 companies last year.', meta: 'Apr 14-16, 2027 · Seoul' },
   ev3: { label: 'events', from: 'Conference Confetti', icon: 'events', queue: true, text: 'FOSDEM 2027. Free open source developer event, no XR or glasses focus.', meta: 'Jan 30-31, 2027 · Brussels' },
-  site: { label: 'site', from: 'jeffxr.com bot', icon: 'web', summary: 'Visitor asks about AR retail consulting. Bot has a draft.', opts: ['Send the bot draft', 'Yes, and share my calendar link', 'Ask what their timeline is'] },
+  site: { label: 'proxie', from: 'JB Proxie', via: 'jeffxr.com', nameFirst: true, icon: 'web', summary: 'Visitor asks about AR retail consulting. Bot has a draft.', opts: ['Send the bot draft', 'Yes, and share my calendar link', 'Ask what their timeline is'] },
   disk: { label: 'spark', from: 'DGX Spark', icon: 'spark', summary: 'Spark disk 96% full. Delete old checkpoints?', opts: ['Delete runs 1 and 2', 'Keep them, pause run 3'] },
-  sam: { label: 'chat', from: 'Sam', icon: 'chat', summary: 'Sam sent the booth renders, no rush.', opts: ['Thanks, looking now', 'Will look tonight'] },
+  sam: { label: 'chats', from: 'Sam', via: 'Telegram', icon: 'chat', summary: 'Sam sent the booth renders, no rush.', opts: ['Thanks, looking now', 'Will look tonight'] },
   run: { label: 'spark', from: 'DGX Spark', icon: 'spark', summary: 'Run 3 done, eval up 4.1 points. Start run 4?', opts: ['Start run 4', 'Wait, send me the eval report', 'Stop here for today'] },
-  ask1: { label: 'repo', from: 'Claude Code · spatialG2', icon: 'repo', summary: 'Claude Code wants to run npm test.', opts: ['Allow', 'Deny'] },
-  done: { label: 'repo', from: 'Claude Code · spatialG2', icon: 'repo', summary: 'All tests passed. Done, or what next?', opts: ['Done'] },
-  maya2: { label: 'chat', from: 'Maya', icon: 'chat', summary: 'Maya asks if she should bring the second glasses.', opts: ['Yes please', 'No need, I have two'] },
-  ask2: { label: 'repo', from: 'Claude Code · spatialG2', icon: 'repo', summary: 'Claude Code wants to run git add and git commit.', opts: ['Allow', 'Deny'] },
+  ask1: { label: 'repos', from: 'Claude Code · spatialG2', icon: 'repo', summary: 'Claude Code wants to run npm test.', opts: ['Allow', 'Deny'] },
+  done: { label: 'repos', from: 'Claude Code · spatialG2', icon: 'repo', summary: 'All tests passed. Done, or what next?', opts: ['Done'] },
+  maya2: { label: 'chats', from: 'Philippe', via: 'Telegram', icon: 'chat', summary: 'Philippe asks whether to bring the second glasses.', opts: ['Yes please', 'No need, I have two'] },
+  ask2: { label: 'repos', from: 'Claude Code · spatialG2', icon: 'repo', summary: 'Claude Code wants to run git add and git commit.', opts: ['Allow', 'Deny'] },
 }
 const w = (base, more) => Object.assign({}, base, more)
 /** A card that answers by nod at `nod` (local time): "sending... tap to cancel", then gone. */
@@ -667,10 +669,10 @@ const S1 = {
   cam: [[0, 0, 'home'], [3.0, 4.1, 'chat'], [7.3, 8.4, 'home']],
   count: { chat: [[0.9, 1], [6.9, 0]] },
   dwell: [[4.0, 4.8, 'chat']],
-  cards: [[4.8, 7.6, sending(C.maya, 6.0, 'Maya')]],
+  cards: [[4.8, 7.6, sending(C.maya, 6.0, 'Philippe')]],
   nods: [6.0],
-  hint: [[7.6, 9.6, 'sent to Maya']],
-  vo: [[7.7, 10, 'That was a text from Maya. I answered it with a nod.']],
+  hint: [[7.6, 9.6, 'sent to Philippe']],
+  vo: [[7.7, 10, 'That was a text from Philippe. I answered it with a nod.']],
 }
 shot('01-cold-open', 10, t => pov(S1, t), 'Cold open: glance at chat, nod')
 
@@ -705,13 +707,13 @@ const S4 = {
   cam: [[0, 0, 'home'], [0.9, 2.0, 'site'], [10.0, 11.1, 'home']],
   count: { site: [[0, 1], [9.4, 0]] },
   dwell: [[1.9, 2.7, 'site']],
-  cards: [[2.7, 10.3, t => t < 2.9 ? C.site : t < 5.3 ? w(C.site, { sel: 1 }) : w(C.site, { sel: 1, hint: 'sending to jeffxr.com bot... tap to cancel' })]],
+  cards: [[2.7, 10.3, t => t < 2.9 ? C.site : t < 5.3 ? w(C.site, { sel: 1 }) : w(C.site, { sel: 1, hint: 'sending to JB Proxie... tap to cancel' })]],
   hint: [[10.3, 12, 'sent to jeffxr.com bot']],
   vo: [[0.2, 4.6, 'A visitor on my website asks about consulting. The bot drafted an answer, but I want a better one.']],
   gfx: [[5.2, 7.6, 'ring swipe = next reply'], [7.9, 10.2, 'tap = send']],
   film: [[5.2, 8.6, 'C, thumb on the ring']],
 }
-shot('04-site-visitor', 12, t => pov(S4, t), 'Site visitor: ring swipe, tap')
+shot('04-site-visitor', 12, t => pov(S4, t), 'JB Proxie visitor: ring swipe, tap')
 
 // 5. Focus mode, then "warmer".
 const S5 = {
@@ -830,9 +832,9 @@ shot('08-live-agent', 24, splitAgent, 'Live Claude Code agent on the Spark')
 // 9. Step away, come back, clear two.
 shot('09a-walk-away', 2.5, t => wideShot(t, { vo: [[0, 2.5, 'When I walk away, the webcam loses me, and Halo turns into a short list.']], film: [[0, 2.5, 'A wide, he walks out of frame']] }), 'Walk away (wide)')
 const AWAY = t => awayFrame([
-  { label: 'chat', n: t > 1.6 ? 1 : 0, what: 'Maya: Great, see you Thursday at 3. Should I bring the second pair?' },
-  { label: 'repo', n: t > 0.6 ? 1 : 0, what: 'Claude Code · spatialG2: Allow Bash: git add CHANGELOG.md && git commit' },
-  { label: 'spark', n: 0 }, { label: 'events', n: 0 }, { label: 'site', n: 0 },
+  { label: 'chats', n: t > 1.6 ? 1 : 0, what: 'Philippe: Great, see you Thursday at 3. Should I bring the second pair?' },
+  { label: 'repos', n: t > 0.6 ? 1 : 0, what: 'Claude Code · spatialG2: Allow Bash: git add CHANGELOG.md && git commit' },
+  { label: 'spark', n: 0 }, { label: 'events', n: 0 }, { label: 'proxie', n: 0 },
 ])
 shot('09b-away-list', 4, t => {
   pov({ cam: [[0, 0, [600, 700]]] }, t, { hud: AWAY, blur: 26, dim: 0.5 })
@@ -844,7 +846,7 @@ const S9 = {
   count: { chat: [[0, 1], [4.6, 0]], repo: [[0, 1], [8.4, 0]] },
   dwell: [[2.5, 3.3, 'chat'], [6.3, 7.1, 'repo']],
   cards: [
-    [3.3, 5.5, t => t < 0.9 ? C.maya2 : w(C.maya2, { hint: 'sending to Maya... tap to cancel' })],
+    [3.3, 5.5, t => t < 0.9 ? C.maya2 : w(C.maya2, { hint: 'sending to Philippe... tap to cancel' })],
     [7.1, 9.0, t => t < 0.6 ? C.ask2 : w(C.ask2, { hint: 'sending to Claude Code · spatialG2... tap to cancel' })],
   ],
   nods: [4.2, 7.7],

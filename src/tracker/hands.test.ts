@@ -70,7 +70,22 @@ describe('thumbs-up', () => {
   it('held for three seconds it fires once; lowered and raised again, it fires again', () => {
     const g = new HandGestures()
     expect(feed(() => [thumbsUp()], 3000, g)).toHaveLength(1)
-    expect(feed(t => (t < 500 ? [] : [thumbsUp()]), 1500, g, 3066)).toHaveLength(1)
+    expect(feed(t => (t < 700 ? [] : [thumbsUp()]), 1500, g, 3066)).toHaveLength(1)
+  })
+
+  it('a held thumb does not answer the next card: a short dropout does not re-arm it', () => {
+    // Fires at ~0.5 s; then the tracking loses the thumb for 0.4 s while it is still up.
+    const got = feed(t => (t > 1500 && t < 1900 ? [] : [thumbsUp()]), 4000)
+    expect(got.map(x => x.g)).toEqual(['thumb'])
+  })
+
+  it('a thumb still up when the model starts again (next card) does not count until lowered', () => {
+    const g = new HandGestures()
+    expect(feed(() => [thumbsUp()], 1000, g)).toHaveLength(1)
+    g.reset() // the card closed: the model paused
+    expect(feed(() => [thumbsUp()], 2000, g, 1100)).toEqual([])
+    // Lowered for 0.7 s, then raised: it counts again.
+    expect(feed(t => (t < 700 ? [] : [thumbsUp()]), 1500, g, 3200)).toHaveLength(1)
   })
 
   it('a missed frame in the middle does not restart the hold', () => {

@@ -23,9 +23,9 @@ differences on camera:
   look for about a second; the cold open still fits in two.
 - **The box sits where he naturally looks**, not at the display centre, once
   he has calibrated and run Halo setup (U) at the filming position.
-- **Icon layout is a rectangle** like the app icon: chat and site at mid
+- **Icon layout is a rectangle** like the app icon: chat and proxie at mid
   height beside the screen, repo straight above chat, events straight above
-  site, spark top centre. The over-the-shoulder GFX labels follow that.
+  proxie, spark top centre. The over-the-shoulder GFX labels follow that.
 - **Speech goes to Whisper on his DGX Spark**, not OpenAI (OpenAI is only the
   fallback). That is one more live part for the how-it-works beat and the
   honest line.
@@ -90,8 +90,8 @@ a Claude key the summaries and rewrites are Claude's words and vary per take.
 | 0:17-0:24 | A wide, GFX labels | None | Modelling | VO: "Five other things want a minute of me. Halo parks each one in the air around my laptop." |
 | 0:50-0:56 | A, then POV | "focus · 1 held" small at the bottom | Modelling fast, eyes on Blender | VO: "While I'm modelling, Halo holds anything that can wait." |
 | 0:56-1:00 | POV | "^ spark" arrow, then the card: spark · DGX Spark / Spark disk 96% full. Delete old checkpoints? / ◆ Delete runs 1 and 2 | Glances up, nods, back to work | VO: "Unless it can't wait." GFX: "urgent breaks through" |
-| 1:00-1:03 | POV | "focus paused · 1 waiting", "< chat" | Stops, sits back | None |
-| 1:03-1:07 | POV | chat · Sam / Sam sent the booth renders, no rush. / ◆ Thanks, looking now | Turns left, holds the temple, says "warmer" | His live voice. GFX: "say how to change it" |
+| 1:00-1:03 | POV | "focus paused · 1 waiting", "< chats" | Stops, sits back | None |
+| 1:03-1:07 | POV | chats · Sam · Telegram / Sam sent the booth renders, no rush. / ◆ Thanks, looking now | Turns left, holds the temple, says "warmer" | His live voice. GFX: "say how to change it" |
 | 1:07-1:12 | POV | "warmer: rewritten, nod to send" / ◆ Thanks so much, looking now! | Nods | GFX: "nothing sends without a nod" |
 | 1:26-1:30 | POV | "× repo" (dim) above the laptop | Glances at it | VO: "The repo icon isn't linked yet. Setting one up takes ten seconds." |
 | 1:30-1:34 | SCR: the tracker's side panel, Halo section | None | Picks link: repo, Claude Code (Spark), clicks link; the panel shows "waiting · run this on the Spark" and the command | None |
@@ -117,8 +117,8 @@ where I want them". It needs 6 to 8 s from elsewhere: beat 9 (step away,
 
 | Camera | HUD | Jeff does | VO or on screen |
 | --- | --- | --- | --- |
-| POV | "arrange icons", the box, "hold to move chat · tap when done" | Presses A on the laptop, looks at the chat icon | VO: "And they go where I want them." |
-| POV (+ A wide for the head turn) | "moving chat · let go to drop it"; ● chat slides across the desk | Holds the temple, turns to the phone, lets go when ● chat sits on it | VO: "Chat lives on my phone." GFX: "look, hold, let go" |
+| POV | "arrange icons", the box, "hold to move chats · tap when done" | Presses A on the laptop, looks at the chat icon | VO: "And they go where I want them." |
+| POV (+ A wide for the head turn) | "moving chats · let go to drop it"; ● chats slides across the desk | Holds the temple, turns to the phone, lets go when ● chat sits on it | VO: "Chat lives on my phone." GFX: "look, hold, let go" |
 | POV | ● chat 1 resting on the real phone; then its card | Taps (done), glances at the phone: the box catches it, the card opens | None |
 
 Set up before the take: move chat once in rehearsal so the drop spot is
@@ -135,11 +135,11 @@ card opens, so the film needs far fewer GFX labels (beat 2's labels can go).
 
 | Icon | Prop | Why |
 | --- | --- | --- |
-| chat | his **phone** on the desk (not the printed Telegram logo) | the chat slot is the phone's Telegram chat |
+| chats | his **phone** on the desk (not the printed Telegram logo) | the chat slot is the phone's Telegram chat |
 | spark | the **photo of his DGX Spark** (from the JB Proxie page) | looks like he is glancing at the Spark itself |
-| repo | the **GitHub logo** | the Claude Code agent works on a GitHub repo |
+| repos | the **GitHub logo** | the Claude Code agent works on a GitHub repo |
 | events | the **Conference Confetti logo** | the picks come from Confetti |
-| site | the **JB Proxie photo, waving hello** | JB Proxie is the bot that answers visitors on jeffxr.com |
+| proxie | the **JB Proxie photo, waving hello** | JB Proxie is the bot that answers visitors on jeffxr.com |
 
 How to place them for the take:
 - **Put the prints roughly in line with the laptop screen** (taped up beside
@@ -147,7 +147,7 @@ How to place them for the take:
   screen's plane, extended; a prop on that plane stays under its icon even
   when he shifts in the chair. A prop much nearer or further (the phone lying
   in front of the laptop) only lines up from the seat he placed it from.
-- In rehearsal, press A and drop spark, repo, events and site on their
+- In rehearsal, press A and drop spark, repo, events and proxie on their
   prints; the positions are saved. Leave **chat** in its default place: the
   "Make it yours" beat drags it onto the phone on camera.
 - Keep the prints spread out by at least a hand's width at arm's length
@@ -179,7 +179,7 @@ live; per-user keys on the phone are the plan, not built.
 Jeff's idea: he walks through the room in the G2, the HUD shows Roam
 (every slot stacked, five rows), he sits at the desk, the webcam finds his
 face, and each row flies to where its icon lives: chat slides left, spark
-goes up, site goes right (as edge arrows "< chat", "^ spark", "site >" when
+goes up, proxie goes right (as edge arrows "< chats", "^ spark", "proxie >" when
 the icon is outside the display). It shows the hand-off from "glance from
 anywhere" to "spatial at the desk" in one motion.
 
@@ -219,21 +219,21 @@ minutes; the edit trims the Blender gaps. This is `FILM_SCRIPT` and
 | At | Slot | From | Text | Jeff's answer |
 | --- | --- | --- | --- | --- |
 | 0 s | none | Halo | Launch screen for 2.6 s: icon, "4 slots ready · repo not linked" | None |
-| 8 s | chat | Maya | Are we still on for the demo dry run Thursday? I can do 3 or 5 pm. | Nod: Yes, 3 pm works |
+| 8 s | chats | Philippe | Are we still on for the demo dry run Thursday? I can do 3 or 5 pm. | Nod: Yes, 3 pm works |
 | 40.0 s | events | Conference Confetti | Factory Innovation Week Tokyo 2027, Wearable Expo | Nod: keep |
 | 40.6 s | events | Conference Confetti | AI EXPO KOREA 2027 | Nod: keep |
 | 41.2 s | events | Conference Confetti | FOSDEM 2027 | Finger swipe sideways: skip |
-| 75 s | site | jeffxr.com bot | A visitor asks whether you take AR consulting for retail... | Ring swipe, tap |
+| 75 s | proxie | JB Proxie · jeffxr.com | A visitor asks whether you take AR consulting for retail... | Ring swipe, tap |
 | 88-108 s | none | none | **Busy stretch:** focus mode treats him as working in Blender | Keeps modelling |
-| 92 s | chat | Sam | Sent you the renders for the booth, no rush, look when you have a minute. | Held until 108 s |
+| 92 s | chats | Sam | Sent you the renders for the booth, no rush, look when you have a minute. | Held until 108 s |
 | 98 s | spark | DGX Spark | **Urgent:** Disk 96% full. Run 3 stops writing checkpoints in about 10 minutes. Delete the checkpoints from runs 1 and 2? | Nod: Delete runs 1 and 2 |
-| 108 s | chat | Sam | Released: "focus paused · 1 waiting" | Hold, "warmer", nod |
+| 108 s | chats | Sam | Released: "focus paused · 1 waiting" | Hold, "warmer", nod |
 | 124 s | spark | DGX Spark | Fine-tune run 3 finished. Eval 71.2%, up 4.1 points. Start run 4...? | Hold and speak, tap |
-| about 135 s | repo | Halo | Jeff links repo to Claude Code in the side panel; the icon lights | None |
+| about 135 s | repos | Halo | Jeff links repo to Claude Code in the side panel; the icon lights | None |
 | about 150 s | repo (live) | Claude Code · spatialG2 | Allow Bash: npm test? | Nod: Allow |
 | about 175 s | repo (live) | Claude Code · spatialG2 | The agent's own last message | Hold and speak |
 | about 200 s | repo (live) | Claude Code · spatialG2 | Allow Bash: git add and git commit? | Waits while he is away, then nod |
-| 215 s | chat | Maya | Great, see you Thursday at 3. Should I bring the second pair of glasses? | Waits, then nod: Yes please |
+| 215 s | chats | Philippe | Great, see you Thursday at 3. Should I bring the second pair of glasses? | Waits, then nod: Yes please |
 
 Setup for this timeline (TODO-JEFF.md, "Film"):
 - Nods on camera can be small and natural now (Nov 26): run
@@ -285,7 +285,7 @@ For Jeff's LinkedIn post on **Tue Dec 1, 8 AM**: a native video, square
 LinkedIn autoplays muted in the feed, so every beat has to read without sound:
 the captions carry the story and the VO is not used.
 
-What it leaves out, on purpose: the launch screen, the event picks, the site
+What it leaves out, on purpose: the launch screen, the event picks, the JB Proxie
 visitor, linking the repo icon, the Roam list and "how it works". They are
 good in the 3-minute video but slow in a feed. The cut keeps the five moments
 a stranger understands in a second each.
@@ -294,7 +294,7 @@ a stranger understands in a second each.
 
 | # | Time | Beat (from the long cut) | Shot, square | Caption on screen |
 | --- | --- | --- | --- | --- |
-| 1 | 0:00-0:04 | 1, cold open | POV: arrow, Maya's card, nod, "sent". Then A from the side so the nod is visible | "I just answered a message with a nod." |
+| 1 | 0:00-0:04 | 1, cold open | POV: arrow, Philippe's card, nod, "sent". Then A from the side so the nod is visible | "I just answered a message with a nod." |
 | 2 | 0:04-0:09 | 2, the room | A wide, square-safe, five icons labelled in GFX | "Halo parks my inboxes in the air around my laptop." / "Even Realities G2" |
 | 3 | 0:09-0:17 | 5, focus mode | A: modelling, "focus · 1 held"; POV: the Spark disk alert, nod | "While I work, it holds what can wait." then "Unless it can't." |
 | 4 | 0:17-0:25 | 5, "warmer" | C: hand on the temple; POV: Sam's reply rewritten, nod | "I say “warmer”. Claude rewrites the reply." then "Nothing sends without a nod." |

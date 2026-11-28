@@ -55,6 +55,13 @@ Next: the open items below, rehearse "Make it yours" with the printed props
       positions, **Esc** while holding cancels that move. Jeff placed icons on
       real objects around him; it's a beat in the film now (DEMO-SCRIPT, "Make
       it yours": chat onto the phone).
+- [ ] **Late Nov 27, reload both pages:** (1) the corner icon still shows on
+      an open card now that the text layer is in front of it, and "events >"
+      no longer vanishes behind a blank square between cards (if the icon
+      is gone, tell Claude: one constant swaps it back); (2) double-tap on an
+      open card closes it and the app stays; a second double-tap offers to
+      exit; (3) a thumbs-up kept up through the next event card doesn't
+      answer that one too (lower it for about half a second first).
 - [ ] **Halo controls on the phone (new Nov 27 evening; reload the phone
       page):** the phone screen now has Desk / Roam, Arrange icons, Run setup,
       Reset icon positions, Focus mode, Hand gestures, Card icon, Stats row and
@@ -97,7 +104,7 @@ Next: the open items below, rehearse "Make it yours" with the printed props
       Roam, "roam · n waiting" and five rows. Sit
       down facing the laptop: when the webcam finds your face, each row
       flies in about 0.8 s to its icon, or to the edge toward it as an arrow
-      ("< chat" slides left, "^ spark" goes up, "site >" goes right). Stand
+      ("< chats" slides left, "^ spark" goes up, "proxie >" goes right). Stand
       up again and they fly back into the stack. Check: you can follow the
       motion (6 steps; tell Claude if it looks jumpy or too slow), no row
       blinks out mid-flight, and nothing opens by accident right after it
@@ -170,7 +177,7 @@ restart `npm run dev`.
 ## 3. Telegram (chat slot)
 
 - [x] Jeff started `@halo_g2_bot` and sent "Hi!" (Nov 25). If someone else
-      plays "Maya", they press **Start** and send a message, then run
+      plays "Philippe", they press **Start** and send a message, then run
       `npm run telegram:check` (dev server stopped) and paste the line it
       prints, which lists both ids.
 - [x] `TELEGRAM_ALLOWED_CHAT_IDS=` (Jeff's chat) is in `.env.local`.
@@ -271,11 +278,11 @@ restart `npm run dev`.
       timeline uses the three real Confetti picks: Tokyo Wearable Expo (keep),
       AI EXPO KOREA (keep), FOSDEM (skip).
 - [ ] Chat slot for filming, pick one:
-      - `HALO_LIVE_SLOTS=repo` (no `chat`): the scripted Maya messages play on
+      - `HALO_LIVE_SLOTS=repo` (no `chat`): the scripted Philippe messages play on
         cue at 8 s and 215 s. Telegram messages still arrive if someone texts
         the bot, so ask people not to during takes.
       - Keep `HALO_LIVE_SLOTS=repo,chat`: no scripted chat; someone texts
-        `@halo_g2_bot` at about 8 s and 215 s with Maya's lines from the script.
+        `@halo_g2_bot` at about 8 s and 215 s with Philippe's lines from the script.
 - [ ] Events slot for filming: leave `events` out of `HALO_LIVE_SLOTS` so the
       three staged Confetti picks play at 40 s (keep Tokyo, keep Korea, skip
       FOSDEM).
@@ -337,11 +344,11 @@ stills to the store.
       after watching the take, e.g. `npm run stills -- take3.mp4 14 47 82`.
 - [ ] Beats in the demo video script (seconds from **G**). Each is a few
       seconds after the item arrives, so the card is open:
-      `1` launch screen and slot status, `13` Maya's chat card with drafts,
-      `45` Confetti picks (keep / skip), `80` site question and draft,
+      `1` launch screen and slot status, `13` Philippe's chat card with drafts,
+      `45` Confetti picks (keep / skip), `80` JB Proxie question and draft,
       `95` focus mode holding Sam, `101` the urgent Spark alert, `114` Sam's
       reply after "warmer", `129` Spark fine-tune card, `141` repo icon
-      lighting up, `155` Claude Code permission card, `220` Maya's follow-up. A good set for the store is 5: chat card, events
+      lighting up, `155` Claude Code permission card, `220` Philippe's follow-up. A good set for the store is 5: chat card, events
       card, Spark card, Claude Code card, and an edge arrow pointing at an
       unseen item.
 

@@ -66,7 +66,7 @@ comments, no values. What existed before the hackathon is listed under
 > Telegram messages, real Conference Confetti picks from Discord, a spoken
 > "keep" through Whisper on a DGX Spark, icons moved onto real objects,
 > pairing by code, the switch between Roam and Desk, a webcam thumbs-up, and
-> Halo's settings on the phone. 342 tests and an end-to-end run in headless
+> Halo's settings on the phone. 344 tests and an end-to-end run in headless
 > Chrome pass. See [What is verified](#what-is-verified).
 
 ## What Halo does

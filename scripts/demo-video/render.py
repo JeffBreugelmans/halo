@@ -121,6 +121,7 @@ def main():
     ap.add_argument('--still', action='append', default=[], help='shot:t, writes a JPEG instead of video')
     ap.add_argument('--jobs', type=int, default=3)
     ap.add_argument('--join', action='store_true', help='only join the clips already rendered')
+    ap.add_argument('--nofilm', action='store_true', help='leave out the "placeholder · film:" tags')
     a = ap.parse_args()
 
     out = Path(a.out); (out / 'clips').mkdir(parents=True, exist_ok=True)
@@ -134,6 +135,8 @@ def main():
     else:
         shutil.copy(icons, stage / 'icons.json')
     q = 'icons=icons.json&logo=logo.png&arch=arch.svg'
+    if a.nofilm:
+        q += '&nofilm=1'
     if a.bg:
         shutil.copy(a.bg, stage / 'desk.jpg'); q += '&bg=desk.jpg'
     if a.room3d:

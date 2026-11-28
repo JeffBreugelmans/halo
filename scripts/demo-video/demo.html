@@ -29,6 +29,8 @@ const W = 1920, H = 1080, FPS = 30
 const cv = document.getElementById('c')
 const g = cv.getContext('2d')
 const Q = new URLSearchParams(location.search)
+/** ?nofilm: leave out the "placeholder · film:" tags (for cuts that use real footage beside these shots). */
+const NOFILM = Q.has('nofilm')
 
 // ── Look ─────────────────────────────────────────────────────────────────────
 const GREEN = '#4dff7a', GREEN_DIM = '#2b7a4b', INK = '#e5ede9', MUTED = '#92a29b'
@@ -433,7 +435,7 @@ function tags(sim, film) {
     g.fillStyle = 'rgba(0,0,0,0.55)'; roundRect(g, 40, 36, w, 44, 22); g.fill()
     g.fillStyle = '#cfd8d3'; g.fillText(t, 58, 58)
   }
-  if (film) {
+  if (film && !NOFILM) {
     g.font = `600 22px ${UI}`
     const t = `placeholder · film: ${film}`, w = g.measureText(t).width + 36
     g.fillStyle = 'rgba(120,70,0,0.7)'; roundRect(g, W - 40 - w, 36, w, 44, 22); g.fill()

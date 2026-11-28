@@ -125,12 +125,17 @@ Telegram reply; mic B/s for `MIC_RATE`.
   the hosted laptop page at /halo/app/). The "Halo: Heads Up submission" and
   "Halo demo video script" Claude Docs pages were synced Nov 27 (Docs
   connector, cloud session).
-- **Website pass, pending (Nov 27):** the /halo page, the Halo for G2
-  artifact, the 3D explainer's labels and the hosted /halo/app/ still say
-  Maya, site, chat/repo and the head shake. Update to Philippe, proxie (JB
-  Proxie · jeffxr.com), chats / repos, thumbs-up and finger swipes, then
-  build and deploy. The footer's GitHub link already points at /halo in
-  `site/src/raw/halo.html` (uncommitted in the resume repo).
+- **Website pass, done Nov 27 (late):** jeffxr.pages.dev/halo reordered (3D
+  explainer in the hero, then problem, try it, loop, frames in two columns,
+  make it yours with the arrange frame, inputs, how it works, tracks, and
+  "Run it yourself" with the pairing box), today's names and gestures in the
+  page and its demo code, the 3D explainer's labels, the hosted /halo/app/
+  rebuilt (preview now opens in Halo; hand model included), footer link to
+  /halo. Deployed and checked live. Still out of date: the "Halo for G2"
+  artifact (the page minus the site head) and the two Claude Docs pages
+  (Duet). Duet must pull the resume repo before editing room3d again.
+  `site/build.py` does not delete old files in `site/dist`: after a
+  build:web copy, remove the stale `dist/halo/app/assets/tracker-*.js`.
 - Done Nov 27: /halo has an "In the room" section (`#in-the-room`) embedding
   Duet's 3D explainer (resume repo `site/static/halo/room3d/`, live at
   /halo/room3d/). The page (and the Halo for G2 artifact) still describe the

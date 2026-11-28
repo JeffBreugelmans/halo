@@ -10,6 +10,9 @@ laptop only). Tick boxes as you go; Claude keeps this list current.
 The dev work is done (Fri night). Everything below the checklist is the
 detail; this is the order.
 
+The short list for the whole day (redeploys, real footage, edit, submit) is
+[docs/SUBMISSION-CHECKLIST.md](docs/SUBMISSION-CHECKLIST.md).
+
 1. **Laptop:** this laptop is on the latest `main` (nothing to pull). Decide
    pairing: `.env.local` still has `HALO_PAIRING=on`. For the main take set
    it to `auto` (no code) unless you film the pairing beat, then **fully**

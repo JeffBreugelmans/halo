@@ -35,6 +35,10 @@ The short list for the whole day (redeploys, real footage, edit, submit) is
    move), and the menu slides in evenly on both eyes. If something
    misbehaves, switch it off on the phone (card icon, hand gestures) instead
    of fixing it today; if the menu item misbehaves, use A.
+   Also new: calibration keeps no roll (the icons still sit on their props,
+   the room outline in the side panel is level; if not, recalibrate at the
+   filming position), and try a **ring** hold in arrange mode once (the
+   website says "hold the touchpad or the ring"; a ring hold is untested).
 5. **Sources for the take** (section 7): `HALO_LIVE_SLOTS` as planned (chats
    scripted or Telegram; events and repos left out), the Discord and
    Telegram backlog cleared, and Whisper checked: hold on a card and say

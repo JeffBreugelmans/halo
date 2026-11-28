@@ -26,7 +26,7 @@ import { RelayLink, sessionStore } from '../shared/link'
 import { HALO_ASSIST_PATH, HALO_ITEMS_PATH, HALO_LINK_PATH, HALO_OUTCOME_PATH, HALO_STT_PATH, LINK_SOURCES, type ExtItem, type Gaze, type LinkSource, type LinkState, type GlassesInput, type HaloItems, type HaloPush, type InputSource, type Notify, type ToGlasses, type ToTracker, type FromPairing, type PairRequest } from '../shared/protocol'
 import {
   aimAt,
-  hudRay, displayForward, eyePosition, focalPx, hitScreenPlane, hudFootprint, projectToHud, screenPixel, screenPoint,
+  hudRay, displayForward, eyePosition, focalPx, hitScreenPlane, hudFootprint, poseLookingAt, projectToHud, screenPixel, screenPoint,
   type HudModel, type ScreenSetup,
 } from './geometry'
 import { MODES, frameItems, type Mode } from './frames'
@@ -38,6 +38,7 @@ import { docHudItems, markdownToHtml, noteLines, termsIn, type DocGeom } from '.
 import { CALIB_POINTS, PoseHistory, glyphCentre, judgeCalibration, solveCalibration, type CalibSample } from './calib'
 import { route } from './routing'
 import { DWELL_MS, HANDOFF_MS, HIT_DEG, Halo, sightPoint, type AssistFn } from './halo'
+import { previewLayout, roomBounds, roomView } from './previewRoom'
 import { MockFeed, SCRIPTS, scriptById } from './haloSources'
 import { HeadGestures } from './gesture'
 import { NOD_MEASURE, NodDetector, nodConfig, tuneFromNod, type NodTune } from './nod'
@@ -475,6 +476,8 @@ let lastAssist = '-'
 let gazeClient: { x: number; y: number } | null = null
 /** Mouse position in screen px, for the simulated head. */
 let mouseScreen: { sx: number; sy: number } | null = null
+/** Preview only: the point on the screen plane the mouse is on in the room view (cm, S). */
+let mouseRoom: Vec3 | null = null
 
 // Calibration. Taps survive leaving calib mode (a stray swipe must not throw
 // them away); they are cleared when a fit completes or via the Setup button.
@@ -1144,9 +1147,16 @@ function predict(p: Pose, tSec: number): Pose {
  * the bezel at the panels.
  */
 function simulatedPose(): Pose | null {
-  if (!mouseScreen) return null
   const s = screenSetup()
   const t: Vec3 = [0, screenPoint(s, s.pxW / 2, s.pxH / 2)[1], 55]
+  // Preview: the mouse is on the room view, and the sight point (where Halo's
+  // open box is) goes exactly there, so the icons above the laptop are reachable.
+  if (PREVIEW) {
+    if (!mouseRoom) return null
+    const at = settings.mode === 'halo' ? sightPoint(hudModel(), settings.haloSight) : { x: SCREEN_W / 2, y: SCREEN_H / 2 }
+    return poseLookingAt(mouseRoom, t, hudModel(), at.x, at.y)
+  }
+  if (!mouseScreen) return null
   const stretch = (v: number, size: number) => {
     const u = (v - size / 2) / (size / 2)
     const a = Math.abs(u)
@@ -1610,6 +1620,7 @@ function drawOverlay() {
   }
   octx.setTransform(dpr, 0, 0, dpr, 0, 0)
   octx.clearRect(0, 0, innerWidth, innerHeight)
+  if (PREVIEW) return // the room view draws the gaze and footprint instead
   const s = screenSetup()
 
   if (settings.mode === 'aim' || settings.mode === 'calib') {
@@ -1678,6 +1689,111 @@ function drawHudPreview() {
   hctx.textBaseline = 'middle'
   for (const g of layoutFrame(lastFrameText)) hctx.fillText(g.ch, g.x, g.y + LINE_H / 2)
   if (sentIcon) drawIcon(hctx, sentIcon, ICON_BOX.x, ICON_BOX.y)
+}
+
+// ── Preview room ────────────────────────────────────────────────────────────
+
+const roomCanvas = el<HTMLCanvasElement>('room')
+const rctx = roomCanvas.getContext('2d')!
+let room: { view: ReturnType<typeof roomView>; key: string } | null = null
+
+/**
+ * Preview: a front-on map of the room around the laptop above the HUD window.
+ * The mouse points at a spot in it (see simulatedPose); the screen sits low
+ * with headroom above the top row of icons. Layout and scale in previewRoom.ts.
+ */
+function drawRoom() {
+  const banner = el('preview-banner').getBoundingClientRect().bottom
+  const { room: r, hud } = previewLayout(innerWidth, innerHeight, banner)
+  const s = screenSetup()
+  const tl = screenPoint(s, 0, 0), br = screenPoint(s, s.pxW, s.pxH)
+  const views = settings.mode === 'halo' ? halo.views() : []
+  // Held still while an icon is dragged, or the room would rescale under the mouse.
+  const view = room && halo.dragging ? room.view : roomView(roomBounds(tl, br, views.map(v => v.anchor)), r)
+  const key = [innerWidth, innerHeight, banner].join()
+  if (!room || room.key !== key) {
+    const hs = el('hud').style
+    hs.left = `${hud.x}px`; hs.top = `${hud.y}px`; hs.width = `${hud.w}px`; hs.height = `${hud.h}px`
+    const cs = roomCanvas.style
+    cs.left = `${r.x}px`; cs.top = `${r.y}px`; cs.width = `${r.w}px`; cs.height = `${r.h}px`
+    roomCanvas.hidden = false
+  }
+  room = { view, key }
+  // For scripts/smoke.mjs: where an icon is on the page, and what is open.
+  ;(window as unknown as { haloPreview?: object }).haloPreview ??= {
+    at: (id: string) => room?.view.toClient(halo.anchor(id)),
+    focused: () => halo.focus.focused,
+  }
+  const dpr = window.devicePixelRatio || 1
+  if (roomCanvas.width !== Math.round(r.w * dpr) || roomCanvas.height !== Math.round(r.h * dpr)) {
+    roomCanvas.width = Math.round(r.w * dpr)
+    roomCanvas.height = Math.round(r.h * dpr)
+  }
+  const c = rctx
+  c.setTransform(dpr, 0, 0, dpr, -r.x * dpr, -r.y * dpr) // draw in client px
+  c.clearRect(r.x, r.y, r.w, r.h)
+  const P = (p: Vec3) => view.toClient(p)
+
+  // The laptop: lit screen, a thin base under it.
+  const a = P(tl), b = P(br)
+  c.fillStyle = '#0f1d2b'
+  c.fillRect(a.x, a.y, b.x - a.x, b.y - a.y)
+  c.strokeStyle = '#38bdf8'
+  c.lineWidth = 1.5
+  c.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y)
+  const baseH = Math.max(4, (b.y - a.y) * 0.06)
+  c.fillStyle = '#1b2733'
+  c.fillRect(a.x - (b.x - a.x) * 0.06, b.y + 3, (b.x - a.x) * 1.12, baseH)
+  c.font = '13px ui-monospace, Consolas, monospace'
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.fillStyle = '#334155'
+  c.fillText('laptop', (a.x + b.x) / 2, (a.y + b.y) / 2)
+
+  // The icons where they hang in the room.
+  c.font = `${Math.round(Math.max(13, Math.min(18, view.k * 0.9)))}px ui-monospace, Consolas, monospace`
+  for (const v of views) {
+    const q = P(v.anchor)
+    c.fillStyle = v.def.id === halo.focus.focused ? '#4ade80' : v.unseen ? '#fbbf24' : v.pending ? '#e2e8f0' : '#64748b'
+    c.fillText(v.pending ? `● ${v.def.label} (${v.pending})` : `· ${v.def.label}`, q.x, q.y)
+  }
+
+  if (pose) {
+    const m = hudModel()
+    // What the glasses cover right now.
+    const pts = hudFootprint(pose, m, ROWS * LINE_H)
+    if (pts.every(Boolean)) {
+      c.strokeStyle = 'rgba(74, 222, 128, 0.6)'
+      c.fillStyle = 'rgba(74, 222, 128, 0.05)'
+      c.lineWidth = 1.5
+      c.setLineDash([6, 5])
+      c.beginPath()
+      pts.forEach((p, i) => { const q = P(p!); i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y) })
+      c.closePath()
+      c.fill()
+      c.stroke()
+      c.setLineDash([])
+    }
+    // Where the open box is (the sight point), on the screen plane.
+    const at = settings.mode === 'halo' ? halo.sight : { x: SCREEN_W / 2, y: SCREEN_H / 2 }
+    const ray = hudRay(pose, m, at.x, at.y)
+    const hit = hitScreenPlane(ray.origin, ray.dir)
+    if (hit) {
+      const q = P(hit)
+      c.strokeStyle = '#38bdf8'
+      c.lineWidth = 2.5
+      c.beginPath(); c.arc(q.x, q.y, 12, 0, Math.PI * 2); c.stroke()
+      c.fillStyle = '#38bdf8'
+      c.beginPath(); c.arc(q.x, q.y, 2.5, 0, Math.PI * 2); c.fill()
+    }
+  }
+  c.textAlign = 'left'
+  c.textBaseline = 'top'
+  c.font = '12px system-ui, sans-serif'
+  c.fillStyle = '#64748b'
+  c.fillText(pose ? 'move the mouse to look around the room · hold an icon in the box to open it' : 'move the mouse over the room to look around', r.x + 10, r.y + 8)
+  c.textAlign = 'start'
+  c.textBaseline = 'alphabetic'
 }
 
 /**
@@ -1973,6 +2089,7 @@ document.addEventListener('keyup', e => {
 
 document.addEventListener('pointermove', e => {
   mouseScreen = clientToScreen(e.clientX, e.clientY)
+  if (PREVIEW && room) mouseRoom = room.view.toWorld(e.clientX, e.clientY)
 })
 
 // ── Main loop ───────────────────────────────────────────────────────────────
@@ -2039,6 +2156,7 @@ function frame() {
   tick(now)
   drawStage()
   drawOverlay()
+  if (PREVIEW) drawRoom()
   drawHudPreview()
   if (now - lastPanel > 100) {
     lastPanel = now

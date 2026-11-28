@@ -132,4 +132,7 @@ textarea {
 #preview-banner a { color: #4ade80; }
 body.preview { --panel-w: 0px; }
 body.preview #panel { display: none; }
-body.preview > #hud { position: fixed; z-index: 30; top: 52px; left: 50%; transform: translateX(-50%); width: min(calc(100vw - 32px), 1152px); height: auto; background: #000; border: 1px solid #1f2a36; border-radius: 8px; }
+/* Preview: the room view above, the HUD window under it; main.ts drawRoom places both (previewRoom.ts). */
+body.preview > #hud { position: fixed; z-index: 30; margin: 0; box-sizing: border-box; background: #000; border: 1px solid #1f2a36; border-radius: 8px; }
+#room { position: fixed; z-index: 20; pointer-events: none; background: #070b0f; border-radius: 8px; }
+#room[hidden] { display: none; }

@@ -364,6 +364,7 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   the image sits in front of the text. Floating glyph icons (█ ▄ ╭ ╮ etc.
   have widths in pretext but aren't device-confirmed) would need a glyph test
   first.
+- **Preview room (2026-11-28, Jeff: "the window is too high in the page to simulate looking above it"):** in `?preview` the mouse used to map onto the physical screen, so it could not get above the screen's top edge and the top row (repos, spark, events) was out of reach. Now the page is a room map: the laptop sits low with headroom above the top row, the HUD window (2:1, at most 45% of the height) sits under it, and the mouse is where the open box points (`poseLookingAt`, so a saved aim or sight line doesn't shift it). Tested at 1366×657, 1440×789 and 1920×969 viewports (previewRoom.test.ts); smoke opens all five icons from the preview at 1366×657. Not looked at in a real browser yet (no Chrome in the cloud). The hosted copy at jeffxr.pages.dev/halo/app/ needs `npm run build:web` and a redeploy to get it.
 - **Pairing (2026-11-26, on `main`; worked on the glasses the same day with
   `HALO_PAIRING=on`, code shown on HUD and phone, typed on the tracker):** the glasses
   show "Link your laptop · K7Q 4PM" (HUD and phone page) when they aren't in a
@@ -643,6 +644,7 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `src/tracker/filter.ts` | One Euro filter; constant-velocity `Predictor` (lead ms) |
 | `src/tracker/halo.ts` | Halo mode: slot layout, look-to-open focus (KEEP box so a nod doesn't close it), head-locked chat/queue cards, edge arrows, away list, talk state, Claude briefs via an injected `AssistFn` |
 | `src/tracker/haloSources.ts` | `SLOTS`, the scripted demo `SCRIPT`, `followUp`, `MockFeed` |
+| `src/tracker/previewRoom.ts` | `?preview` layout: a front-on room map (laptop low, headroom above the top row) over the HUD window; `previewLayout`, `roomBounds`, `roomView`. The mouse points at a spot on the screen plane and `poseLookingAt` (geometry.ts) puts the sight point there |
 | `src/tracker/gesture.ts` | `HeadGestures`: nod (via nod.ts, raw pitch). No head shake since Nov 27 |
 | `src/tracker/hands.ts`, `handTracker.ts` | Webcam hand gestures: `HandGestures` (thumbs-up held `holdMs`, pointing-finger swipe sideways / up / down, `HAND_DEFAULTS`), MediaPipe Gesture Recognizer wrapper (lazy, laptop only) |
 | `src/tracker/nod.ts` | `NodDetector`: a nod by its shape (quick dip and back, rolling rest, speed, depth); `tuneFromNod` sets thresholds from setup's "nod once"; axis-agnostic so the IMU can use it later |

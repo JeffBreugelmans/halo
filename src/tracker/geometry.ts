@@ -156,3 +156,24 @@ export function aimAt(pose: Pose, m: HudModel, target: Vec3): HudModel['aim'] {
   const inHead = apply(transpose(pose.R), normalize(sub(target, eyePosition(pose, m))))
   return { ...yawPitchFromDir(inHead), roll: 0 }
 }
+
+/**
+ * A head pose at `t` (no roll) whose HUD pixel (x, y) looks straight at the
+ * world point `target`. The preview's sim head uses it so the point the
+ * mouse is on is where Halo's open box sits (the sight point), whatever the
+ * aim offset and sight line are. A few fixed-point steps on yaw and pitch.
+ */
+export function poseLookingAt(target: Vec3, t: Vec3, m: HudModel, x: number, y: number): Pose {
+  let { yaw, pitch } = yawPitchFromDir(normalize(sub(target, t)))
+  let pose: Pose = { R: rotationFromEuler({ yaw, pitch, roll: 0 }), t }
+  for (let i = 0; i < 6; i++) {
+    const ray = hudRay(pose, m, x, y)
+    const now = yawPitchFromDir(ray.dir)
+    const want = yawPitchFromDir(normalize(sub(target, ray.origin)))
+    const dy = want.yaw - now.yaw, dp = want.pitch - now.pitch
+    if (Math.abs(dy) < 1e-4 && Math.abs(dp) < 1e-4) break
+    yaw += dy; pitch += dp
+    pose = { R: rotationFromEuler({ yaw, pitch, roll: 0 }), t }
+  }
+  return pose
+}

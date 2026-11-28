@@ -419,6 +419,26 @@ async function browserChecks(chromePath, outDir) {
     ok(/frames tracked while hidden/.test(log) && !/background tracking stopped/.test(log), 'the pump ran and stopped cleanly', (log.match(/[^\n]*(hidden|background)[^\n]*/g) ?? []).join(' | '))
     await key('m', 'KeyM')
 
+    // Preview (?preview) at a 1366x768 laptop's viewport: the mouse can reach
+    // the icons above the laptop (Jeff, Nov 28: it couldn't look above the screen).
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 657, deviceScaleFactor: 1, mobile: false, screenWidth: 1366, screenHeight: 768, positionX: 0, positionY: 0 })
+    await send('Page.navigate', { url: `${BASE}/tracker.html?preview` })
+    await until(async () => !!(await js(`window.haloPreview?.at('spark')`)), 8000)
+    const left = await js(`window.haloPreview.at('chat')`), right = await js(`window.haloPreview.at('web')`)
+    const home = [Math.round((left.x + right.x) / 2), Math.round(left.y)] // the middle of the laptop screen
+    await wait(2500) // the launch splash covers the icons
+    for (const id of ['spark', 'repo', 'events', 'chat', 'web']) {
+      await mouse(home[0] + 3, home[1]); await mouse(...home)
+      await until(async () => (await js(`window.haloPreview.focused()`)) === null, 3000)
+      const at = await js(`window.haloPreview.at('${id}')`)
+      const inView = at && at.x > 0 && at.x < 1366 && at.y > 40 && at.y < 657
+      await mouse(Math.round(at?.x ?? 0) + 3, Math.round(at?.y ?? 0) + 3)
+      await mouse(Math.round(at?.x ?? 0), Math.round(at?.y ?? 0))
+      ok(inView && await until(async () => (await js(`window.haloPreview.focused()`)) === id, 3000), `preview: the mouse can open ${id}`, JSON.stringify(at))
+    }
+    await shot('preview-1366')
+    await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false, screenWidth: W, screenHeight: H, positionX: 0, positionY: 0 })
+
     ok(exceptions.length === 0, 'no uncaught exceptions in the page', exceptions.slice(0, 3).join(' | '))
     gl.close(); cdp.close()
   } finally {

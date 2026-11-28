@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { normalize, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec3 } from '../shared/math'
 import { GLYPH, composeFrame, layoutFrame, rowY } from '../shared/hud'
 import type { AssistRequest } from '../shared/protocol'
-import { screenPoint, type HudModel, type ScreenSetup } from './geometry'
+import { projectToHud, screenPoint, type HudModel, type ScreenSetup } from './geometry'
 import { DWELL_MS, GESTURE_AFTER_MS, HANDOFF_MS, HANDOFF_STEP_MS, HIT_DEG, Halo, easeInOut, PAUSE_MS, hitBox, holdBar, queueWord, sightPoint, RELEASE_MS, SEEN_MS, SEND_GRACE_MS, SPLASH_MS, UNDO_MS, localRevise, matchChoice, pickNumber, reviseStyle, type AssistFn } from './halo'
 import { FILM_FOCUS, FILM_SCRIPT, MockFeed, SCRIPT, SCRIPTS, SLOTS, followUp, scriptById, type HaloItem } from './haloSources'
 import { HeadGestures } from './gesture'
@@ -166,6 +166,23 @@ describe('halo icons and arrows', () => {
     expect(h.tap(t)).toBe(true)
     after = run(h, laptop(), t, t + RELEASE_MS + 300)
     expect(after).not.toContain('< chat')
+  })
+
+  it('draws an icon or its edge arrow, never both: the bottom row gets the arrow', () => {
+    const h = setup()
+    h.add(item('chat'))
+    const { yaw, pitch } = yawPitchFromDir(normalize(sub(h.anchor('chat'), EYE)))
+    // Tip the head up until the chat icon falls on the bottom row (row 9).
+    let pose: Pose | null = null
+    for (let up = 0; up < 25 && !pose; up += 0.1) {
+      const p: Pose = { R: rotationFromEuler({ yaw, pitch: pitch + up, roll: 0 }), t: EYE }
+      const at = projectToHud(p, hud, h.anchor('chat'))
+      if (at && at.y >= 9 * 27 && at.y < 10 * 27) pose = p
+    }
+    expect(pose).not.toBeNull()
+    const text = run(h, pose!, 0, 300)
+    expect(text).toContain('v chat')
+    expect(text).not.toContain(`${GLYPH.dot} chat`)
   })
 
   it('shows a pending count on the icon you are near', () => {

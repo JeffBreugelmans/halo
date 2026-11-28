@@ -173,9 +173,19 @@ export function layoutPanels(pose: Pose, hud: HudModel, panels: Panel[], focused
  * "< inbox 2" on the left edge, "^ inbox 2" on the top, and so on, slid along
  * the edge toward the panel's direction.
  */
+/**
+ * Where world items are drawn: rows 0 to LAST_ROW. The bottom row is the
+ * status row's, even when it is off, so an item there gets an edge arrow
+ * instead. Halo draws its icons only where this is true, so an icon shows as
+ * itself or as its arrow, never both (Jeff, Nov 27: "v chat" above "● chat (1)").
+ */
+export function onDisplay(at: { x: number; y: number } | null): boolean {
+  return !!at && at.x >= 0 && at.x <= SCREEN_W && at.y >= 0 && at.y < (LAST_ROW + 1) * LINE_H
+}
+
 export function indicator(pose: Pose, hud: HudModel, anchor: Vec3, label: string): HudItem | null {
   const at = projectToHud(pose, hud, anchor)
-  if (at && at.x >= 0 && at.x <= SCREEN_W && at.y >= 0 && at.y < (LAST_ROW + 1) * LINE_H) return null
+  if (onDisplay(at)) return null
   const local = toDisplay(pose, hud, anchor)
   let dx = local[0], dy = -local[1]
   if (Math.hypot(dx, dy) < 1e-6) dx = -1

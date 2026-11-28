@@ -57,7 +57,7 @@ import type { AssistRequest, AssistResult } from '../shared/protocol'
 import { hitScreenPlane, hudRay, projectToHud, screenPoint, type HudModel, type ScreenSetup } from './geometry'
 import { SLOTS, type HaloItem, type MockFeed, type Outcome, type SlotDef } from './haloSources'
 import type { ImuGesture } from './imuGesture'
-import { FocusTracker, GAZE, indicator } from './space'
+import { FocusTracker, GAZE, indicator, onDisplay } from './space'
 
 export type AssistFn = (r: AssistRequest) => Promise<AssistResult | { offline: true } | { error: string }>
 
@@ -1038,7 +1038,8 @@ export class Halo {
     const near = (at: { x: number; y: number } | null, bx: number, by: number) =>
       !!at && Math.abs(at.x - s.x) <= bx && Math.abs(at.y - s.y) <= by
     const box = hitBox(hud, this.hitDeg)
-    const hits = icons.filter(i => near(i.at, box.x, box.y))
+    // Only an icon that is drawn can be caught (not one on the bottom row, which gets an arrow).
+    const hits = icons.filter(i => onDisplay(i.at) && near(i.at, box.x, box.y))
     const dist = (i: (typeof icons)[number]) => Math.hypot(i.at!.x - s.x, i.at!.y - s.y)
     let hit: string | null = hits.length ? hits.reduce((a, b) => (dist(b) < dist(a) ? b : a)).def.id : null
     const open = this.focus.focused
@@ -1097,7 +1098,8 @@ export class Halo {
   private iconItems(icons: { def: SlotDef; at: { x: number; y: number } | null }[]): HudItem[] {
     const items: HudItem[] = []
     for (const { def, at } of icons) {
-      if (!at) continue
+      // Off the drawn rows it is an edge arrow (indicator), not an icon.
+      if (!at || !onDisplay(at)) continue
       items.push({ x: at.x, y: at.y, text: this.iconText(def), clip: true })
     }
     return items

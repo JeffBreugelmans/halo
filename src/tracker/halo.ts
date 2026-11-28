@@ -15,10 +15,10 @@
  * Two kinds of card:
  *  chat   Claude's one-line summary, then up to three replies Claude drafted
  *         and "dismiss". Swipe moves the ◆, tap does it, nod or a thumbs-up
- *         does it, a pointing-finger swipe sideways at the webcam dismisses. Hold to talk: what you say goes to Claude with the item,
+ *         does it. Hold to talk: what you say goes to Claude with the item,
  *         and Claude's first new draft carries out what you said.
  *  queue  one suggestion at a time with a fact line, then "keep" and "skip".
- *         Swipe moves, tap chooses, nod / thumbs-up keeps, finger swipe skips.
+ *         Swipe moves, tap chooses, nod / thumbs-up keeps, hold and say "skip".
  *
  * Around the cards:
  *  launch   the Halo icon in glyphs and one status line, for SPLASH_MS.
@@ -42,10 +42,9 @@
  *           down sends after "sending..." (SEND_GRACE_MS, a tap cancels), a chin
  *           lift dismisses with "tap to undo" (UNDO_MS). Nothing is passed on
  *           until that line runs out, so cancel and undo really take it back.
- *  hands    webcam hand gestures (hands.ts, handGesture): thumbs-up held half
- *           a second is yes, a pointing-finger swipe sideways is no, both
- *           behind the same line; a swipe cancels "sending...". Finger swipes
- *           up and down move the ◆ like a ring swipe: with or without the ring.
+ *  hands    a webcam thumbs-up (hands.ts, handGesture), held half a second,
+ *           is yes behind the same line. The finger swipes for no and for
+ *           moving the ◆ were dropped on Nov 28 (a sideways swipe read as yes).
  *
  * Pure apart from its own state: time, pose and Claude are passed in, so the
  * tests drive it with a fake clock and a fake assistant.
@@ -791,14 +790,12 @@ export class Halo {
   }
 
   /**
-   * Webcam hand gestures on the open card (hands.ts): thumbs-up is yes, a
-   * pointing-finger swipe is no. They go through the same wait as the IMU
-   * gestures, and while "sending..." / "keeping..." waits, a swipe cancels it
-   * (as a tap does). Returns false when there is no card to answer.
+   * A webcam thumbs-up on the open card (hands.ts): yes, through the same
+   * wait as the IMU gestures ("sending... tap to cancel"). The finger swipes
+   * for no were dropped on Nov 28. Returns false when there is no card to answer.
    */
-  handGesture(g: 'thumb' | 'swipe', now: number): boolean {
-    if (g === 'swipe' && this.later && this.later.o.do !== 'skip') { this.cancelLater(now); return true }
-    return this.answerLater(g === 'thumb' ? 'yes' : 'no', now, true)
+  handGesture(_g: 'thumb', now: number): boolean {
+    return this.answerLater('yes', now, true)
   }
 
   /** Yes (the selected reply, or keep) or no (dismiss / skip) on the open card, behind decideLater. */
@@ -834,7 +831,7 @@ export class Halo {
   private laterLine(): string | null {
     const l = this.later
     if (!l) return null
-    const cancel = l.hand ? 'swipe to cancel' : 'tap to cancel'
+    const cancel = 'tap to cancel'
     if (l.o.do === 'send') return `sending to ${hudSafe(l.st.item.from)}... ${cancel}`
     if (l.o.do === 'approve') return `keeping... ${cancel}`
     return `${this.kind(l.slot) === 'queue' ? 'skipped' : 'dismissed'} ${GLYPH.mid} tap to undo`
@@ -1326,7 +1323,7 @@ export class Halo {
         : queue && this.transcribing === st.item.id ? `${GLYPH.mid} hearing you...`
           : imu ? (queue ? 'nod down keep · chin up skip · tap' : 'nod down send · chin up dismiss · tap')
             : this.pinned ? (queue ? 'tap choose · hold, say keep or skip' : 'tap send · swipe next · hold to talk')
-              : queue ? 'tap · nod keep · swipe skip · hold to say it'
+              : queue ? 'tap · swipe next · nod keep · hold to say it'
                 : 'tap send · swipe next · hold to talk · nod yes')
     items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(hint, CARD_W) })
     return items

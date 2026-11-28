@@ -33,7 +33,6 @@ glasses:
 - [ ] Reply to Philippe: swipe to a draft, nod to send.
 - [ ] The reply landing in Telegram on another device.
 - [ ] Look around the icons one by one.
-- [ ] Point-swipe sideways to dismiss a card.
 - [ ] Hold to talk.
 - [ ] Arrange from the glasses: tap then hold to open the menu, pick
   **Arrange icons**, look at an icon, hold, turn to a new spot (a real

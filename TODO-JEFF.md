@@ -29,7 +29,7 @@ The short list for the whole day (redeploys, real footage, edit, submit) is
 4. **Two-minute check on the glasses:** a card opens with its corner icon;
    "events >" no longer disappears at the top right between cards; a
    double-tap closes a card and Halo stays open; one thumbs-up answers one
-   card; a finger swipe skips. **New (Nov 28):** tap then hold opens the
+   card. **New (Nov 28):** tap then hold opens the
    glasses' menu with **Arrange icons** between Display off and Brightness;
    picking it starts arranging (a swipe while holding an icon cancels the
    move), and the menu slides in evenly on both eyes. If something
@@ -122,13 +122,10 @@ Next: the open items below, rehearse "Make it yours" with the printed props
       or it loads from Google's URL):** the head shake is gone (the glasses
       can't sense it, and it fought with turning to pick icons). On an open
       card, with your hand in front of the webcam at about chest height:
-      - **thumbs-up**, held half a second: yes. The card says "sending to
-        ... swipe to cancel" for 1.5 s; a finger swipe sideways cancels.
-      - **point the index finger and swipe sideways**, either way: dismiss or
-        skip, with "tap to undo".
-      - **point and swipe up / down**: moves the ◆ like a ring swipe. That
-        lets Halo work with or without the ring in Desk; in Roam (on the move)
-        the ring or touchpad is the input, and hold to talk stays on ring or touchpad.
+      - **thumbs-up**, held half a second with the whole hand in view (about
+        face height): yes. The card says "sending to ... tap to cancel" for
+        1.5 s. The finger swipes were dropped on Nov 28 (a sideways swipe
+        read as a yes); dismiss and skip are a swipe and a tap, or said.
       Check: the side panel's "hand gestures (webcam)" says `ready (GPU)`;
       each gesture shows in the status log as "(webcam)"; hands typing on the
       keyboard or just passing through the frame do nothing; the face
@@ -284,8 +281,7 @@ restart `npm run dev`.
       cards ("muscle memory" after a few tries); voice "keep" on an event pick;
       keep/skip by tap; the tracker keeps running with its tab hidden.
 - [ ] The rest of the Halo glasses checklist in CLAUDE.md: arrows, cards that
-      stay open through a nod, the nod, and the hand gestures (thumbs-up,
-      finger swipes; see section 0).
+      stay open through a nod, the nod, and the thumbs-up (section 0).
 - [ ] Nod: press U in halo mode to run setup again; at
       "Nod once" give your normal small nod. The status log shows what it
       measured and the new thresholds. Then check on a card: small nods send,

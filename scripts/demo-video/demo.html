@@ -178,7 +178,7 @@ function drawScreenQuad(ctx) {
 // ── The laptop: VS Code on spatialG2 itself (what Jeff keeps open while he films) ─
 // Dark Modern theme, Dark+ syntax colours. Modes: model (reading), busy (typing),
 // rendering (npm test running in the terminal), render (the tests passed).
-const CODE_FIRST = 1296, CODE = ["      ?? (queue && this.talking ? `${GLYPH.dot} listening... say keep or skip`", "        : queue && this.transcribing === st.item.id ? `${GLYPH.mid} hearing you...`", "          : imu ? (queue ? 'nod down keep \u00b7 chin up skip \u00b7 tap' : 'nod down send \u00b7 chin up dismiss \u00b7 tap')", "            : this.pinned ? (queue ? 'tap choose \u00b7 hold, say keep or skip' : 'tap send \u00b7 swipe next \u00b7 hold to talk')", "              : queue ? 'tap \u00b7 nod keep \u00b7 swipe skip \u00b7 hold to say it'", "                : 'tap send \u00b7 swipe next \u00b7 hold to talk \u00b7 nod yes')", "    items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(hint, CARD_W) })", "    return items", "  }", "", "  /** No face: what waits, one line per slot, so a glance from across the room still works. */", "  /**", "   * No face (no camera, tracking lost, or ring-only): every slot on one line", "   * with what waits there, so a glance from across the room still works, and", "   * the ring can swipe to one and tap it open.", "   */", "  awayList(): HudItem[] {", "    const views = this.views()", "    const n = views.reduce((k, v) => k + v.pending, 0)", "    const items: HudItem[] = [{ x: GAZE.x, y: rowY(0), text: n ? `roam ${GLYPH.mid} ${n} waiting` : `roam ${GLYPH.mid} nothing waiting` }]", "    views.slice(0, HINT_ROW - 2).forEach((v, i) => {", "      const it = this.queue.get(v.def.id)![0]?.item", "      const mark = i === this.awaySel ? GLYPH.diamond : v.pending ? GLYPH.dot : GLYPH.mid", "      // \"\u25cf events (3)  Confetti: ...\": the same count in brackets as the icon it flies to.", "      const what = it ? hudSafe(`${it.from}: ${it.text}`) : 'nothing waiting'", "      const count = it ? ` (${v.pending})` : ''", "      items.push({ x: LEFT, y: rowY(i + 2), text: truncate(`${mark} ${v.def.label}${count}  ${what}`, CARD_W), align: 'left' })", "    })", "    items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(this.notice() ?? 'swipe to pick \u00b7 tap to open', CARD_W) })", "    return items", "  }", "", "  /** Laptop-side summary per slot, for the wall preview and the side panel. */", "  describe(): { id: string; label: string; pending: number; unseen: number; top: string }[] {", "    return this.views().map(v => {", "      const st = this.queue.get(v.def.id)?.[0]", "      return { id: v.def.id, label: v.def.label, pending: v.pending, unseen: v.unseen, top: st ? `${st.item.from}: ${st.item.text}` : '' }", "    })", "  }", ""]
+const CODE_FIRST = 1296, CODE = ["      ?? (queue && this.talking ? `${GLYPH.dot} listening... say keep or skip`", "        : queue && this.transcribing === st.item.id ? `${GLYPH.mid} hearing you...`", "          : imu ? (queue ? 'nod down keep \u00b7 chin up skip \u00b7 tap' : 'nod down send \u00b7 chin up dismiss \u00b7 tap')", "            : this.pinned ? (queue ? 'tap choose \u00b7 hold, say keep or skip' : 'tap send \u00b7 swipe next \u00b7 hold to talk')", "              : queue ? 'tap \u00b7 swipe next \u00b7 nod keep \u00b7 hold to say it'", "                : 'tap send \u00b7 swipe next \u00b7 hold to talk \u00b7 nod yes')", "    items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(hint, CARD_W) })", "    return items", "  }", "", "  /** No face: what waits, one line per slot, so a glance from across the room still works. */", "  /**", "   * No face (no camera, tracking lost, or ring-only): every slot on one line", "   * with what waits there, so a glance from across the room still works, and", "   * the ring can swipe to one and tap it open.", "   */", "  awayList(): HudItem[] {", "    const views = this.views()", "    const n = views.reduce((k, v) => k + v.pending, 0)", "    const items: HudItem[] = [{ x: GAZE.x, y: rowY(0), text: n ? `roam ${GLYPH.mid} ${n} waiting` : `roam ${GLYPH.mid} nothing waiting` }]", "    views.slice(0, HINT_ROW - 2).forEach((v, i) => {", "      const it = this.queue.get(v.def.id)![0]?.item", "      const mark = i === this.awaySel ? GLYPH.diamond : v.pending ? GLYPH.dot : GLYPH.mid", "      // \"\u25cf events (3)  Confetti: ...\": the same count in brackets as the icon it flies to.", "      const what = it ? hudSafe(`${it.from}: ${it.text}`) : 'nothing waiting'", "      const count = it ? ` (${v.pending})` : ''", "      items.push({ x: LEFT, y: rowY(i + 2), text: truncate(`${mark} ${v.def.label}${count}  ${what}`, CARD_W), align: 'left' })", "    })", "    items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(this.notice() ?? 'swipe to pick \u00b7 tap to open', CARD_W) })", "    return items", "  }", "", "  /** Laptop-side summary per slot, for the wall preview and the side panel. */", "  describe(): { id: string; label: string; pending: number; unseen: number; top: string }[] {", "    return this.views().map(v => {", "      const st = this.queue.get(v.def.id)?.[0]", "      return { id: v.def.id, label: v.def.label, pending: v.pending, unseen: v.unseen, top: st ? `${st.item.from}: ${st.item.text}` : '' }", "    })", "  }", ""]
 function drawLaptopScreen(mode, t) {
   const d = sg, w = 1600, h = 1000, mono = px => `${px}px "DejaVu Sans Mono", Menlo, monospace`
   d.save()
@@ -372,7 +372,7 @@ function cardFrame(c) {
       line(r + i, `${num}${i === (c.sel || 0) ? G.dia : G.bul} ${o}`)
     })
   }
-  const hint = c.hint ?? (c.empty ? 'look away to close' : c.queue ? 'tap · nod keep · swipe skip · hold to say it' : 'tap send · swipe next · hold to talk · nod yes')
+  const hint = c.hint ?? (c.empty ? 'look away to close' : c.queue ? 'tap · swipe next · nod keep · hold to say it' : 'tap send · swipe next · hold to talk · nod yes')
   items.push({ x: HW / 2, y: rowY(HINT_ROW), text: truncate(hint, CARD_W) })
   return items
 }
@@ -692,11 +692,11 @@ const S3 = {
   ],
   nods: [4.2],
   vo: [[0.3, 2.8, 'Event picks come one at a time.']],
-  gfx: [[3.6, 6.2, 'nod = keep'], [6.6, 9.4, 'thumbs-up = keep'], [10.3, 12.8, 'finger swipe = skip']],
-  film: [[6.6, 8.4, 'C, thumbs-up in front of the webcam'], [10.3, 11.6, 'C, finger swipes sideways']],
+  gfx: [[3.6, 6.2, 'nod = keep'], [6.6, 9.4, 'thumbs-up = keep'], [10.3, 12.8, 'say "skip"']],
+  film: [[6.6, 8.4, 'C, thumbs-up in front of the webcam'], [10.3, 11.6, 'C, holds the touchpad, says "skip"']],
 }
 S3.cards[0][2] = t => t < 1.85 ? C.ev1 : w(C.ev1, { hint: 'keeping... tap to cancel' })
-S3.cards[1][2] = t => t < 2.25 ? C.ev2 : w(C.ev2, { hint: 'keeping... swipe to cancel' })
+S3.cards[1][2] = t => t < 2.25 ? C.ev2 : w(C.ev2, { hint: 'keeping... tap to cancel' })
 S3.cards.push([12.6, 13.2, w(C.ev3, { empty: true, more: '', from: '' })])
 shot('03-event-picks', 14, t => pov(S3, t), 'Event picks: keep, keep, skip')
 
@@ -734,7 +734,7 @@ const S5 = {
   vo: [[0.4, 5.6, 'While I’m coding, Halo holds anything that can wait.'], [5.9, 8.2, 'Unless it can’t wait.']],
   say: [[14.9, 16.6, 'warmer']],
   gfx: [[6.2, 9.4, 'urgent breaks through'], [14.6, 17.4, 'say how to change it'], [17.6, 20.6, 'nothing sends without a nod']],
-  film: [[14.6, 16.6, 'C, finger holding the temple']],
+  film: [[14.6, 16.6, 'C, finger holding the touchpad']],
 }
 shot('05-focus-mode', 21, t => pov(S5, t), 'Focus mode, urgent alert, reply made warmer by voice')
 

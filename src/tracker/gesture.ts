@@ -7,9 +7,9 @@
  *         setup's "nod once" when he did it (NodTune), else NOD_DEFAULTS.
  *
  * No head shake any more (dropped Nov 27, with Jeff): a shake is a quick yaw
- * swing, and yaw is what picks the icons, so the two fight. "No" is a
- * pointing-finger swipe in front of the webcam instead (hands.ts), or the
- * ring / temple. The `Gesture` type keeps 'shake' as the name of the "no"
+ * swing, and yaw is what picks the icons, so the two fight. "No" is the
+ * dismiss / skip choice on the ring or touchpad, or said out loud. The
+ * `Gesture` type keeps 'shake' as the name of the "no"
  * answer (halo.gesture, grab.gesture, the X key).
  * After a nod nothing fires for `cooldownMs`.
  *

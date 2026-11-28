@@ -82,11 +82,17 @@ const ICON_MAX_FAILS = 2
 /**
  * Our block in the glasses' context menu (tap, then hold; the OS adds Display
  * off, Brightness and Close around it). A pick goes to the tracker as the same
- * controlAction as the phone page's button, so there is one arrange mode. The
- * label stays put while arranging (changing it needs a rebuild); picking it
- * again finishes, and so does a tap.
+ * controlAction as the phone page's button, so there is one arrange mode.
+ * While arranging the item reads "Save arrangement" (Jeff, Nov 28): the label
+ * follows the tracker's `controls`, and changing it is one page rebuild,
+ * queued in pump() like any other bridge call. Picking it again finishes, and
+ * so does a tap.
  */
-const MENU = [{ id: 1, name: 'Arrange icons', action: 'arrange' as ControlAction }]
+const menuFor = (arranging: boolean) => [{ id: 1, name: arranging ? 'Save arrangement' : 'Arrange icons', action: 'arrange' as ControlAction }]
+let MENU = menuFor(false)
+/** What the glasses' menu says: arranging or not. null = nothing to change. */
+let menuArranging = false
+let menuWanted: boolean | null = null
 
 /**
  * The OS sends foregroundEnter as the context menu slides in, and Bluetooth
@@ -237,6 +243,7 @@ function onMessage(m: ToGlasses | FromPairing) {
       break
     case 'controls':
       controls = m.c
+      if (m.c.arranging !== menuArranging) { menuWanted = m.c.arranging; void pump() }
       renderControls()
       break
   }
@@ -252,7 +259,7 @@ let controls: HaloControls | null = null
 
 const TOGGLES: [ControlBool, string, string][] = [
   ['haloFocus', 'Focus mode', "Hold what isn't urgent while I work"],
-  ['haloHands', 'Hand gestures', 'Thumbs-up and finger swipes at the webcam'],
+  ['haloHands', 'Thumbs-up', 'Yes at the webcam, hand at face height'],
   ['haloCornerIcon', 'Card icon', "The app's picture in a card's corner"],
   ['status', 'Stats row', 'fps and push time on the glasses'],
 ]
@@ -327,8 +334,9 @@ async function pump() {
   if (pumping || !display || performance.now() < quietUntil) return
   pumping = true
   try {
-    while (pending || micWanted !== null || imuWanted !== null || iconWanted !== undefined) {
+    while (pending || micWanted !== null || imuWanted !== null || iconWanted !== undefined || menuWanted !== null) {
       if (micWanted !== null) { const on = micWanted; micWanted = null; await setMic(on); continue }
+      if (menuWanted !== null) { const a = menuWanted; menuWanted = null; await setMenu(a); continue }
       if (imuWanted !== null) { const w = imuWanted; imuWanted = null; await setImu(w.on, w.pace); continue }
       if (iconWanted !== undefined) { const s = iconWanted; iconWanted = undefined; await setIcon(s); continue }
       const f = pending!
@@ -343,6 +351,16 @@ async function pump() {
   } finally {
     pumping = false
   }
+}
+
+/** The menu item's label for arranging or not: one page rebuild, then the corner icon again. */
+async function setMenu(arranging: boolean) {
+  if (!display || arranging === menuArranging) return
+  const items = menuFor(arranging)
+  const r = await display.setMenu(items)
+  if (r === 'busy') { menuWanted ??= arranging; await new Promise(res => setTimeout(res, 50)); return }
+  if (r === 'ok') { menuArranging = arranging; MENU = items; iconAgain(); note(`menu: ${items[0].name}`); return }
+  note('menu label change failed')
 }
 
 async function setMic(on: boolean) {

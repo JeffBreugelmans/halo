@@ -1238,20 +1238,13 @@ function trackHands(src: HTMLVideoElement | VideoFrame, now: number) {
   if (g) onHandGesture(g, now)
 }
 
+/** A thumbs-up (the only hand gesture since Nov 28): yes on a grab card or a Halo card. */
 function onHandGesture(g: HandGesture, now: number) {
-  const name = { thumb: 'thumbs-up', swipe: 'swipe sideways', up: 'swipe up', down: 'swipe down' }[g]
   if (grab.deciding) {
-    if (g === 'thumb' || g === 'swipe') {
-      if (grab.gesture(g === 'thumb' ? 'nod' : 'shake', now)) note(`grab: ${name} (webcam)`)
-    }
+    if (grab.gesture('nod', now)) note('grab: thumbs-up (webcam)')
     return
   }
-  if (g === 'up' || g === 'down') {
-    // The same as a ring or temple swipe on an open card or the away list.
-    if ((halo.open !== null || halo.away) && halo.move(g === 'up' ? -1 : 1)) note(`halo: ${name} (webcam)`)
-    return
-  }
-  if (halo.handGesture(g, now)) note(`halo: ${name} (webcam)`)
+  if (halo.handGesture(g, now)) note('halo: thumbs-up (webcam)')
 }
 
 async function startFace() {

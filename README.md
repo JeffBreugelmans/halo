@@ -8,10 +8,10 @@ Halo hangs five small icons in the air around your laptop, seen through Even
 Realities G2 glasses. When something needs you, an arrow points at its icon.
 Turn your head to it and a card opens: Claude has already read the item, summed
 it up in a line and drafted replies. Nod (or give the webcam a thumbs-up) to
-send the first one, swipe for another, point and swipe a finger sideways to
-say no, or hold the touchpad and say what you want. Look back at your work and
-the card folds away. It works with or without the ring: at the desk, hand
-gestures in front of the webcam stand in for the ring's swipes (Desk); on the
+send the first one, swipe for another or to "dismiss", or hold the touchpad and
+say what you want. Look back at your work and the card folds away. It works
+with or without the ring: the touchpad behind your ear does the same swipes
+and taps, at the desk (Desk) and on the
 move (Roam), the ring or the touchpad behind your ear does it.
 
 - **Demo video:** coming Saturday, Nov 28.
@@ -151,9 +151,7 @@ the monitor, and draws HUD text that stays put in the room. That is what makes
 | --- | --- | --- |
 | Look | turn your head to an icon | opens its card; looking back closes it |
 | Nod | head gesture, from the webcam | yes (send the selected answer, keep) |
-| Thumbs-up | hand in front of the webcam, held half a second | yes, after "sending... swipe to cancel" (1.5 s) |
-| Point and swipe sideways | index finger, left or right, in front of the webcam | no (dismiss, skip, deny) with "tap to undo"; during "sending..." it cancels |
-| Point and swipe up / down | index finger, in front of the webcam | move between drafts and answers, like a ring swipe |
+| Thumbs-up | whole hand in view of the webcam, held half a second | yes, after "sending... tap to cancel" (1.5 s) |
 | Nod down / chin up | head gesture, from the glasses' IMU, only without the webcam | yes after a cancellable "sending..." / no with "tap to undo" |
 | Swipe | ring or touchpad | move between drafts and answers (in Roam, on the move, this is the way) |
 | Tap | ring or touchpad | do the selected one |
@@ -267,9 +265,9 @@ laptop dev server: /halo/assist → Claude      (API keys stay here, never on th
   - the five slots, look-to-open cards and edge arrows ([src/tracker/halo.ts](src/tracker/halo.ts));
   - the scripted timelines, including the demo video's ([src/tracker/haloSources.ts](src/tracker/haloSources.ts));
   - hand gestures from the webcam ([src/tracker/hands.ts](src/tracker/hands.ts), MediaPipe Gesture
-    Recognizer on the laptop, only while a card or list is open): thumbs-up held half a second is
-    yes, a pointing-finger swipe sideways is no, up and down move through the list. Hands resting
-    on the keyboard are ignored; "hand gestures (webcam)" in the side panel turns them off;
+    Recognizer on the laptop, only while a card or list is open): a thumbs-up held half a second
+    is yes. Hands resting on the keyboard are ignored; "hand gestures (webcam)" in the side panel
+    turns it off. (Pointing-finger swipes were tried and dropped: a sideways swipe read as a yes);
   - the nod from the webcam pose ([src/tracker/gesture.ts](src/tracker/gesture.ts)); a nod is
     told by its shape (a quick dip and back up, [src/tracker/nod.ts](src/tracker/nod.ts)), so a small
     natural nod counts and a held look down at the keyboard does not. First-run setup asks for one
@@ -362,8 +360,7 @@ would split it like this:
   cards, the corner icon, double-tap, the phone controls, the hidden-tab
   pump. The Claude Code hook end to end on a real dev server, also from
   another machine's address; on Nov 27 it was installed on the DGX Spark.
-- **Not yet:** on the glasses, reliable finger swipes (they work, but not
-  every time), the corner icon with the text drawn in front of it, the nod
+- **Not yet:** on the glasses, the nod
   thresholds, what the IMU's x/y/z mean, the microphone's sample rate, ring
   vs touchpad input and a Telegram reply sent from a card; a real Claude Code
   session through the hook (the demo video's beat 8 is the first), the
@@ -388,8 +385,7 @@ items and live items arrive between them.
 | pick a draft / keep or skip | swipe (ring or touchpad) | ↑ / ↓ |
 | do it | tap | Space |
 | yes | nod, or a thumbs-up at the webcam | Y |
-| no (dismiss, skip) | point and swipe sideways at the webcam | X |
-| move through a card or list without the ring | point and swipe up / down at the webcam | ↑ / ↓ |
+| no (dismiss, skip) | swipe to dismiss or skip and tap, or say it | X |
 | yes / no without tracking (cancel and undo lines) | nod down / chin up | Y / X in Roam |
 | talk to Claude about the item | hold, speak, release | hold T (laptop mic), or type in the Halo box |
 | next demo item / restart the demo | - | N / R |
@@ -605,7 +601,7 @@ server, and the server reads the sentence:
 
 The glasses show "UnitedXR logo / to conferences · data/logos/unitedxr.png /
 nod to save". Nod, thumbs-up or tap, then 1.5 s of "saving... tap to cancel";
-a finger swipe sideways (or X) cancels. Without a Claude key a local parser handles "for <name>" and "to
+X cancels. Without a Claude key a local parser handles "for <name>" and "to
 halobot / telegram". If the repo or the owner chat isn't set, the card says
 which variable to set.
 

@@ -30,9 +30,17 @@ BUIDL.
 Built Fri, not yet confirmed on the glasses (decide before a take whether
 each one is in or switched off): the corner icon with the text layer in
 front of it; double-tap closes a card; thumbs-up re-arms only when lowered;
-finger swipes (Jeff: "not perfect, but good enough for the demo"); the ±4.2°
+the ±4.2°
 square zone (his browser needs 4.2 typed in); the phone controls in the Even
 App ("phone app looks good").
+
+Sat Nov 28, Jeff's last device checks before filming: arranging works with
+the ring; the glasses menu item reads "Save arrangement" while arranging
+(glasses/main.ts menuFor, Display.setMenu: one page rebuild, then the corner
+icon again); the corner icon, double-tap and calibration are confirmed; the
+finger swipes are gone (a sideways swipe read as a yes), the thumbs-up stays
+(whole hand in view, so at about face height). Reload the phone page after
+pulling.
 
 Calibration fits no roll since Sat Nov 28 (Jeff: it is about direction, not
 tilt; the fitted roll tilted the room on the HUD and the wall preview). calib.ts
@@ -174,7 +182,7 @@ Telegram reply; mic B/s for `MIC_RATE`.
   build:web copy, remove the stale `dist/halo/app/assets/tracker-*.js`.
 - Done Nov 27: /halo leads with Duet's 3D explainer (`#in-the-room`, resume
   repo `site/static/halo/room3d/`, live at /halo/room3d/), and the page
-  describes thumbs-up and finger swipes, not the head shake.
+  describes the thumbs-up, not the head shake or finger swipes.
 - After a change that matters for the hosted page (jeffxr.pages.dev/halo/app/):
   `npm run build:web`, copy `dist-web/*` to `c:\git\resume\site\static\halo\app\`,
   `python site/build.py`, commit only those files, deploy (Jeff OKs deploys).
@@ -210,9 +218,9 @@ the monitor (chat left, proxie right, repo / spark / events above). Facing one
 opens a head-locked card; a slot with anything waiting (read or not, since
 Nov 27) draws an edge arrow toward its icon until it is answered.
 Chat cards get a Claude summary and drafts; hold to talk sends speech to Claude.
-The events card is a keep/skip queue. Nod or thumbs-up = yes, pointing-finger
-swipe sideways = no (webcam hand gestures, see "Hand gestures" below; the head
-shake was dropped Nov 27). Sources are
+The events card is a keep/skip queue. Nod or a webcam thumbs-up = yes; no is
+the dismiss / skip choice (swipe, tap) or said out loud (see "Hand gestures"
+below; the head shake was dropped Nov 27, the finger swipes Nov 28). Sources are
 scripted mocks (haloSources.ts) plus live ones through server/hub.ts:
 `POST /halo/ask` holds the request until Jeff answers (used by
 scripts/halo-hook.mjs, the Claude Code hook), and server/discord.ts polls a
@@ -266,7 +274,12 @@ match what the app renders on device (simulator export: 576×288 RGBA PNG).
 **K** in the tracker, **S** in capture.html and `npm run stills` (ffmpeg, from a
 recording) make them; TODO-JEFF.md lists the film beats to grab.
 
-- **Hand gestures (2026-11-27, not tried with a real hand or on the glasses):**
+- **Hand gestures (2026-11-27; finger swipes dropped Nov 28):** only the
+  thumbs-up is left. On the glasses (Nov 28) it works, but only with the whole
+  hand in view, so at about face height; the finger swipes didn't: a sideways
+  swipe read as a yes. So hands.ts reads only Thumb_Up, and a hand-made send
+  waits behind "sending... tap to cancel" like any other. The rest of this
+  note is the Nov 27 design, kept for its numbers:
   Jeff found the "no" head shake didn't work on the glasses. It already came
   from the webcam (the G2 IMU has no yaw), but it read the One Euro-filtered
   yaw and a shake fights with turning to pick icons, so with Jeff it was
@@ -522,7 +535,7 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   2. An arrow appears when an item arrives (N on the laptop).
   3. The card opens and stays open through a nod, and closes when you look back at the laptop.
   4. Swipe moves ◆ and tap acts.
-  5. Nod, thumbs-up and finger swipes work.
+  5. Nod and thumbs-up work.
   6. Hold to talk works: speak, release, and check the B/s number.
   7. IMU probe (`npm run imu`): which axis is pitch, the units, samples/s per
      pace; paste its suggested line into `IMU_GESTURE`.
@@ -674,7 +687,7 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `src/tracker/haloSources.ts` | `SLOTS`, the scripted demo `SCRIPT`, `followUp`, `MockFeed` |
 | `src/tracker/previewRoom.ts` | `?preview` layout: a front-on room map (laptop low, headroom above the top row) over the HUD window; `previewLayout`, `roomBounds`, `roomView`. The mouse points at a spot on the screen plane and `poseLookingAt` (geometry.ts) puts the sight point there |
 | `src/tracker/gesture.ts` | `HeadGestures`: nod (via nod.ts, raw pitch). No head shake since Nov 27 |
-| `src/tracker/hands.ts`, `handTracker.ts` | Webcam hand gestures: `HandGestures` (thumbs-up held `holdMs`, pointing-finger swipe sideways / up / down, `HAND_DEFAULTS`), MediaPipe Gesture Recognizer wrapper (lazy, laptop only) |
+| `src/tracker/hands.ts`, `handTracker.ts` | Webcam hand gesture: `HandGestures` (thumbs-up held `holdMs`, re-armed after `rearmMs` down; finger swipes dropped Nov 28; `HAND_DEFAULTS`), MediaPipe Gesture Recognizer wrapper (lazy, laptop only) |
 | `src/tracker/nod.ts` | `NodDetector`: a nod by its shape (quick dip and back, rolling rest, speed, depth); `tuneFromNod` sets thresholds from setup's "nod once"; axis-agnostic so the IMU can use it later |
 | `src/tracker/imuGesture.ts` | `ImuGestures`: glasses-only nod down / chin up from the G2 IMU; `IMU_GESTURE` (every guess about the IMU), `IMU_PACE` |
 | `imu.html`, `src/imu/` | IMU probe on the glasses (`npm run imu`): live x/y/z, labelled takes, `analyze.ts` suggests `IMU_GESTURE`; server/imuLog.ts saves takes to recordings/ |

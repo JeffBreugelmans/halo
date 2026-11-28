@@ -10,7 +10,7 @@
  *   plan     the server (Claude, or a local parser) works out what it is and
  *            where it goes;
  *   confirm  the card: "UnitedXR logo / to conferences · data/logos/... /
- *            nod to save". Nod, thumbs-up or tap goes on, a finger swipe (or X) cancels;
+ *            nod to save". Nod, thumbs-up or tap goes on, X cancels;
  *   later    "saving... tap to cancel" for SEND_GRACE_MS, like a reply;
  *   busy     the server saves or sends it, and the result shows as a toast.
  *

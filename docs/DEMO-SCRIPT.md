@@ -37,18 +37,16 @@ differences on camera:
   the take no longer needs the tracker window visible.
 - **Discord keep/skip are Halo Bot's own reactions** (a separate bot), which
   Confetti counts without any change on its side.
-- **No head shake** (Nov 27): the G2's IMU can't sense turning left and
-  right, and a webcam head shake fights with turning to pick icons. "No" is
-  now a **pointing-finger swipe sideways** in front of the webcam, and
-  **thumbs-up** (held half a second) is a second "yes" next to the nod. In
-  beat 3: nod "keep" on the first, thumbs-up "keep" on the second (it shows
-  "keeping... swipe to cancel" for 1.5 s), finger swipe "skip" on FOSDEM.
-  Keep the hand in the webcam's view, about chest height, not down at the
-  keyboard. Finger swipes up and down move the ◆ like the ring: Halo works
-  with or without the ring (in Desk the webcam stands in for its swipes;
-  in Roam, on the move, the ring or touchpad is the input; hold to talk stays on the ring
-  or touchpad). The rendered placeholder cut (v2, Nov 28) shows these; the first cut
-  still had a head shake.
+- **No head shake, no finger swipes** (Nov 27 and 28): the G2's IMU can't
+  sense turning left and right, a webcam head shake fights with turning to
+  pick icons, and a finger swipe sideways read as a yes on the glasses. A
+  **thumbs-up** (held half a second, the whole hand in view, so at about
+  face height) is a second "yes" next to the nod. In beat 3: nod "keep" on
+  the first, thumbs-up "keep" on the second (it shows "keeping... tap to
+  cancel" for 1.5 s), and **hold and say "skip"** on FOSDEM (or swipe to
+  skip and tap). Halo works with or without the ring: the touchpad does the
+  same swipes and taps. The rendered placeholder cut (v2) still shows a
+  finger swipe for the skip; re-render it.
 - **Late Nov 27, on camera:** the labels are **chats, repos, events, spark,
   proxie**, and Maya is now **Philippe** (Jeff's cofounder at AfterNow);
   chat cards read "chats · Philippe · Telegram", the visitor card "JB Proxie
@@ -69,7 +67,7 @@ differences on camera:
 | --- | --- | --- | --- |
 | 1 | 0:00-0:10 | Cold open: glance at chat, nod, back to work | The whole loop in two seconds |
 | 2 | 0:10-0:24 | Title, Halo launching on the glasses, the room with five icons | What the user sees first; five sources, not a dashboard |
-| 3 | 0:24-0:38 | Event picks: keep, keep, skip | Nod and thumbs-up keep, a finger swipe skips, one item at a time |
+| 3 | 0:24-0:38 | Event picks: keep, keep, skip | Nod and thumbs-up keep, "skip" said out loud, one item at a time |
 | 4 | 0:38-0:50 | JB Proxie's visitor: ring swipe to a better reply, tap | Ring input, Claude's drafts |
 | 5 | 0:50-1:12 | **Focus mode:** busy in VS Code, Sam's message waits, the Spark's disk alert breaks through; then Sam's reply made **warmer by voice** | Halo stays quiet while he works; voice edits a draft, nothing sends without a nod |
 | 6 | 1:12-1:26 | Training run: hold and speak | Voice becomes a reply |
@@ -239,7 +237,7 @@ minutes; the edit trims the coding gaps. This is `FILM_SCRIPT` and
 | 8 s | chats | Philippe | Are we still on for the demo dry run Thursday? I can do 3 or 5 pm. | Nod: Yes, 3 pm works |
 | 40.0 s | events | Conference Confetti | Factory Innovation Week Tokyo 2027, Wearable Expo | Nod: keep |
 | 40.6 s | events | Conference Confetti | AI EXPO KOREA 2027 | Nod: keep |
-| 41.2 s | events | Conference Confetti | FOSDEM 2027 | Finger swipe sideways: skip |
+| 41.2 s | events | Conference Confetti | FOSDEM 2027 | Hold, say "skip" |
 | 75 s | proxie | JB Proxie · jeffxr.com | A visitor asks whether you take AR consulting for retail... | Ring swipe, tap |
 | 88-108 s | none | none | **Busy stretch:** focus mode treats him as working in VS Code | Keeps coding |
 | 92 s | chats | Sam | Sent you the renders for the booth, no rush, look when you have a minute. | Held until 108 s |

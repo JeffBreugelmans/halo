@@ -1060,12 +1060,12 @@ describe('halo webcam hand gestures', () => {
     return { h, sent, t: GESTURE_AFTER_MS + 100 }
   }
 
-  it('thumbs-up sends after "sending... swipe to cancel", and a swipe in time cancels it', () => {
+  it('thumbs-up sends after "sending... tap to cancel", and a tap in time cancels it', () => {
     const { h, sent, t } = openChat()
     expect(h.handGesture('thumb', t)).toBe(true)
-    expect(run(h, null, t, t + 100)).toContain('sending to Philippe... swipe to cancel')
+    expect(run(h, null, t, t + 100)).toContain('sending to Philippe... tap to cancel')
     expect(h.waiting).toBe(true)
-    expect(h.handGesture('swipe', t + 300)).toBe(true)
+    expect(h.tap(t + 300)).toBe(true)
     expect(run(h, null, t + 350, t + 400)).toContain('cancelled, nothing sent')
     run(h, null, t + 400, t + SEND_GRACE_MS + 500)
     expect(sent).not.toHaveBeenCalled()
@@ -1075,14 +1075,6 @@ describe('halo webcam hand gestures', () => {
     h.handGesture('thumb', t2)
     run(h, null, t2, t2 + SEND_GRACE_MS + 100)
     expect(sent).toHaveBeenCalledWith(expect.objectContaining({ from: 'Philippe' }), expect.objectContaining({ do: 'send' }))
-  })
-
-  it('a swipe dismisses with "tap to undo"', () => {
-    const { h, sent, t } = openChat()
-    expect(h.handGesture('swipe', t)).toBe(true)
-    expect(run(h, null, t, t + 100)).toContain('dismissed · tap to undo')
-    run(h, null, t + 100, t + UNDO_MS + 100)
-    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ from: 'Philippe' }), { do: 'skip' })
   })
 
   it('nothing happens right after the card opens', () => {

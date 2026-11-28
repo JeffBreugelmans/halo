@@ -104,6 +104,36 @@ export class Display {
       : undefined
   }
 
+  /**
+   * New labels for our context-menu items (e.g. "Save arrangement" while
+   * arranging). The menu only changes with a page rebuild, so this rebuilds
+   * the page as it is (the text, and the image container if it has one; its
+   * bitmap has to be sent again after). One bridge call, like push().
+   */
+  async setMenu(items: { name: string; id: number }[]): Promise<'ok' | 'busy' | 'fail'> {
+    if (this.busy) return 'busy'
+    this.busy = true
+    try {
+      this.menu = items.length
+        ? new MenuContainerProperty({ menuItems: items.map(m => new MenuItemProperty({ itemName: m.name, itemID: m.id })) })
+        : undefined
+      const ok = await this.bridge.rebuildPageContainer(
+        new RebuildPageContainer({
+          containerTotalNum: this.image ? 2 : 1,
+          textObject: [this.container(this.lastPushed)],
+          ...(this.image ? { imageObject: [this.imageContainer(this.image)] } : {}),
+          ...this.menuPart(),
+        })
+      )
+      this.onScreenLen = this.lastPushed.length
+      return ok ? 'ok' : 'fail'
+    } catch {
+      return 'fail'
+    } finally {
+      this.busy = false
+    }
+  }
+
   /** `menuObject` for a create or rebuild, or nothing when there is no menu. */
   private menuPart() { return this.menu ? { menuObject: this.menu } : {} }
 

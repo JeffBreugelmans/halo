@@ -27,6 +27,21 @@ describe('Display context menu', () => {
     }
   })
 
+  it('changes a label with one rebuild that keeps the text and the image container', async () => {
+    const { bridge, calls } = fakeBridge()
+    const d = new Display(bridge, { menu: [{ id: 1, name: 'Arrange icons' }] })
+    await d.create('seed')
+    await d.showImage([0, 1, 2], { x: 500, y: 0, w: 48, h: 48 })
+    expect(await d.setMenu([{ id: 1, name: 'Save arrangement' }])).toBe('ok')
+    const last = calls.at(-1)!.arg as { menuObject?: { menuItems?: { itemName?: string }[] }; imageObject?: unknown[]; containerTotalNum?: number }
+    expect(last.menuObject?.menuItems?.map(m => m.itemName)).toEqual(['Save arrangement'])
+    expect(last.imageObject).toHaveLength(1)
+    expect(last.containerTotalNum).toBe(2)
+    // Later rebuilds keep the new label.
+    await d.resync('frame')
+    expect(calls.at(-1)!.arg.menuObject?.menuItems?.map(m => m.itemName)).toEqual(['Save arrangement'])
+  })
+
   it('sends no menu when there is none', async () => {
     const { bridge, calls } = fakeBridge()
     const d = new Display(bridge)

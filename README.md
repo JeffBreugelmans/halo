@@ -697,3 +697,13 @@ webcam**. `?mode=halo` (any mode name) opens the page in that mode.
 Press **M** for the simulated head and open `glasses.html` in a second tab as a
 stand-in phone. `npm test` and `npm run smoke` cover the logic and a headless
 run of the page.
+
+## License
+
+Halo is released under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+It is free to use, change and share for personal and other non-commercial
+purposes. Commercial use needs my permission: get in touch through
+[jeffxr.com](https://www.jeffxr.com).
+
+The dependencies keep their own licenses (MIT, ISC and Apache-2.0); the
+MediaPipe models are downloaded at install time under Apache-2.0.

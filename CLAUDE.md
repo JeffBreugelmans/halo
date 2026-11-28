@@ -15,7 +15,26 @@ no yaw"). The camera supplies the heading the glasses can't.
 
 ## Halo (hackathon build, 2026-11-26)
 
-### Pick up here (end of Thu 2026-11-26; next session Fri or Sat)
+### Pick up here (end of Fri 2026-11-27): dev work is done
+
+Jeff, Fri night: "the dev work for this demo is done". Saturday is for the
+**demo recording**, the **web page** and the **DoraHacks BUIDL page**
+(TODO-JEFF.md sections 7 and 8, docs/DEMO-SCRIPT.md). Don't add features;
+fix only what breaks while filming, and keep `npm test` and `npm run smoke`
+green. Everything is on `main` in both repos; the repo is public at
+github.com/JeffBreugelmans/halo; the page is jeffxr.pages.dev/halo (the only
+copy maintained). When the final video is on YouTube: embed it on the page
+(resume repo `site/src/raw/halo.html`, build, deploy) and link it from the
+BUIDL.
+
+Built Fri, not yet confirmed on the glasses (decide before a take whether
+each one is in or switched off): the corner icon with the text layer in
+front of it; double-tap closes a card; thumbs-up re-arms only when lowered;
+finger swipes (Jeff: "not perfect, but good enough for the demo"); the ±4.2°
+square zone (his browser needs 4.2 typed in); the phone controls in the Even
+App ("phone app looks good").
+
+### Before that: end of Thu 2026-11-26
 
 Jeff submits **Saturday evening** his time (travelling, 16" laptop below eye
 level). Fri: open device items and rehearsal; Sat: film, edit, submit

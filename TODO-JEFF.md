@@ -209,12 +209,20 @@ restart `npm run dev`.
 
 ## 5. Claude Code on the Spark (repo slot)
 
-- [ ] On the Spark: `export HALO_URL=http://<laptop's tailnet name>:4173`,
-      then `mkdir -p ~/.claude && curl -fo ~/.claude/halo-hook.mjs "$HALO_URL/halo/hook.mjs"`.
-- [ ] `node ~/.claude/halo-hook.mjs --test`: answer the fake prompt on the
-      tracker or glasses.
-- [ ] `node ~/.claude/halo-hook.mjs --install`, then start a new Claude Code
-      session. The hooks are global on the Spark while installed.
+- [x] On the Spark (done by Claude over `ssh spark`, Nov 27 night): a fresh
+      clone at `~/git/halo`, the hook fetched to `~/.claude/halo-hook.mjs`
+      from the laptop over Tailscale, and `--install` run. Your settings were
+      kept; the hooks were merged into `~/.claude/settings.json`, and the old
+      file is `settings.json.bak`.
+- [x] `--test` reached the laptop (it answered "no tracker open", since the
+      tracker page wasn't connected then). Answer one test card yourself with
+      the tracker open: on the Spark, `cd ~/git/halo && node ~/.claude/halo-hook.mjs --test`.
+- [ ] To film beat 8: tracker open on the laptop, then on the Spark
+      `cd ~/git/halo && claude` (a new session; the card says "Claude Code ·
+      halo"). The hooks are global on the Spark: while the tracker is open,
+      every permission prompt and "finished" message there goes to the
+      glasses first (up to 5 min, then the terminal). To remove them after the
+      hackathon, take the "hooks" block out of `~/.claude/settings.json`.
 - [ ] One real session end to end: a permission ask and a "finished" card,
       answered from the glasses. Only a stand-in has been tested so far.
 

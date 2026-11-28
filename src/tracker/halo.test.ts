@@ -604,7 +604,7 @@ describe('head gestures', () => {
     expect(feed(new HeadGestures(), t => [0.5, -bump(t, 500, 12)], 600)).toBe('nod')
   })
 
-  it('a head shake is not a gesture any more (no is a finger swipe now)', () => {
+  it('a head shake is not a gesture any more (no is a swipe to dismiss and a tap, or saying it)', () => {
     expect(feed(new HeadGestures(), t => [10 * Math.sin((2 * Math.PI * Math.min(t, 600)) / 600), 0.5], 700)).toBeNull()
   })
 

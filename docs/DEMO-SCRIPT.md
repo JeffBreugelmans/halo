@@ -127,14 +127,14 @@ where I want them". It needs 6 to 8 s from elsewhere: beat 9 (step away,
 | --- | --- | --- | --- |
 | POV | The glasses' menu (Display off, **Arrange icons**, Brightness, Close), then "arrange icons", the box, "hold to move chats · tap when done" | Taps then holds the touchpad (or ring) to open the menu, picks **Arrange icons**, looks at the chat icon. Fallback: A on the laptop | VO: "And they go where I want them." |
 | POV (+ A wide for the head turn) | "moving chats · let go to drop, swipe to cancel"; ● chats slides across the desk | Holds the touchpad, turns to the phone, lets go when ● chat sits on it | VO: "Chat lives on my phone." GFX: "look, hold, let go" |
-| POV | ● chats (1) resting on the real phone; then its card | Taps (done), glances at the phone: the box catches it, the card opens | None |
+| POV | ● chats (1) resting on the real phone; then its card | Taps, or picks **Save arrangement** in the menu (done), glances at the phone: the box catches it, the card opens | None |
 
 From the glasses (Nov 28): **Arrange icons** in the glasses' context menu
 starts the same arrange mode as A, so the whole beat happens on the glasses,
-with or without the ring. A swipe while holding an icon puts it back; a tap,
-or picking Arrange icons again, finishes. Not tried on the device yet: if the
-menu doesn't show the item, or the tap that opens the menu also counts as a
-tap in Halo, press A instead.
+with or without the ring (Jeff, Nov 28: it works with the ring). While
+arranging, the same menu item reads **Save arrangement**: picking it, or a
+tap, finishes. A swipe while holding an icon puts it back. If the menu
+misbehaves on the day, press A instead.
 
 Set up before the take: move chat once in rehearsal so the drop spot is
 known, then put chat back (Esc while holding, or drag it home) so the take

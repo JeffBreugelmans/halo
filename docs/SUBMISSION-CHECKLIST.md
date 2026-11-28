@@ -24,7 +24,7 @@ sections 7 and 8), and the beats are in [DEMO-SCRIPT.md](DEMO-SCRIPT.md).
 ## Film the real glasses footage
 
 Close `.env.local` and clear the terminal before any shot that shows the
-laptop screen. Shots, 45 to 55 s in total, phone camera held inside the
+laptop screen. Shots, 50 to 60 s in total, phone camera held inside the
 glasses:
 
 - [ ] Roam walk-in: the stacked rows while walking to the desk.
@@ -33,10 +33,14 @@ glasses:
 - [ ] Reply to Philippe: swipe to a draft, nod to send.
 - [ ] The reply landing in Telegram on another device.
 - [ ] Look around the icons one by one.
+- [ ] Events: nod to keep one, thumbs-up at the webcam to keep the next,
+  then hold and say "skip" (or swipe to skip and tap). This replaces the
+  point-swipe dismiss: finger swipes are gone.
 - [ ] Hold to talk.
 - [ ] Arrange from the glasses: tap then hold to open the menu, pick
   **Arrange icons**, look at an icon, hold, turn to a new spot (a real
-  object), let go, tap to finish. Fallback: A on the laptop.
+  object), let go, then pick **Save arrangement** in the menu (or tap) to
+  finish. Fallback: A on the laptop.
 - [ ] Over the shoulder, with the laptop showing the face tracking.
 
 ## Edit and submit

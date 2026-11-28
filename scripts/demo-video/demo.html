@@ -876,7 +876,7 @@ shot('12a-honest', 6, t => { honest(t, 6); caption('Halo is for people who run a
 shot('12b-end', 3, t => endCard(t, 3), 'End card')
 
 // Not in the main cut: "Make it yours" (arrange an icon onto a real object). Needs the real desk.
-shot('xx-make-it-yours', 7, t => placeholder(t, 7, 'Make it yours: drag the chat icon onto the phone', 'POV + A wide · press A, look at chat, hold the temple, turn to the phone, let go · "look, hold, let go"', { vo: [[0, 7, 'And they go where I want them. Chat lives on my phone.']] }), 'Make it yours (placeholder, optional)')
+shot('xx-make-it-yours', 7, t => placeholder(t, 7, 'Make it yours: drag the chat icon onto the phone', 'POV + A wide · Arrange icons in the glasses menu (or A), look at chat, hold the touchpad, turn to the phone, let go · "look, hold, let go"', { vo: [[0, 7, 'And they go where I want them. Chat lives on my phone.']] }), 'Make it yours (placeholder, optional)')
 
 // ── API for render.py ────────────────────────────────────────────────────────
 window.SHOTS = SHOTS.map(s => ({ id: s.id, dur: s.dur, label: s.label }))

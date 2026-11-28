@@ -69,9 +69,10 @@ export type AssistFn = (r: AssistRequest) => Promise<AssistResult | { offline: t
  * part of the way, and the tracker only sees the head. 5° then felt too big once
  * the zone was drawn as a box, so 4° sideways × 0.6 of that up/down; Jeff found
  * that too wide and flat (2026-11-27), so a square of ±3° (about the same
- * area). The side panel's "open a card within" (`haloBoxDeg`) tunes it.
+ * area); after trying it, a text row (27 px ≈ 1.2° at 25°) more up, down and
+ * each side: ±4.2°. The side panel's "open a card within" (`haloBoxDeg`) tunes it.
  */
-export const HIT_DEG = 3
+export const HIT_DEG = 4.2
 
 /**
  * The open zone's four corners. ┌ ┐ └ ┘ are box drawing, the same Unicode block
@@ -86,8 +87,9 @@ const CORNER = { tl: '┌', tr: '┐', bl: '└', br: '┘' } as const
 export function zoneMarks(box: { x: number; y: number }, c: { x: number; y: number } = GAZE): HudItem[] {
   const x0 = c.x - box.x, x1 = c.x + box.x
   if (!ZONE_CORNERS) return [{ x: x0, y: c.y, text: '[' }, { x: x1, y: c.y, text: ']' }]
-  // Keep the corners on text rows: above the hint row, and not past the top.
-  const clampY = (y: number) => Math.max(rowY(0), Math.min(rowY(HINT_ROW - 1), y))
+  // Keep the corners on text rows: down to the hint row (a notice there wins
+  // the row, composeFrame drops the corner), and not past the top.
+  const clampY = (y: number) => Math.max(rowY(0), Math.min(rowY(HINT_ROW), y))
   const y0 = clampY(c.y - box.y), y1 = clampY(c.y + box.y)
   return [
     { x: x0, y: y0, text: CORNER.tl, align: 'left' },
@@ -1314,8 +1316,10 @@ export class Halo {
     views.slice(0, HINT_ROW - 2).forEach((v, i) => {
       const it = this.queue.get(v.def.id)![0]?.item
       const mark = i === this.awaySel ? GLYPH.diamond : v.pending ? GLYPH.dot : GLYPH.mid
-      const what = it ? `${v.pending}  ${hudSafe(`${it.from}: ${it.text}`)}` : 'nothing waiting'
-      items.push({ x: LEFT, y: rowY(i + 2), text: truncate(`${mark} ${v.def.label}  ${what}`, CARD_W), align: 'left' })
+      // "● events (3)  Confetti: ...": the same count in brackets as the icon it flies to.
+      const what = it ? hudSafe(`${it.from}: ${it.text}`) : 'nothing waiting'
+      const count = it ? ` (${v.pending})` : ''
+      items.push({ x: LEFT, y: rowY(i + 2), text: truncate(`${mark} ${v.def.label}${count}  ${what}`, CARD_W), align: 'left' })
     })
     items.push({ x: GAZE.x, y: rowY(HINT_ROW), text: truncate(this.notice() ?? 'swipe to pick · tap to open', CARD_W) })
     return items

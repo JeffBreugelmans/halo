@@ -214,11 +214,13 @@ async function browserChecks(chromePath, outDir) {
     // Fake glasses: record every frame the tracker sends.
     const frames = []
     const icons = []
+    const controls = []
     const gl = new WebSocket(`${WSB}/relay?role=glasses`)
     gl.on('message', d => {
       const m = JSON.parse(d.toString())
       if (m.t === 'frame') frames.push(m.text)
       if (m.t === 'icon') icons.push(m.slot)
+      if (m.t === 'controls') controls.push(m.c)
     })
     await new Promise(r => gl.once('open', r))
     const tap = (kind, source) => gl.send(JSON.stringify({ t: 'input', kind, source }))
@@ -370,6 +372,23 @@ async function browserChecks(chromePath, outDir) {
     await mouse(W / 2, H / 2)
     ok(await frameMatches(f => !f.includes('Nothing waiting.') && !f.includes('^ repo'), 3000), 'looking away closes the card; no arrow once handled')
     ok(await until(() => icons.at(-1) === null), 'closing the card clears the corner icon', JSON.stringify(icons))
+
+    // The phone page's Halo controls (src/shared/controls.ts): values arrive,
+    // a change from the phone reaches the tracker's settings, anything off the
+    // list is refused, and Arrange works from the phone.
+    ok(await until(() => controls.at(-1)?.mode === 'halo'), 'the phone gets the Halo controls', JSON.stringify(controls.at(-1)))
+    const phone = msg => gl.send(JSON.stringify(msg))
+    phone({ t: 'setControl', key: 'haloBoxDeg', value: 5.3 })
+    ok(await until(async () => (await settings()).haloBoxDeg === 5.2), 'a phone setting reaches the tracker (snapped to its step)')
+    ok(await until(() => controls.at(-1)?.values.haloBoxDeg === 5.2), 'and comes back to the phone')
+    phone({ t: 'setControl', key: 'haloBoxDeg', value: 4.2 })
+    phone({ t: 'setControl', key: 'sim', value: false })
+    await wait(400)
+    ok((await settings()).sim === true, 'the phone cannot change settings off its list')
+    phone({ t: 'controlAction', action: 'arrange' })
+    ok(await until(() => controls.at(-1)?.arranging === true), 'Arrange from the phone starts arranging')
+    phone({ t: 'controlAction', action: 'arrange' })
+    ok(await until(() => controls.at(-1)?.arranging === false), 'and finishes it')
 
     // Hidden page (another tab in front): requestAnimationFrame stops, and the
     // camera-frame pump has to keep the glasses fed. The test pattern's counter

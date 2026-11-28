@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>spatialG2 Glasses</title>
+  <title>Halo</title>
 </head>
 <body>
   <div>
-    <h1>SPATIALG2</h1>
-    <span class="sub">&middot; thin client &middot; tap = aim, swipe = mode, hold = status, double-tap = exit</span>
+    <h1>HALO</h1>
+    <span class="sub" id="conn">connecting to your laptop...</span>
   </div>
 
   <div id="server-box" hidden>
@@ -23,16 +23,36 @@
     <div class="hint">Open <b id="pair-where">-</b> on your laptop and enter this code. It works once and changes every 10 minutes.</div>
   </div>
 
-  <div class="grid two">
-    <span class="k">paired</span><span class="v"><span id="pair-state">-</span> <button id="btn-unpair" hidden>unpair</button></span>
-    <span class="k">relay</span><span class="v" id="relay">-</span>
-    <span class="k">bridge</span><span class="v" id="bridge">-</span>
-    <span class="k">frames</span><span class="v" id="frames">-</span>
-    <span class="k">display</span><span class="v" id="fps">-</span>
-  </div>
+  <main class="phone-scroll">
+    <!-- Halo's main settings, so the laptop page can stay in the background (src/shared/controls.ts). -->
+    <section id="halo-box" class="halo" hidden>
+      <div class="halo-status" id="halo-status">-</div>
+      <button id="act-halo" class="halo-btn primary" hidden>Open Halo on the laptop</button>
+      <div class="halo-seg" role="group" aria-label="View">
+        <button id="view-desk" class="halo-btn" aria-pressed="false">Desk<small>icons around the laptop</small></button>
+        <button id="view-roam" class="halo-btn" aria-pressed="false">Roam<small>everything in one list</small></button>
+      </div>
+      <div class="halo-actions">
+        <button id="act-arrange" class="halo-btn">Arrange icons</button>
+        <button id="act-setup" class="halo-btn">Run setup</button>
+        <button id="act-reset" class="halo-btn">Reset icon positions</button>
+      </div>
+      <div id="halo-rows"></div>
+    </section>
 
-  <pre id="frame"></pre>
-  <pre id="log"></pre>
+    <details class="adv">
+      <summary>Advanced</summary>
+      <div class="grid two">
+        <span class="k">paired</span><span class="v"><span id="pair-state">-</span> <button id="btn-unpair" hidden>unpair</button></span>
+        <span class="k">relay</span><span class="v" id="relay">-</span>
+        <span class="k">bridge</span><span class="v" id="bridge">-</span>
+        <span class="k">frames</span><span class="v" id="frames">-</span>
+        <span class="k">display</span><span class="v" id="fps">-</span>
+      </div>
+      <pre id="frame"></pre>
+      <pre id="log"></pre>
+    </details>
+  </main>
   <script type="module" src="/src/glasses/main.ts"></script>
 </body>
 </html>

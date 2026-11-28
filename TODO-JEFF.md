@@ -30,9 +30,11 @@ Next: the open items below, rehearse "Make it yours" with the printed props
       - Setup → **panel gap**: try 5 to 6 cm instead of 10 (icons were too
         far out). Tell Claude the number that feels right so it becomes the
         default for filming.
-      - Halo → **open a card within**: since Nov 27 a **square**, ±3° each
-        way (a new setting, so it starts at 3 whatever the old one said).
-        Try it; 2.5 is tighter, 3.5 easier to catch.
+      - Halo → **open a card within**: since Nov 27 a **square**, now
+        **4.2°** each way (a text row more than the first 3°). Your browser
+        saved 3: type **4.2** into the field, it applies at once.
+      - The bottom status row (mode, fps, push ms) is off by default now;
+        your browser saved it on: press **S** once on the tracker.
 - [ ] **Calibrate** (mode 4), both eyes open, the laptop's vertical line
       midway between the two ◆. (Rerun Nov 26; the numbers weren't recorded:
       send Claude the FOV / rms / worst from Setup next time.)
@@ -53,6 +55,12 @@ Next: the open items below, rehearse "Make it yours" with the printed props
       positions, **Esc** while holding cancels that move. Jeff placed icons on
       real objects around him; it's a beat in the film now (DEMO-SCRIPT, "Make
       it yours": chat onto the phone).
+- [ ] **Halo controls on the phone (new Nov 27 evening; reload the phone
+      page):** the phone screen now has Desk / Roam, Arrange icons, Run setup,
+      Reset icon positions, Focus mode, Hand gestures, Card icon, Stats row and
+      − / + for the box size and hold time; the old readouts are under
+      **Advanced**. Check each one changes the laptop (its side panel follows),
+      and that it works with the laptop page in a background tab.
 - [ ] **Hand gestures at the webcam (new Nov 27, try first; pull, then
       `node scripts/setup-mediapipe.mjs` once to fetch the 8 MB hand model,
       or it loads from Google's URL):** the head shake is gone (the glasses

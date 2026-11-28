@@ -75,7 +75,9 @@ export function route(kind: GlassesInput, source: InputSource, s: RouteState): A
       if (s.mode === 'halo' && s.halo?.arranging) return { do: 'haloDrag', on: !s.halo.dragging }
       if (s.mode === 'halo' && s.halo?.canTalk) return { do: 'haloTalk', on: !s.halo.talking }
       if (s.mode === 'halo' && (s.halo?.canPoint || s.halo?.pointing)) return { do: 'haloPoint', on: !s.halo.pointing }
-      return { do: 'toggleStatus' }
+      // In halo a stray hold does nothing (it used to bring the status row back,
+      // Jeff Nov 27); S on the laptop still toggles it.
+      return s.mode === 'halo' ? { do: 'none' } : { do: 'toggleStatus' }
     case 'click':
       if (s.mode === 'halo') {
         // Arrange mode: a tap drops a held icon (in case no release arrives), else finishes.

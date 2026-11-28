@@ -14,7 +14,8 @@
  */
 import { FaceTracker } from './face'
 import { HandTracker } from './handTracker'
-import { HandGestures, type HandGesture } from './hands'
+import { HandGestures, describeHands, type HandGesture } from './hands'
+import { CONTROL_BOOLS, CONTROL_NUMS, checkControl, isControlAction, type ControlAction, type HaloControls } from '../shared/controls'
 import { OneEuro, OneEuroBank, Predictor } from './filter'
 import {
   eulerFromRotation, normalize, poseFromMediaPipe, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec3,
@@ -389,6 +390,51 @@ function toggleArrange() {
   else halo.startArrange(now)
 }
 
+/** Halo setup again from the start (the side panel's "run setup again", U, the phone). */
+function runSetup() {
+  settings.haloOnboarded = false
+  saveSettings()
+  if (settings.mode !== 'halo') setMode('halo')
+  restartHalo()
+}
+
+/** An action from the phone page's Halo controls. */
+function runControl(a: ControlAction) {
+  note(`phone: ${a}`)
+  if (a === 'halo') setMode('halo')
+  else if (a === 'arrange') toggleArrange()
+  else if (a === 'setup') runSetup()
+  else resetIconPositions()
+}
+
+// ── Phone controls ──────────────────────────────────────────────────────────
+// The phone page gets Halo's main settings (src/shared/controls.ts), so this
+// page can stay in a background tab. Sent when something changes, and again
+// when a phone connects. Timers still run (slower) while the tab is hidden.
+
+let controlsSent = ''
+let controlsPeers = 0
+
+function controlsNow(): HaloControls {
+  const values = {} as HaloControls['values']
+  for (const k of CONTROL_BOOLS) values[k] = settings[k] as boolean
+  for (const k of Object.keys(CONTROL_NUMS) as (keyof typeof CONTROL_NUMS)[]) values[k] = settings[k] as number
+  const waiting = halo.describe().reduce((n, d) => n + d.pending, 0)
+  return { mode: settings.mode, arranging: halo.arranging, waiting, values }
+}
+
+function syncControls() {
+  const peers = link.peers.glasses
+  if (!peers || link.state !== 'open') { controlsPeers = 0; return }
+  const c = controlsNow()
+  const json = JSON.stringify(c)
+  if (json === controlsSent && peers <= controlsPeers) return
+  controlsSent = json
+  controlsPeers = peers
+  link.send({ t: 'controls', c })
+}
+setInterval(syncControls, 300)
+
 function resetIconPositions() {
   settings.haloIcons = {}
   halo.setCustom({})
@@ -635,6 +681,17 @@ function onGlassesMessage(m: ToTracker | Notify | HaloPush | FromPairing) {
     case 'iconState':
       iconState = m.ok ? `ok (${m.slot ?? 'cleared'})` : `failed: ${m.error ?? '?'}${m.off ? ', off until the glasses page reloads' : ''}`
       if (!m.ok) note(`glasses corner icon ${iconState}`)
+      break
+    case 'setControl': {
+      const c = checkControl(m.key, m.value)
+      if (!c) { note(`phone: ignored setting ${String(m.key)}`); break }
+      if (typeof c.value === 'boolean') setBool(c.key as (typeof BOOLEAN)[number], c.value)
+      else setNum(c.key as (typeof NUMERIC)[number], c.value)
+      note(`phone: ${c.key} ${c.value}`)
+      break
+    }
+    case 'controlAction':
+      if (isControlAction(m.action)) runControl(m.action)
       break
     case 'imuState':
       imuState = m.on ? (m.ok ? 'on, waiting for samples' : `unavailable${m.error ? `: ${m.error}` : ''}, ring input only`) : 'off'
@@ -1127,6 +1184,8 @@ let hands: HandTracker | null = null
 let handsLoading = false
 let handsAt = -Infinity
 let handState = 'off'
+/** What the hand model saw last (describeHands), for the side panel while tuning. */
+let handSeen = ''
 const handGestures = new HandGestures()
 /** The hand model runs at most this often (it shares the GPU with the face model). */
 const HAND_EVERY_MS = 60
@@ -1154,6 +1213,7 @@ function trackHands(src: HTMLVideoElement | VideoFrame, now: number) {
   handsAt = now
   let seen
   try { seen = hands.detect(src, now).hands } catch (e) { handState = `error: ${e}`; return }
+  handSeen = describeHands(seen)
   const g = handGestures.push(now, seen)
   if (g) onHandGesture(g, now)
 }
@@ -1720,7 +1780,8 @@ function renderPanel(now: number) {
   el('halo-live').textContent = Object.entries(haloSources).map(([slot, src]) => `${slot}: ${src}`).join(' · ') || 'none (mocks)'
   el('halo-mic').textContent = micState
   el('halo-imu').textContent = imuAsked && performance.now() - imuLastAt < 1500 ? 'streaming' : imuState
-  el('halo-hands-state').textContent = settings.haloHands ? handState : ''
+  el('halo-hands-state').textContent = !settings.haloHands ? ''
+    : `${handState} · ${wantHands() ? handSeen || 'starting' : 'runs while a card or the Roam list is open'}`
   el('halo-icon-state').textContent = settings.haloCornerIcon ? `glasses: ${iconState}` : 'off: the glasses page stays all text'
   el('halo-log').textContent = halo.log.slice(0, 8).map(l => `${l.slot}: ${l.text}`).join('\n')
   for (const m of MODES) el(`mode-${m}`).classList.toggle('active', settings.mode === m)
@@ -1735,6 +1796,12 @@ const BOOLEAN: (keyof Settings)[] = ['outline', 'status', 'smooth', 'footprint',
 function setBool(k: (typeof BOOLEAN)[number], v: boolean) {
   (settings[k] as boolean) = v
   el<HTMLInputElement>(`set-${k}`).checked = v
+  saveSettings()
+}
+
+function setNum(k: (typeof NUMERIC)[number], v: number) {
+  (settings[k] as number) = v
+  el<HTMLInputElement>(`set-${k}`).value = String(v)
   saveSettings()
 }
 
@@ -1805,7 +1872,7 @@ function bindSettings() {
     el('halo-link-how').textContent = l?.how ?? ''
   })
   el('btn-halo-link').addEventListener('click', () => void linkSlot(linkSlotPick.value, linkSrcPick.value as LinkSource))
-  el('btn-halo-setup').addEventListener('click', () => { settings.haloOnboarded = false; saveSettings(); if (settings.mode !== 'halo') setMode('halo'); restartHalo() })
+  el('btn-halo-setup').addEventListener('click', runSetup)
   el('btn-halo-arrange').addEventListener('click', toggleArrange)
   el('btn-halo-icons-reset').addEventListener('click', resetIconPositions)
   const say = el<HTMLInputElement>('halo-say')

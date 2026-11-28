@@ -95,16 +95,16 @@ describe('halo open zone', () => {
   it('opens where the sight line falls, not at the display centre', () => {
     const h = setup()
     h.add(item('chat'))
-    // He looks 4° above the head axis (the zone is ±3°; 4° below would sit on sightPoint's row-7 clamp).
-    h.sight = sightPoint(hud, { yaw: 0, pitch: 4 })
+    // He looks 6° right of the head axis (the zone is ±4.2°; up or down that far hits sightPoint's clamps).
+    h.sight = sightPoint(hud, { yaw: 6, pitch: 0 })
     // Head axis straight at the icon: it sits at the display centre, outside the zone now.
     const { yaw, pitch } = yawPitchFromDir(normalize(sub(h.anchor('chat'), EYE)))
     expect(run(h, { R: rotationFromEuler({ yaw, pitch, roll: 0 }), t: EYE }, 0, DWELL_MS + 100)).not.toContain('Maya')
-    // Head 4° lower, so the icon lies along his sight line: it opens.
+    // Head 6° to the left, so the icon lies along his sight line: it opens.
     const g = setup()
     g.add(item('chat'))
     g.sight = h.sight
-    expect(run(g, { R: rotationFromEuler({ yaw, pitch: pitch - 4, roll: 0 }), t: EYE }, 0, DWELL_MS + 100)).toContain('Maya')
+    expect(run(g, { R: rotationFromEuler({ yaw: yaw - 6, pitch, roll: 0 }), t: EYE }, 0, DWELL_MS + 100)).toContain('Maya')
   })
 
   it('places the top corner icons straight above the side ones, level with the top one', () => {
@@ -132,7 +132,7 @@ describe('halo open zone', () => {
     expect(top).toBeLessThan(icon)
     expect(bottom).toBeGreaterThan(icon + 1) // the bar's row (icon + 1) sits inside the box
     expect(rows[icon + 1]).toContain(holdBar(0))
-    // The box is the zone: ±3° at a 25° FOV is ±68 px.
+    // The box is the zone: ±4.2° at a 25° FOV is ±95 px.
     const box = hitBox(hud, HIT_DEG)
     const glyphs = layoutFrame(start)
     const tl = glyphs.find(g => g.ch === '┌')!, tr = glyphs.find(g => g.ch === '┐')!
@@ -358,8 +358,8 @@ describe('halo away list', () => {
     h.add({ id: 'r', slot: 'repo', from: 'spatialG2 agent', text: 'Open a PR?', at: 0 })
     const text = composeFrame(h.frame(null, hud, 0))
     expect(text).toContain('roam · 2 waiting')
-    expect(text).toContain(`${GLYPH.diamond} chat  1  Maya:`)
-    expect(text).toContain(`${GLYPH.dot} repo  1  spatialG2 agent: Open a PR?`)
+    expect(text).toContain(`${GLYPH.diamond} chat (1)  Maya:`)
+    expect(text).toContain(`${GLYPH.dot} repo (1)  spatialG2 agent: Open a PR?`)
     expect(text).toContain(`${GLYPH.mid} spark  nothing waiting`)
   })
 })
@@ -874,7 +874,7 @@ describe('halo ring-only', () => {
     expect(composeFrame(h.frame(null, hud, 0))).toContain(`${GLYPH.diamond} chat  nothing waiting`)
     expect(h.away).toBe(true)
     h.move(1)
-    expect(composeFrame(h.frame(null, hud, 50))).toContain(`${GLYPH.diamond} site  1`)
+    expect(composeFrame(h.frame(null, hud, 50))).toContain(`${GLYPH.diamond} site (1)`)
     h.tap(100)
     let text = run(h, null, 100, 200 + SEEN_MS)
     expect(h.open?.id).toBe('web')
@@ -896,13 +896,13 @@ describe('halo ring-only', () => {
     h.add({ id: 'e', slot: 'events', from: 'Conference Confetti', text: 'FOSDEM 2027', at: 0 })
     const at = (t: number) => composeFrame(h.frame(null, hud, t))
     h.move(1)
-    expect(at(10)).toContain(`${GLYPH.diamond} site  1`)
+    expect(at(10)).toContain(`${GLYPH.diamond} site (1)`)
     h.move(1) // past repo and spark
-    expect(at(20)).toContain(`${GLYPH.diamond} events  1`)
+    expect(at(20)).toContain(`${GLYPH.diamond} events (1)`)
     h.move(1) // wraps past chat
-    expect(at(30)).toContain(`${GLYPH.diamond} site  1`)
+    expect(at(30)).toContain(`${GLYPH.diamond} site (1)`)
     h.move(-1) // backwards, wrapping
-    expect(at(40)).toContain(`${GLYPH.diamond} events  1`)
+    expect(at(40)).toContain(`${GLYPH.diamond} events (1)`)
     const empty = setup()
     empty.move(1)
     expect(composeFrame(empty.frame(null, hud, 0))).toContain(`${GLYPH.diamond} site  nothing waiting`)

@@ -113,7 +113,7 @@ the natural line of sight); the calibration midpoint prompts and the vertical
 line target; the rectangle layout was tried, the 4° zone and sight point weren't.
 
 **Next on the device** (TODO-JEFF.md section 0): set monitor width and panel
-gap (5 to 6 cm) and "open a card within" (a ±3° square since Nov 27); calibrate
+gap (5 to 6 cm) and "open a card within" (a ±4.2° square since Nov 27); calibrate
 (write FOV and rms here); world-mode corners; then U to record the sight line;
 Telegram reply; mic B/s for `MIC_RATE`.
 
@@ -125,6 +125,11 @@ Telegram reply; mic B/s for `MIC_RATE`.
   the hosted laptop page at /halo/app/). The "Halo: Heads Up submission" and
   "Halo demo video script" Claude Docs pages were synced Nov 27 (Docs
   connector, cloud session).
+- Done Nov 27: /halo has an "In the room" section (`#in-the-room`) embedding
+  Duet's 3D explainer (resume repo `site/static/halo/room3d/`, live at
+  /halo/room3d/). The page (and the Halo for G2 artifact) still describe the
+  head shake (a Shake button, the inputs table, "shake to skip"): update them
+  to thumbs-up and finger swipes.
 - After a change that matters for the hosted page (jeffxr.pages.dev/halo/app/):
   `npm run build:web`, copy `dist-web/*` to `c:\git\resume\site\static\halo\app\`,
   `python site/build.py`, commit only those files, deploy (Jeff OKs deploys).
@@ -232,6 +237,26 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   on). Wording, Jeff Nov 27: Halo "works with or without the ring"; never
   "no ring needed" (Even Realities sells it). Unknown until tried: the
   thresholds, the extra GPU load next to the face model, false triggers.
+- **Phone controls (2026-11-27, Jeff: "the halo page is quite overwhelming";
+  the laptop page should stay in the background):** glasses.html shows a Halo
+  card: Desk / Roam, Arrange icons (Done arranging), Run setup, Reset icon
+  positions, Focus mode, Hand gestures, Card icon, Stats row, and − / + for
+  "open a card within" and "hold to open"; the old readouts sit under a
+  collapsed **Advanced**. The tracker owns the settings: `syncControls` sends
+  `{t:'controls'}` every 300 ms when something changed or a phone joined;
+  the phone sends `setControl` / `controlAction`, checked by
+  src/shared/controls.ts (`checkControl`: only those keys, numbers snapped
+  to range and step; `isControlAction`) and applied through `setBool` /
+  `setNum` / `runControl`, so the side panel follows. Smoke checks it with
+  its fake phone (values arrive, a change lands snapped, `sim` is refused,
+  Arrange both ways). Checked in headless Chrome at phone size; Jeff, the same
+  evening: "phone app looks good". Next (not built): the tracker's own side panel could fold
+  everything else under a Developer section (docs/NEXT-MENU-AND-POLISH.md).
+- **Hand gesture readout (Nov 27):** Jeff's first try did nothing, with the
+  box ticked. The side panel line now says what the model sees
+  (`describeHands`: gesture + score, "too low (raise it)", "too small",
+  "pointing"), or "runs while a card or the Roam list is open". Headless
+  check: the model loads ("ready (GPU)") and runs on a fake camera.
 - **Hand-off (2026-11-27, Jeff's idea for a walk-in shot; not tried on the
   glasses):** the switch between Roam (no face, or "stay in Roam") and Desk (the icons)
   was already automatic on face found / lost, but instant. Now each
@@ -246,6 +271,7 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   halo toggles Roam / Desk, so the preview plays it without leaving the desk.
   Names (Jeff, Nov 27): **Desk** = spatial icons with the webcam tracking,
   **Roam** = the stacked list on the move; HUD header "roam · n waiting".
+  Jeff, Nov 27: "really cool, very happy with that" (keep it as is).
   Unknown until the device: whether 6 steps read as motion at the real push
   rate.
 - **Card icon (2026-11-27, not tried on the glasses):** Jeff asked for
@@ -354,11 +380,12 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
 - **Opening a card (2026-11-25, after the first device run):** an icon opens
   within `HIT_DEG` of the **sight point**, held for `DWELL_MS` (800 ms); both
   are side-panel settings ("open a card within", "hold to open"). Since Nov 27
-  the zone is a **square** of ±3° (Jeff: the ±4° × ±2.4° box was too wide and
-  flat; 5° before that felt too big), setting `haloBoxDeg` (the old
-  `haloOpenDeg` is dropped on load). With a low sight line the box's bottom
-  corners stop at row 7 (`zoneMarks` clamp) and the sight point itself is
-  clamped to row 7. Icons waiting show "● events (2)" (was "● events 2"). Cues: a box of four corners
+  the zone is a **square** (Jeff: the ±4° × ±2.4° box was too wide and
+  flat; 5° before that felt too big): ±3° first, then a text row more each
+  way, **±4.2°** (Jeff, same evening), setting `haloBoxDeg` (the old
+  `haloOpenDeg` is dropped on load; Jeff's browser saved 3, so he types 4.2).
+  The box's corners may go down to the hint row (row 8; a notice there wins
+  the row); the sight point itself is clamped to row 7. Icons waiting show "● events (2)" (was "● events 2"). Cues: a box of four corners
   ┌ ┐ └ ┘ (`zoneMarks`; `ZONE_CORNERS = false` falls back to "[ ]") marks the
   zone while an icon is within 2.5× of it, and `• • · · ·` under the icon fills
   during the hold. Before this it was an invisible ±70 × ±40 px box and 250 ms,
@@ -540,6 +567,7 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | --- | --- |
 | `src/shared/math.ts` | Frames C/S/F/H, angle conventions, `poseFromMediaPipe`. **Read its header first.** |
 | `src/shared/icons.ts` | Halo card icons: pixel art per slot (16 × 16; events is the 10 × 10 Confetti logo), `cellSpans`, `ICON_BOX` (top right image container), `iconPng` (PNG encoder), `drawIcon` for the laptop previews |
+| `src/shared/controls.ts` | Halo settings and actions the phone page may change (`CONTROL_BOOLS`, `CONTROL_NUMS`, `CONTROL_ACTIONS`), `checkControl`, `stepControl`, `HaloControls` |
 | `src/shared/hud.ts` | 576×288 HUD: `composeFrame` (glyphs at px → text; `clip` cuts text at the edge), `layoutFrame` (inverse, for the preview), `wrapText` / `truncate`, confirmed glyphs |
 | `src/shared/link.ts` | Relay client used by both pages (auto-reconnect) |
 | `src/tracker/geometry.ts` | Monitor model (width cm + camera offset), ray/plane hit, `HudModel` pinhole projection and its inverse (`hudRay`, `hudFootprint`), `aimAt` |
@@ -573,7 +601,7 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `scripts/telegram-check.mjs` | `npm run telegram:check`: token check and chat ids, read-only (stop the dev server first) |
 | `scripts/halo-hook.mjs` | Claude Code PermissionRequest / Stop hook that asks on the glasses; example config in docs/claude-code-hooks.example.json |
 | `src/tracker/main.ts` | Tracker page: loop, sim head, overlay (head cursor, targets, footprint), map/doc stage, HUD preview, wall map, settings, input routing |
-| `src/glasses/main.ts` | Thin client; forwards taps with their source (ring / left / right) |
+| `src/glasses/main.ts` | Thin client; forwards taps with their source (ring / left / right); the phone screen's Halo controls (`buildControls` / `renderControls`) |
 | `src/g2/display.ts`, `src/g2/input.ts` | Copied from headgames (rules inside). Local changes: `push()` returns `'ok' \| 'same' \| 'busy' \| 'fail'`; `inputSource()` |
 | `src/capture/` | `capture.html`: films the HUD over a camera (relay role `viewer`, waits for the glasses' `shown`, MediaRecorder). `tap.ts` lets other G2 apps feed it (role `source`). See docs/CAPTURE.md |
 | `server/relay.ts` | Relay (roles tracker, glasses, viewer, source, pointer; caches the last frame per session for late viewers), plus `GET/POST /notify` → inbox panel, e.g. `curl -d "build passed" "localhost:4173/notify?from=CI"`. Sessions: `home` (laptop + LAN in `auto`), a paired token, or the lobby; server pushes go to trusted trackers only |
@@ -609,7 +637,7 @@ Space on the laptop acts like a tap.
 | modes | 1–8 | swipe up/down (temple or untagged; in calib, swipe up undoes instead while there are taps) |
 | scroll | ↑/↓ (panel, doc, map pan); ←/→ and +/− on the map | ring swipe (only if tagged `ring`): doc scroll, map zoom. Any swipe scrolls a focused panel |
 | undo last calib tap | Backspace | swipe up |
-| status row | S | hold |
+| status row (off by default since Nov 27) | S | hold (not in halo: there a stray hold does nothing) |
 | monitor outline / HUD footprint | O / V | — |
 | **sim head** (the mouse is the gaze, no camera; screen edges look past the bezel) | M | — |
 | pin / clear pins | P / C | — |

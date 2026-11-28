@@ -86,6 +86,24 @@ export function raised(h: HandObs, c: HandConfig = HAND_DEFAULTS): boolean {
   return l[WRIST].y <= c.wristMaxY && dist(l[WRIST], l[MIDDLE_MCP]) >= c.minHand
 }
 
+/**
+ * What the hand model sees, for the side panel while tuning: the gesture and
+ * its score for each hand, and why a hand doesn't count. "no hand in view"
+ * when there is none.
+ */
+export function describeHands(hands: HandObs[], c: HandConfig = HAND_DEFAULTS): string {
+  if (!hands.length) return 'no hand in view'
+  return hands.map(h => {
+    const l = h.landmarks
+    const what = `${h.gesture} ${h.score.toFixed(2)}`
+    if (l.length < 21) return what
+    if (l[WRIST].y > c.wristMaxY) return `${what}, too low (raise it)`
+    if (dist(l[WRIST], l[MIDDLE_MCP]) < c.minHand) return `${what}, too small (closer)`
+    if (h.gesture === 'Thumb_Up') return h.score >= c.minScore ? `${what}, thumbs-up` : `${what}, thumb unsure`
+    return pointing(h) ? `${what}, pointing` : what
+  }).join(' · ')
+}
+
 /** Index finger out, at least two of the other three curled. */
 export function pointing(h: HandObs): boolean {
   const l = h.landmarks

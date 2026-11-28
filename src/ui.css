@@ -53,3 +53,29 @@ h1 { font-size: 14px; margin: 0; letter-spacing: .08em; color: #7dd3fc; display:
 .pair .hint { color: #6b7a8c; }
 #btn-unpair { font: inherit; padding: 2px 8px; border-radius: 4px; border: 1px solid currentColor; background: transparent; color: inherit; }
 #btn-unpair[hidden] { display: none; }
+
+/* ── glasses.html: Halo controls (src/shared/controls.ts) ──────────────────
+ * The page never scrolls (see the top), so the controls and the Advanced
+ * readouts scroll inside .phone-scroll. */
+.phone-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 12px; }
+.halo { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid #1b2733; border-radius: 10px; background: #0f151c; }
+.halo[hidden] { display: none; }
+.halo.offline { opacity: .45; pointer-events: none; }
+.halo-status { font-size: 15px; color: #4ade80; }
+.halo-btn { font: inherit; font-size: 14px; min-height: 42px; padding: 8px 12px; border-radius: 8px; border: 1px solid #2a3a4a; background: #121b24; color: #e6edf3; text-align: center; }
+.halo-btn[hidden] { display: none; }
+.halo-btn.primary, .halo-btn[aria-pressed="true"] { border-color: #4ade80; color: #4ade80; background: #0d2016; }
+.halo-btn small { display: block; font-size: 10.5px; color: #6b7a8c; margin-top: 2px; }
+.halo-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.halo-actions { display: grid; gap: 8px; }
+.halo-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0 2px; border-top: 1px solid #1b2733; }
+.halo-row .what { min-width: 0; }
+.halo-row .what b { display: block; font-weight: normal; font-size: 14px; color: #e6edf3; }
+.halo-row .what span { font-size: 11px; color: #6b7a8c; }
+.halo-row input[type="checkbox"] { width: 26px; height: 26px; flex: none; accent-color: #4ade80; }
+.halo-step { display: flex; align-items: center; gap: 6px; flex: none; }
+.halo-step button { font: inherit; font-size: 18px; width: 40px; height: 40px; border-radius: 8px; border: 1px solid #2a3a4a; background: #121b24; color: #e6edf3; }
+.halo-step output { min-width: 64px; text-align: center; font-size: 14px; color: #4ade80; }
+details.adv > summary { cursor: pointer; color: #6b7a8c; padding: 4px 0; }
+details.adv > * + * { margin-top: 7px; }
+details.adv #log { flex: none; max-height: 240px; }

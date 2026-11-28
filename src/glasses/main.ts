@@ -12,7 +12,10 @@
  *     uploads what it heard to the laptop's /halo/stt, and passes the
  *     transcript back (the tracker sends { t: 'mic', on }),
  *  5. streams the glasses' IMU to the tracker while it asks (halo without the
- *     webcam reads nod down / chin up from it; { t: 'imu', on }).
+ *     webcam reads nod down / chin up from it; { t: 'imu', on }),
+ *  6. shows Halo's main settings and actions on the phone screen (Desk / Roam,
+ *     arrange, setup, focus, hand gestures...), so the laptop page can stay in
+ *     the background. The tracker owns them (src/shared/controls.ts).
  *
  * As a packaged Even Hub app (`npm run ehpk`) the page is not served by the
  * laptop, so it asks for the laptop's address on the phone screen (default
@@ -29,6 +32,7 @@ import { inputSource, normalize } from '../g2/input'
 import { composeFrame, rowY, SCREEN_W } from '../shared/hud'
 import { ICON_BOX, iconPng } from '../shared/icons'
 import { RelayLink, sessionStore } from '../shared/link'
+import { CONTROL_NUMS, stepControl, type ControlAction, type ControlBool, type ControlKey, type ControlNum, type HaloControls } from '../shared/controls'
 import { HALO_STT_PATH, type FromPairing, type GlassesInput, type InputSource, type PairRequest, type ToGlasses, type ToTracker } from '../shared/protocol'
 import '../ui.css'
 
@@ -205,7 +209,91 @@ function onMessage(m: ToGlasses | FromPairing) {
       iconWanted = m.slot
       void pump()
       break
+    case 'controls':
+      controls = m.c
+      renderControls()
+      break
   }
+}
+
+// ── Halo controls ──────────────────────────────────────────────────────────
+// Halo's main settings on the phone (src/shared/controls.ts). The tracker
+// owns them: it sends the values when they change, and a change here goes
+// back as setControl / controlAction and comes round again in the next
+// 'controls'. Until the first one arrives the section stays hidden.
+
+let controls: HaloControls | null = null
+
+const TOGGLES: [ControlBool, string, string][] = [
+  ['haloFocus', 'Focus mode', "Hold what isn't urgent while I work"],
+  ['haloHands', 'Hand gestures', 'Thumbs-up and finger swipes at the webcam'],
+  ['haloCornerIcon', 'Card icon', "The app's picture in a card's corner"],
+  ['status', 'Stats row', 'fps and push time on the glasses'],
+]
+const STEPS: [ControlNum, string, string][] = [
+  ['haloBoxDeg', 'Open a card within', 'Size of the box where you look'],
+  ['haloHoldMs', 'Hold to open', 'How long an icon stays in the box'],
+]
+
+function setControl(key: ControlKey, value: boolean | number) {
+  if (controls) (controls.values as Record<string, boolean | number>)[key] = value
+  link.send({ t: 'setControl', key, value })
+  renderControls()
+}
+
+const controlAction = (action: ControlAction) => link.send({ t: 'controlAction', action })
+
+/** The rows, built once; renderControls() fills in the values. Text goes in with textContent. */
+function buildControls() {
+  const rows = el('halo-rows')
+  const what = (row: HTMLElement, name: string, hint: string) => {
+    const w = document.createElement('span'); w.className = 'what'
+    const b = document.createElement('b'); b.textContent = name
+    const h = document.createElement('span'); h.textContent = hint
+    w.append(b, h); row.append(w)
+  }
+  for (const [key, name, hint] of TOGGLES) {
+    const row = document.createElement('label'); row.className = 'halo-row'
+    what(row, name, hint)
+    const box = document.createElement('input'); box.type = 'checkbox'; box.id = `ctl-${key}`
+    box.onchange = () => setControl(key, box.checked)
+    row.append(box); rows.append(row)
+  }
+  for (const [key, name, hint] of STEPS) {
+    const row = document.createElement('div'); row.className = 'halo-row'
+    what(row, name, hint)
+    const step = document.createElement('span'); step.className = 'halo-step'
+    const less = document.createElement('button'); less.type = 'button'; less.textContent = '−'; less.ariaLabel = `less: ${name}`
+    const more = document.createElement('button'); more.type = 'button'; more.textContent = '+'; more.ariaLabel = `more: ${name}`
+    const out = document.createElement('output'); out.id = `ctl-${key}`
+    less.onclick = () => { if (controls) setControl(key, stepControl(key, controls.values[key], -1)) }
+    more.onclick = () => { if (controls) setControl(key, stepControl(key, controls.values[key], 1)) }
+    step.append(less, out, more); row.append(step); rows.append(row)
+  }
+  el('view-desk').onclick = () => setControl('haloRingOnly', false)
+  el('view-roam').onclick = () => setControl('haloRingOnly', true)
+  el('act-arrange').onclick = () => controlAction('arrange')
+  el('act-setup').onclick = () => controlAction('setup')
+  el('act-reset').onclick = () => controlAction('resetIcons')
+  el('act-halo').onclick = () => controlAction('halo')
+}
+
+function renderControls() {
+  const c = controls
+  el('halo-box').hidden = !c
+  if (!c) return
+  const v = c.values
+  const inHalo = c.mode === 'halo'
+  el('halo-status').textContent = !inHalo ? `The laptop is in ${c.mode} mode`
+    : c.arranging ? 'Arranging: hold the temple to move the icon in the box, tap when done'
+      : `${v.haloRingOnly ? 'Roam' : 'Desk'} · ${c.waiting ? `${c.waiting} waiting` : 'nothing waiting'}`
+  el('act-halo').hidden = inHalo
+  el('view-desk').setAttribute('aria-pressed', String(!v.haloRingOnly))
+  el('view-roam').setAttribute('aria-pressed', String(v.haloRingOnly))
+  el('act-arrange').textContent = c.arranging ? 'Done arranging' : 'Arrange icons'
+  el('act-arrange').setAttribute('aria-pressed', String(c.arranging))
+  for (const [key] of TOGGLES) (el(`ctl-${key}`) as HTMLInputElement).checked = v[key]
+  for (const [key] of STEPS) el(`ctl-${key}`).textContent = `${v[key]}${CONTROL_NUMS[key].unit}`
 }
 
 /** Single-flight, latest-wins push loop (display.ts rule 2). */
@@ -325,6 +413,7 @@ function forward(kind: GlassesInput, source: InputSource = 'unknown') {
 
 async function boot() {
   serverForm()
+  buildControls()
   el('btn-unpair').onclick = () => { link.send({ t: 'unpair' }); session.set(null) }
   if (server) note(`laptop: ${server}`)
   note('waiting for bridge…')
@@ -390,6 +479,9 @@ setInterval(() => {
 }, 1000)
 
 setInterval(() => {
+  const live = link.state === 'open' && link.peers.tracker > 0
+  el('conn').textContent = pairCode ? 'link your laptop to start' : live ? 'connected to your laptop' : link.state === 'open' ? 'waiting for the laptop page' : 'connecting to your laptop...'
+  el('halo-box').classList.toggle('offline', !live)
   el('relay').textContent = `${link.state} · ${pairCode ? 'waiting for the code' : `tracker ${link.peers.tracker ? 'connected' : 'missing'}`}`
   el('relay').style.color = link.state === 'open' && link.peers.tracker ? '#4ade80' : '#f87171'
   el('bridge').textContent = bridge ? `ready · create ${display?.createStatus ?? '-'}` : 'waiting'

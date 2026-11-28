@@ -6,6 +6,7 @@
  * phone only pushes it to the glasses and reports back. All the maths stays on
  * the laptop, where devtools are.
  */
+import type { HaloControls } from './controls'
 
 export const RELAY_PATH = '/relay'
 
@@ -50,6 +51,8 @@ export type ToGlasses =
    * leaves the page as plain text.
    */
   | { t: 'icon'; slot: string | null }
+  /** Halo's settings and state for the phone page's controls (src/shared/controls.ts); sent when they change. */
+  | { t: 'controls'; c: HaloControls }
 
 export type GlassesInput = 'click' | 'double' | 'scrollUp' | 'scrollDown' | 'hold' | 'holdRelease'
 
@@ -72,6 +75,10 @@ export type ToTracker =
   | { t: 'imu'; x: number; y: number; z: number; at: number }
   /** imuControl's answer. ok false: no IMU on this host, so halo stays on the ring. */
   | { t: 'imuState'; on: boolean; ok: boolean; error?: string }
+  /** The phone page changes a Halo setting; checked with checkControl before it is applied. */
+  | { t: 'setControl'; key: string; value: boolean | number }
+  /** The phone page runs a Halo action (isControlAction). */
+  | { t: 'controlAction'; action: string }
 
 /** Sent by the relay itself to everyone whenever the set of peers changes. */
 export type FromRelay = { t: 'peers'; tracker: number; glasses: number; viewer?: number; pointer?: number }

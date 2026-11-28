@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HandGestures, pointing, raised, type HandObs } from './hands'
+import { HandGestures, describeHands, pointing, raised, type HandObs } from './hands'
 
 /**
  * A synthetic hand facing the camera, fingers up: wrist at (x, y), size h
@@ -42,6 +42,15 @@ describe('hand shapes', () => {
     expect(raised(point(0.5, 0.6))).toBe(true)
     expect(raised(point(0.5, 0.97))).toBe(false)
     expect(raised(point(0.5, 0.6, 0.03))).toBe(false)
+  })
+
+  it('describes what it sees for the side panel, and why a hand does not count', () => {
+    expect(describeHands([])).toBe('no hand in view')
+    expect(describeHands([thumbsUp()])).toBe('Thumb_Up 0.90, thumbs-up')
+    expect(describeHands([point(0.5, 0.6)])).toBe('Pointing_Up 0.90, pointing')
+    expect(describeHands([thumbsUp(0.5, 0.95)])).toBe('Thumb_Up 0.90, too low (raise it)')
+    expect(describeHands([point(0.5, 0.6, 0.03)])).toBe('Pointing_Up 0.90, too small (closer)')
+    expect(describeHands([palm(0.3, 0.6), thumbsUp(0.7, 0.6)])).toBe('Open_Palm 0.90 · Thumb_Up 0.90, thumbs-up')
   })
 })
 

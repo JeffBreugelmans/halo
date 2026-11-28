@@ -32,8 +32,8 @@ describe('input routing', () => {
     }
   })
 
-  it('hold toggles the status row everywhere', () => {
-    for (const mode of MODES) expect(route('hold', 'unknown', st(mode)).do).toBe('toggleStatus')
+  it('hold toggles the status row everywhere but halo, where a stray hold does nothing', () => {
+    for (const mode of MODES) expect(route('hold', 'unknown', st(mode)).do).toBe(mode === 'halo' ? 'none' : 'toggleStatus')
   })
 
   it('taps capture in aim/calib, act on a focused panel, else pin; map centres; others go to aim', () => {
@@ -67,10 +67,10 @@ describe('halo routing', () => {
     expect(route('holdRelease', 'unknown', st({ pointing: true }))).toEqual({ do: 'haloPoint', on: false })
     expect(route('click', 'unknown', st({ pointing: true }))).toEqual({ do: 'haloPoint', on: false })
     expect(route('click', 'unknown', st({ grab: true }))).toEqual({ do: 'grabTap' })
-    // An open card still talks; setup still skips; nowhere to point still toggles the status row.
+    // An open card still talks; setup still skips; nowhere to point does nothing.
     expect(route('hold', 'unknown', st({ open: true, canTalk: true, canPoint: true }))).toEqual({ do: 'haloTalk', on: true })
     expect(route('hold', 'unknown', st({ setup: true, canPoint: true }))).toEqual({ do: 'haloSkipSetup' })
-    expect(route('hold', 'unknown', st({}))).toEqual({ do: 'toggleStatus' })
+    expect(route('hold', 'unknown', st({}))).toEqual({ do: 'none' })
   })
 
   const halo = (open: boolean, canTalk = false, talking = false) =>
@@ -89,10 +89,10 @@ describe('halo routing', () => {
     }
   })
 
-  it('hold is push-to-talk on a chat card, else the status row', () => {
+  it('hold is push-to-talk on a chat card, else nothing (the status row is S on the laptop)', () => {
     expect(route('hold', 'unknown', halo(true, true))).toEqual({ do: 'haloTalk', on: true })
     expect(route('holdRelease', 'unknown', halo(true, true, true))).toEqual({ do: 'haloTalk', on: false })
-    expect(route('hold', 'unknown', halo(true, false))).toEqual({ do: 'toggleStatus' })
+    expect(route('hold', 'unknown', halo(true, false))).toEqual({ do: 'none' })
     expect(route('holdRelease', 'unknown', halo(true, true, false))).toEqual({ do: 'none' })
   })
 
@@ -112,6 +112,6 @@ describe('halo routing', () => {
     expect(route('click', 'ring', st({ dragging: true }))).toEqual({ do: 'haloDrag', on: false })
     expect(route('click', 'ring', st({}))).toEqual({ do: 'haloArrangeDone' })
     expect(route('scrollDown', 'left', st({}))).toEqual({ do: 'none' })
-    expect(route('hold', 'unknown', st({ arranging: false }))).toEqual({ do: 'toggleStatus' })
+    expect(route('hold', 'unknown', st({ arranging: false }))).toEqual({ do: 'none' })
   })
 })

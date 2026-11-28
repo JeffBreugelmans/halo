@@ -129,7 +129,8 @@ function serverForm() {
 // show it, the laptop page enters it, and the token that comes back is kept
 // so the pair survives a reload.
 
-const PAIR_WHERE = 'jeffxr.com/halo'
+// Where the Halo page lives (www.jeffxr.com/halo is a 404; Nov 27).
+const PAIR_WHERE = 'jeffxr.pages.dev/halo'
 const session = sessionStore(server)
 let pairCode: string | null = null
 

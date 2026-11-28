@@ -165,12 +165,12 @@ and stay paired, for the take itself.
 
 | Camera | HUD | Jeff does | VO or on screen |
 | --- | --- | --- | --- |
-| POV | "Halo / Link your laptop / K7Q 4PM / Enter this code at jeffxr.com/halo" | Opens Halo on the glasses | VO: "To link a laptop, the glasses show a code." |
+| POV | "Halo / Link your laptop / K7Q 4PM / Enter this code at jeffxr.pages.dev/halo" | Opens Halo on the glasses | VO: "To link a laptop, the glasses show a code." |
 | SCR: the tracker page, "Link your glasses" card | None | Types the code, Enter; the card closes | VO: "I type it on the Halo page. The relay only passes things between the two." GFX: "codes last 10 minutes, work once" |
 | POV | The Halo icons around the laptop | Looks around | None |
 
 The code is random each time, so read it off the HUD on the day; the one in
-the table is an example. The page address on the HUD says jeffxr.com/halo
+the table is an example. The page address on the HUD says jeffxr.pages.dev/halo
 even when the page is localhost, so only show the SCR shot on the hosted page
 if it is up by then, or crop the address bar. In the honest line, pairing is
 live; per-user keys on the phone are the plan, not built.

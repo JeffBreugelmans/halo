@@ -50,13 +50,13 @@ import './tracker.css'
 
 // ── Which relay, pairing and preview ────────────────────────────────────────
 // The tracker usually runs on the dev server that hosts the relay, so every
-// path is relative. Hosted elsewhere (jeffxr.com/halo, npm run build:web) it
+// path is relative. Hosted elsewhere (jeffxr.pages.dev/halo/app, npm run build:web) it
 // talks to the relay named by ?relay=, the address saved in the pairing card,
 // or the build's default (VITE_HALO_RELAY). ?preview runs it with no relay
 // and no keys at all: sample cards, the HUD on screen, nothing leaves the page.
 
 const QUERY = new URLSearchParams(location.search)
-/** ?preview, ?preview=1 (jeffxr.com/halo's button); ?preview=0 is off. */
+/** ?preview, ?preview=1 (jeffxr.pages.dev/halo's button); ?preview=0 is off. */
 const PREVIEW = QUERY.has('preview') && !/^(0|false|no)$/i.test(QUERY.get('preview') ?? '')
 const RELAY_KEY = 'spatialg2.relay'
 
@@ -2050,7 +2050,7 @@ function frame() {
 }
 
 bindSettings()
-{ // ?mode=halo (jeffxr.com/halo's Pair button): open in that mode
+{ // ?mode=halo (jeffxr.pages.dev/halo's Pair button): open in that mode
   const m = QUERY.get('mode') as Mode | null
   if (m && MODES.includes(m) && m !== settings.mode) setMode(m)
 }

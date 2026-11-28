@@ -70,7 +70,8 @@ Keep those values out of the repo (`.env.local` only).
 `auto` with a full restart, or stay paired; check a reload keeps the pair);
 calibration numbers and world-mode corners; the panel gap Jeff likes (make it
 the default); Telegram reply from the glasses; mic B/s; ring hold in arrange
-mode; make the GitHub repo public before submitting. Both Claude Docs pages
+mode. The repo is **public** since Nov 27 (late; github.com/JeffBreugelmans/halo,
+secrets scan of all 95 commits clean first). Both Claude Docs pages
 ("Halo demo video script", "Halo: Heads Up submission") were synced on Nov 27
 from a cloud session with the Docs connector; resync them the same way after
 later changes (they can't be edited from a VS Code session).

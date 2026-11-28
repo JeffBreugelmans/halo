@@ -355,7 +355,7 @@ stills to the store.
 ## 8. Submit (DoraHacks, before Sun Nov 29, 11:59 AM PT)
 
 - [x] Make the repo public (done Nov 27, late: github.com/JeffBreugelmans/halo,
-      everything on main). Update the DoraHacks link to the new address.
+      everything on main). DoraHacks link updated to the new address (Jeff, Nov 27).
 - [ ] The README says what existed before Nov 23 (it does: "What existed
       before the hackathon"). Check it still matches.
 - [ ] Short description, and pick Track 4 (AI Assistants & Work).

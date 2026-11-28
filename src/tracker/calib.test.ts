@@ -8,8 +8,8 @@ import { CALIB_POINTS, MAX_RMS_PX, PoseHistory, glyphCentre, judgeCalibration, s
 const screen = { widthCm: 30, cameraAboveTopCm: 1, pxW: 1920, pxH: 1080 }
 const target = screenPoint(screen, 960, 540)
 
-/** The display the "user" really has; the solver starts from the spec guess. */
-const truth: HudModel = { hfovDeg: 21.3, aim: { yaw: 2.5, pitch: -4, roll: 1.5 }, eyeOffset: [0, 0, 0] }
+/** The display the "user" really has (level with the head); the solver starts from the spec guess. */
+const truth: HudModel = { hfovDeg: 21.3, aim: { yaw: 2.5, pitch: -4, roll: 0 }, eyeOffset: [0, 0, 0] }
 const guess: HudModel = { hfovDeg: 25, aim: { yaw: 0, pitch: 0, roll: 0 }, eyeOffset: [0, 0, 0] }
 
 /**
@@ -50,13 +50,20 @@ function samples(noisePx = 0, seed = 1, poseJitterDeg = 0): CalibSample[] {
 }
 
 describe('solveCalibration', () => {
-  it('recovers aim, roll and FOV exactly from clean taps', () => {
+  it('recovers aim and FOV exactly from clean taps, with no roll', () => {
     const r = solveCalibration(samples(), guess)
     expect(r.rmsPx).toBeLessThan(0.05)
     expect(r.hfovDeg).toBeCloseTo(truth.hfovDeg, 1)
     expect(r.aim.yaw).toBeCloseTo(truth.aim.yaw, 1)
     expect(r.aim.pitch).toBeCloseTo(truth.aim.pitch, 1)
-    expect(r.aim.roll).toBeCloseTo(truth.aim.roll, 1)
+    expect(r.aim.roll).toBe(0)
+  })
+
+  it('never fits a roll: head tilt during the taps, or an old calibration\'s roll, stays out', () => {
+    // samples() already tilts the head up to ±3° per tap.
+    const r = solveCalibration(samples(4, 7, 0.6), { ...guess, aim: { yaw: 1, pitch: -2, roll: 3 } })
+    expect(r.aim.roll).toBe(0)
+    expect(judgeCalibration(r)).toEqual({ ok: true })
   })
 
   it('stays close with a few px of alignment noise', () => {

@@ -193,6 +193,8 @@ function loadSettings(): Settings {
     const s = JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}')
     const merged = { ...DEFAULTS, ...s, aim: { ...DEFAULTS.aim, ...(s.aim ?? {}) }, map: { ...DEFAULTS.map, ...(s.map ?? {}) } }
     if (!MODES.includes(merged.mode)) merged.mode = DEFAULTS.mode
+    // Calibration no longer fits a roll (calib.ts); drop one an older calibration saved.
+    merged.aim.roll = 0
     delete merged.haloOpenDeg // the old, wide zone's setting (now haloBoxDeg)
     return merged
   } catch {

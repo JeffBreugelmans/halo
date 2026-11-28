@@ -34,6 +34,11 @@ finger swipes (Jeff: "not perfect, but good enough for the demo"); the ±4.2°
 square zone (his browser needs 4.2 typed in); the phone controls in the Even
 App ("phone app looks good").
 
+Calibration fits no roll since Sat Nov 28 (Jeff: it is about direction, not
+tilt; the fitted roll tilted the room on the HUD and the wall preview). calib.ts
+keeps the aim's roll at 0, and loadSettings zeroes a saved one. The head's own
+roll from the webcam is unchanged.
+
 Spark (Nov 27 night, over `ssh spark`): fresh clone at `~/git/halo`, the
 Claude Code hooks installed (merged into the existing `~/.claude/settings.json`,
 backup `settings.json.bak`), HALO_URL = the laptop's tailnet name, not

@@ -5,7 +5,12 @@
  * user turns their head until the crosshair sits on the target on the laptop
  * screen and taps. Each tap gives a correspondence (head pose, HUD pixel,
  * world point). Levenberg–Marquardt then fits the HudModel numbers that make
- * projectToHud reproduce all the taps: aim yaw, pitch, roll, and the FOV.
+ * projectToHud reproduce all the taps: aim yaw, pitch and the FOV.
+ *
+ * Roll is not fitted; the aim's roll stays 0. Calibration is about where the
+ * display points, not its tilt (Jeff, 2026-11-28): a roll fitted from seven
+ * taps mostly picked up how his head happened to be tilted, and tilted the
+ * whole room on the HUD. The head's own roll still comes from the webcam.
  *
  * Why one target and moving crosshairs: the crosshair offsets force different
  * head rotations, and how far the head had to turn for a given pixel offset
@@ -99,13 +104,13 @@ function solve(A: number[][], b: number[]): number[] | null {
 const sumSq = (r: number[]) => r.reduce((s, v) => s + v * v, 0)
 
 /**
- * Fit aim (+ roll and FOV when there are enough samples) to the taps.
+ * Fit the aim's yaw and pitch (+ the FOV from two samples on) to the taps.
+ * Roll stays 0 (see the top of this file), whatever the starting aim had.
  * 1 sample: yaw, pitch only (same as the one-point aim).
- * 2 samples: + FOV. 3 or more: + roll.
  */
 export function solveCalibration(samples: CalibSample[], init: HudModel): CalibResult {
-  const free = samples.length >= 3 ? [0, 1, 2, 3] : samples.length === 2 ? [0, 1, 3] : [0, 1]
-  let p: Params = [init.aim.yaw, init.aim.pitch, init.aim.roll, init.hfovDeg]
+  const free = samples.length >= 2 ? [0, 1, 3] : [0, 1]
+  let p: Params = [init.aim.yaw, init.aim.pitch, 0, init.hfovDeg]
   let r = residuals(samples, init, p)
   let cost = sumSq(r)
   let lambda = 1e-3

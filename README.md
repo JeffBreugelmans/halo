@@ -12,7 +12,7 @@ send the first one, swipe for another, point and swipe a finger sideways to
 say no, or hold the touchpad and say what you want. Look back at your work and
 the card folds away. It works with or without the ring: at the desk, hand
 gestures in front of the webcam stand in for the ring's swipes (Desk); on the
-move (Roam), the ring or the temple trackpad does it.
+move (Roam), the ring or the touchpad behind your ear does it.
 
 - **Demo video:** coming Saturday, Nov 28.
 - **Project page:** [jeffxr.pages.dev/halo](https://jeffxr.pages.dev/halo),
@@ -155,10 +155,10 @@ the monitor, and draws HUD text that stays put in the room. That is what makes
 | Point and swipe sideways | index finger, left or right, in front of the webcam | no (dismiss, skip, deny) with "tap to undo"; during "sending..." it cancels |
 | Point and swipe up / down | index finger, in front of the webcam | move between drafts and answers, like a ring swipe |
 | Nod down / chin up | head gesture, from the glasses' IMU, only without the webcam | yes after a cancellable "sending..." / no with "tap to undo" |
-| Swipe | ring or temple | move between drafts and answers (in Roam, on the move, this is the way) |
-| Tap | ring or temple | do the selected one |
+| Swipe | ring or touchpad | move between drafts and answers (in Roam, on the move, this is the way) |
+| Tap | ring or touchpad | do the selected one |
 | Hold | press and hold the touchpad, speak, release | talk to Claude about the item; a number ("three") selects that reply, a matching choice is picked, a style word ("shorter") rewrites the draft, otherwise your words are the reply. During setup, hold skips it |
-| Double-tap | ring or temple | close the open card at once; with no card open, exit |
+| Double-tap | ring or touchpad | close the open card at once; with no card open, exit |
 
 ## Try it in 2 minutes
 
@@ -365,7 +365,7 @@ would split it like this:
 - **Not yet:** on the glasses, reliable finger swipes (they work, but not
   every time), the corner icon with the text drawn in front of it, the nod
   thresholds, what the IMU's x/y/z mean, the microphone's sample rate, ring
-  vs temple input and a Telegram reply sent from a card; a real Claude Code
+  vs touchpad input and a Telegram reply sent from a card; a real Claude Code
   session through the hook (the demo video's beat 8 is the first), the
   packaged `.ehpk` on a phone, and `npm run activity` on Windows or macOS
   (written and syntax-checked only). The base spatialG2 tracking
@@ -385,7 +385,7 @@ items and live items arrive between them.
 | --- | --- | --- |
 | open a card | face an icon | same (or the sim head: M, then the mouse) |
 | close it | look back at the laptop | same |
-| pick a draft / keep or skip | swipe (ring or temple) | ↑ / ↓ |
+| pick a draft / keep or skip | swipe (ring or touchpad) | ↑ / ↓ |
 | do it | tap | Space |
 | yes | nod, or a thumbs-up at the webcam | Y |
 | no (dismiss, skip) | point and swipe sideways at the webcam | X |
@@ -641,7 +641,7 @@ finds out on the glasses:
 1. `npm run dev`, then `npm run imu` and scan the QR with the Even App.
 2. The phone and the glasses show the raw x/y/z, the samples per second, the
    range, and whether the gesture detector fires.
-3. Pick a label and tap (the phone, the ring or a temple): a 3 s countdown,
+3. Pick a label and tap (the phone, the ring or a touchpad): a 3 s countdown,
    then it records. Record each label two or three times: nod down, chin up,
    quick shake, slow look, tilt, look down at the keyboard, walking, still.
 4. The phone shows a suggested `IMU_GESTURE` line (units, which axis is pitch

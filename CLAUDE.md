@@ -807,6 +807,13 @@ npm run smoke        # end-to-end without glasses (~30 s): own dev server + head
     old frames and the mouse events are lost.
   - Port 4190 is on fetch's blocked-port list ("bad port").
 
+## Wording
+
+The G2's touchpads are on the arms **behind the ears**: in anything people
+read (the website, README, docs, HUD and phone text) say **touchpad** (or "ring
+or touchpad"), never "temple" (Jeff, 2026-11-28). Code comments and the input
+sources `left` / `right` may still say temple.
+
 ## Inherited rules (do not relearn them)
 
 All of these are from `c:\git\headgames\CLAUDE.md`, and the copied g2/ files

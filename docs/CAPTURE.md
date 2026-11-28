@@ -20,7 +20,7 @@ tracker.html ──frame──▶ relay ──▶ glasses.html ──▶ G2
 - **Look.** Glyph positions come from `layoutFrame` (device font metrics), drawn
   in green with an additive blend and a little glow. The drawing font is a
   stand-in, so the glyph shapes differ slightly from the device.
-- **Taps.** Glasses input (tap, swipe, ring or temple) shows as a small label in
+- **Taps.** Glasses input (tap, swipe, ring or touchpad) shows as a small label in
   the corner of the video. Turn it off in settings.
 - Nothing it does reaches the tracker or the glasses.
 

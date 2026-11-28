@@ -94,7 +94,7 @@ Next: the open items below, rehearse "Make it yours" with the printed props
       (U used to overwrite the aim; since Nov 25 it keeps a calibrated one.)
 - [ ] Re-tune the panel gap after that, then try the whole loop.
 - [x] **Arrange the icons (Nov 26, works):** in Halo press **A** (or "arrange
-      icons" in the side panel). Catch an icon in the box, **hold** (temple or
+      icons" in the side panel). Catch an icon in the box, **hold** (touchpad or
       T on the laptop), turn your head to move it, **let go** to drop it.
       **Tap**, **A** or **Esc** finishes. While arranging: **R** resets all
       positions, **Esc** while holding cancels that move. Jeff placed icons on
@@ -124,7 +124,7 @@ Next: the open items below, rehearse "Make it yours" with the printed props
         skip, with "tap to undo".
       - **point and swipe up / down**: moves the ◆ like a ring swipe. That
         lets Halo work with or without the ring in Desk; in Roam (on the move)
-        the ring or temple is the input, and hold to talk stays on ring or temple.
+        the ring or touchpad is the input, and hold to talk stays on ring or touchpad.
       Check: the side panel's "hand gestures (webcam)" says `ready (GPU)`;
       each gesture shows in the status log as "(webcam)"; hands typing on the
       keyboard or just passing through the frame do nothing; the face
@@ -159,7 +159,7 @@ Next: the open items below, rehearse "Make it yours" with the printed props
       Filming: walk where the webcam can't see your face, or it switches
       early.
 - [ ] Ring: does a hold on the ring grab too? (The ring's hold events are
-      untested; the temple works.)
+      untested; the touchpad works.)
 - [ ] **Look and grab (optional):** load
       `extension/` unpacked in Chrome (extension/README.md), set
       `HALO_CONFERENCES_REPO` (a local clone of conferences) and, if you allow
@@ -352,7 +352,7 @@ restart `npm run dev`.
       and Telegram messages from the last 10 minutes come back on a restart.
 - [ ] Pickups for the new beats: POV of the launch screen (open Halo with
       glasses on), the side panel as you link repo (SCR), and a close-up of
-      the temple hold while you say "warmer".
+      the touchpad hold while you say "warmer".
 - [ ] Pick "demo video (4 min)" under Halo in the side panel; press **G**
       (or `curl -X POST $HALO_URL/halo/take` from the Spark) to start each take.
 - [ ] Test recordings first (from Fri Nov 27): try takes to check framing,
@@ -368,7 +368,7 @@ restart `npm run dev`.
 - [ ] LinkedIn post (Tue Dec 1, 8 AM): while filming Saturday, grab the
       square-cut pickups in [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md),
       "LinkedIn short cut" (POV with the HUD at 50 % and centred, the nod
-      from the side, the temple hold, the Spark terminal in a big font), then
+      from the side, the touchpad hold, the Spark terminal in a big font), then
       cut the 6 beats to about 42 s, 1080 x 1080, with burned-in captions.
 
 ### Screenshots for the Even Hub listing

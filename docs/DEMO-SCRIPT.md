@@ -46,8 +46,8 @@ differences on camera:
   Keep the hand in the webcam's view, about chest height, not down at the
   keyboard. Finger swipes up and down move the ◆ like the ring: Halo works
   with or without the ring (in Desk the webcam stands in for its swipes;
-  in Roam, on the move, the ring or temple is the input; hold to talk stays on the ring
-  or temple). The rendered placeholder cut (v2, Nov 28) shows these; the first cut
+  in Roam, on the move, the ring or touchpad is the input; hold to talk stays on the ring
+  or touchpad). The rendered placeholder cut (v2, Nov 28) shows these; the first cut
   still had a head shake.
 - **Late Nov 27, on camera:** the labels are **chats, repos, events, spark,
   proxie**, and Maya is now **Philippe** (Jeff's cofounder at AfterNow);
@@ -101,7 +101,7 @@ a Claude key the summaries and rewrites are Claude's words and vary per take.
 | 0:50-0:56 | A, then POV | "focus · 1 held" small at the bottom | Typing fast, eyes on VS Code | VO: "While I'm coding, Halo holds anything that can wait." |
 | 0:56-1:00 | POV | "^ spark" arrow, then the card: spark · DGX Spark / Spark disk 96% full. Delete old checkpoints? / ◆ Delete runs 1 and 2 | Glances up, nods, back to work | VO: "Unless it can't wait." GFX: "urgent breaks through" |
 | 1:00-1:03 | POV | "focus paused · 1 waiting", "< chats" | Stops, sits back | None |
-| 1:03-1:07 | POV | chats · Sam · Telegram / Sam sent the booth renders, no rush. / ◆ Thanks, looking now | Turns left, holds the temple, says "warmer" | His live voice. GFX: "say how to change it" |
+| 1:03-1:07 | POV | chats · Sam · Telegram / Sam sent the booth renders, no rush. / ◆ Thanks, looking now | Turns left, holds the touchpad, says "warmer" | His live voice. GFX: "say how to change it" |
 | 1:07-1:12 | POV | "warmer: rewritten, nod to send" / ◆ Thanks so much, looking now! | Nods | GFX: "nothing sends without a nod" |
 | 1:26-1:30 | POV | "× repo" (dim) above the laptop | Glances at it | VO: "The repo icon isn't linked yet. Setting one up takes ten seconds." |
 | 1:30-1:34 | SCR: the tracker's side panel, Halo section | None | Picks link: repo, Claude Code (Spark), clicks link; the panel shows "waiting · run this on the Spark" and the command | None |
@@ -127,8 +127,8 @@ where I want them". It needs 6 to 8 s from elsewhere: beat 9 (step away,
 
 | Camera | HUD | Jeff does | VO or on screen |
 | --- | --- | --- | --- |
-| POV | The glasses' menu (Display off, **Arrange icons**, Brightness, Close), then "arrange icons", the box, "hold to move chats · tap when done" | Taps then holds the temple (or ring) to open the menu, picks **Arrange icons**, looks at the chat icon. Fallback: A on the laptop | VO: "And they go where I want them." |
-| POV (+ A wide for the head turn) | "moving chats · let go to drop, swipe to cancel"; ● chats slides across the desk | Holds the temple, turns to the phone, lets go when ● chat sits on it | VO: "Chat lives on my phone." GFX: "look, hold, let go" |
+| POV | The glasses' menu (Display off, **Arrange icons**, Brightness, Close), then "arrange icons", the box, "hold to move chats · tap when done" | Taps then holds the touchpad (or ring) to open the menu, picks **Arrange icons**, looks at the chat icon. Fallback: A on the laptop | VO: "And they go where I want them." |
+| POV (+ A wide for the head turn) | "moving chats · let go to drop, swipe to cancel"; ● chats slides across the desk | Holds the touchpad, turns to the phone, lets go when ● chat sits on it | VO: "Chat lives on my phone." GFX: "look, hold, let go" |
 | POV | ● chats (1) resting on the real phone; then its card | Taps (done), glances at the phone: the box catches it, the card opens | None |
 
 From the glasses (Nov 28): **Arrange icons** in the glasses' context menu
@@ -218,7 +218,7 @@ the UnitedXR site open in Chrome (tracker tab hidden, extension loaded).
 
 | Camera | HUD | Jeff does | VO or on screen |
 | --- | --- | --- | --- |
-| SCR + POV split | "grab / Look at an image on the laptop," and a green dot on the page; the logo gets an outline | Holds the temple, looks at the logo, says "use this logo for UnitedXR" | His live voice |
+| SCR + POV split | "grab / Look at an image on the laptop," and a green dot on the page; the logo gets an outline | Holds the touchpad, looks at the logo, says "use this logo for UnitedXR" | His live voice |
 | POV | "UnitedXR logo / to conferences · data/logos/... / nod to save" | Nods | GFX: "nothing saves without a nod" |
 | SCR | "★ saved on branch halo/unitedxr"; a terminal shows `git log halo/unitedxr -1` | None | VO: "And anything I'm looking at can go where I say." |
 
@@ -314,7 +314,7 @@ a stranger understands in a second each.
 | 1 | 0:00-0:04 | 1, cold open | POV: arrow, Philippe's card, nod, "sent". Then A from the side so the nod is visible | "I just answered a message with a nod." |
 | 2 | 0:04-0:09 | 2, the room | A wide, square-safe, five icons labelled in GFX | "Halo parks my inboxes in the air around my laptop." / "Even Realities G2" |
 | 3 | 0:09-0:17 | 5, focus mode | A: coding, "focus · 1 held"; POV: the Spark disk alert, nod | "While I work, it holds what can wait." then "Unless it can't." |
-| 4 | 0:17-0:25 | 5, "warmer" | C: hand on the temple; POV: Sam's reply rewritten, nod | "I say “warmer”. Claude rewrites the reply." then "Nothing sends without a nod." |
+| 4 | 0:17-0:25 | 5, "warmer" | C: hand on the touchpad; POV: Sam's reply rewritten, nod | "I say “warmer”. Claude rewrites the reply." then "Nothing sends without a nod." |
 | 5 | 0:25-0:36 | 8, Claude Code | SPARK terminal waiting; POV "Allow Bash: npm test?", nod; SPARK: tests run | "My coding agent on a DGX Spark asks first." then "I nod. It carries on." |
 | 6 | 0:36-0:42 | 10 and 12, tally and end card | A: the tests pass, he takes the glasses off; end card | "12 decisions. 0 windows switched." / "Built for the Even Realities Heads Up hackathon" / "Some demo sources are scripted. Claude Code is live." |
 
@@ -338,7 +338,7 @@ Claude Code ask is the part a developer audience shares.
   POV once each. The long cut's POV, with the HUD larger, would lose its edges.
 - **The nod from the side** (A, head and shoulders in profile). From the front
   a nod barely shows, and in a square crop it's the gesture people need to see.
-- **Temple hold close-up** (C) while he says "warmer".
+- **Touchpad hold close-up** (C) while he says "warmer".
 - **Spark terminal, big font** (SPARK): 24 pt or larger, dark theme, so the
   waiting hook and the test run read on a phone.
 - **A wide that works square** (A): laptop centred, headroom for the three

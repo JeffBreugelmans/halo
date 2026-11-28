@@ -125,7 +125,7 @@ connect()
 
 function touchLabel(kind?: string, source?: string) {
   const what: Record<string, string> = { click: 'tap', double: 'double tap', scrollUp: 'swipe up', scrollDown: 'swipe down', hold: 'hold', holdRelease: 'release' }
-  const where = source === 'ring' ? 'ring' : source === 'left' || source === 'right' ? `${source} temple` : ''
+  const where = source === 'ring' ? 'ring' : source === 'left' || source === 'right' ? `${source} touchpad` : ''
   return [what[kind ?? ''] ?? kind ?? '', where].filter(Boolean).join(' · ')
 }
 

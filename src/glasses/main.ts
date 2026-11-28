@@ -311,7 +311,7 @@ function renderControls() {
   const v = c.values
   const inHalo = c.mode === 'halo'
   el('halo-status').textContent = !inHalo ? `The laptop is in ${c.mode} mode`
-    : c.arranging ? 'Arranging: hold the temple to move the icon in the box, tap when done'
+    : c.arranging ? 'Arranging: hold the touchpad or the ring to move the icon in the box, tap when done'
       : `${v.haloRingOnly ? 'Roam' : 'Desk'} · ${c.waiting ? `${c.waiting} waiting` : 'nothing waiting'}`
   el('act-halo').hidden = inHalo
   el('view-desk').setAttribute('aria-pressed', String(!v.haloRingOnly))

@@ -2,6 +2,8 @@
 
 **Five things want a minute of you. Answer each with a glance and a nod, without leaving your work.**
 
+![Halo in the room: Jeff at his laptop wearing G2 glasses. Five icons float around the screen: chats over his phone, spark over the DGX Spark, and proxie, repos and events above the screen. The chats card is open.](docs/halo-room.jpg)
+
 Halo hangs five small icons in the air around your laptop, seen through Even
 Realities G2 glasses. When something needs you, an arrow points at its icon.
 Turn your head to it and a card opens: Claude has already read the item, summed
@@ -12,14 +14,23 @@ the card folds away. It works with or without the ring: at the desk, hand
 gestures in front of the webcam stand in for the ring's swipes (Desk); on the
 move (Roam), the ring or the temple trackpad does it.
 
+- **Demo video:** coming Saturday, Nov 28.
+- **Project page:** [jeffxr.pages.dev/halo](https://jeffxr.pages.dev/halo),
+  with a 3D explainer, a room demo you drive with the mouse, and what the
+  glasses show, frame by frame.
+- **Try it now, nothing to install:** [the laptop page in preview mode](https://jeffxr.pages.dev/halo/app/tracker.html?mode=halo&preview=1),
+  with sample cards and the mouse as your head.
+- **What was built during the hackathon:** [before Nov 23 vs during](#built-before-nov-23-vs-during-the-hackathon).
+
 Hackathon: Heads Up (Even Realities × DoraHacks), **Track 4: AI Assistants &
 Work** (Claude, Claude Code).
 
-> **Status, Nov 26:** Halo has run on the G2 glasses with live Telegram
-> messages, real Conference Confetti picks from Discord and a spoken "keep"
-> through the speech service; 218 tests pass. See
-> [What is verified](#what-is-verified). Jeff's remaining steps:
-> [TODO-JEFF.md](TODO-JEFF.md).
+> **Status, Nov 27:** Halo runs on the G2 glasses. Tried on them so far: live
+> Telegram messages, real Conference Confetti picks from Discord, a spoken
+> "keep" through Whisper on a DGX Spark, icons moved onto real objects,
+> pairing by code, the switch between Roam and Desk, a webcam thumbs-up, and
+> Halo's settings on the phone. 333 tests and an end-to-end run in headless
+> Chrome pass. See [What is verified](#what-is-verified).
 
 ## What Halo does
 
@@ -39,8 +50,8 @@ reaction, a Claude Code permission decision.
 ### What you see
 
 - **Launch:** the Halo icon, drawn in the glasses' own glyphs, for about two
-  seconds, with one line of state: "5 slots ready · chat, repo live", or
-  what is missing ("4 slots ready · repo not linked").
+  seconds, with one line of state: "5 slots ready · chats, repos live", or
+  what is missing ("4 slots ready · repos not linked").
 - **First run:** a two-step setup you can skip by holding the touchpad. Look
   at the middle of the laptop screen and tap (that sets the aim), then look
   at each icon in turn as the glasses point you to it. After that Halo opens
@@ -71,6 +82,12 @@ reaction, a Claude Code permission decision.
   or "stay in Roam" ticked) the room turns into a list of all five icons;
   sitting down flies each row to its icon, standing up flies them back. The ring swipes through it (past empty
   slots) and a tap opens one; "back" returns to the list.
+- **Close with a double-tap:** looking away closes a card; a double-tap
+  closes it at once, and it stays shut until you look away. With no card
+  open, a double-tap offers to exit as usual.
+- **Settings on the phone:** the Even App page shows Desk / Roam, arrange
+  icons, run setup, focus mode, hand gestures and the size of the open
+  zone, so the laptop page can stay in the background while you work.
 - **Glasses-only yes and no:** on a card opened from that list, the glasses'
   own IMU reads a deliberate nod down as send (or keep) and a chin lift as
   dismiss (or skip). A send waits behind "sending... tap to cancel" for 1.5 s,
@@ -100,13 +117,17 @@ the monitor, and draws HUD text that stays put in the room. That is what makes
 | Swipe | ring or temple | move between drafts and answers (in Roam, on the move, this is the way) |
 | Tap | ring or temple | do the selected one |
 | Hold | press and hold the touchpad, speak, release | talk to Claude about the item; a number ("three") selects that reply, a matching choice is picked, a style word ("shorter") rewrites the draft, otherwise your words are the reply. During setup, hold skips it |
-| Double-tap | | exit |
+| Double-tap | ring or temple | close the open card at once; with no card open, exit |
 
 ## Try it in 2 minutes
 
-Three levels. The first needs no keys, no accounts and no glasses; each next
-level only adds settings to `.env.local` (git-ignored; `cp .env.example
-.env.local` lists every one). Node 20.19+ or 22.12+, and Chrome or Edge.
+**Quickest:** [the hosted preview](https://jeffxr.pages.dev/halo/app/tracker.html?mode=halo&preview=1) runs the laptop page on the
+project site, with no install, no keys and no glasses.
+
+On your own laptop there are three levels. The first needs no keys, no
+accounts and no glasses; each next level only adds settings to `.env.local`
+(git-ignored; `cp .env.example .env.local` lists every one). Node 20.19+ or
+22.12+, and Chrome or Edge.
 
 **1. No keys.** Clone, install, run:
 
@@ -149,9 +170,9 @@ model is `HALO_MODEL` (default `claude-opus-5-5`).
   (`npm install -g @evenrealities/evenhub-cli`), run `npm run glasses` and
   scan the QR with the Even App. Enter the monitor width under Setup,
   optionally calibrate (mode 4), and press 9.
-- **Live sources:** your own Telegram bot (chat icon), a Discord channel
+- **Live sources:** your own Telegram bot (chats icon), a Discord channel
   (events icon) and the Claude Code hook on any machine that can reach the
-  laptop (repo icon). Each takes a few variables; see
+  laptop (repos icon). Each takes a few variables; see
   [Setup reference](#setup-reference).
 
 ## How it fits together
@@ -189,7 +210,7 @@ laptop dev server: /halo/assist → Claude      (API keys stay here, never on th
   conversation so far and your words, and its first new draft does what you
   asked.
 - **Designed for a glance:** one card at a time, three lines of text, one
-  selected answer, an arrow only when something is new. No dashboard.
+  selected answer, an arrow only while something waits. No dashboard.
 
 ## Built before Nov 23 vs during the hackathon
 
@@ -212,6 +233,13 @@ laptop dev server: /halo/assist → Claude      (API keys stay here, never on th
   - live sources whose answers go back to where they came from ([server/hub.ts](server/hub.ts)):
     `/halo/ask`, the Claude Code hook ([scripts/halo-hook.mjs](scripts/halo-hook.mjs)),
     Telegram ([server/telegram.ts](server/telegram.ts)) and Discord ([server/discord.ts](server/discord.ts));
+  - Desk and Roam: one list of everything waiting when the webcam can't see you, and each row
+    flying out to its icon when you sit down;
+  - arrange mode (icons onto real objects), focus mode, revise by voice, replies picked by number,
+    double-tap to close a card, and the open card's pixel-art icon;
+  - pairing by code ([server/pairing.ts](server/pairing.ts)) and Halo's settings on the phone
+    ([src/shared/controls.ts](src/shared/controls.ts));
+  - look and grab: point at an image on a web page, say where it goes, nod ([extension/](extension/));
   - the capture page for filming the HUD over a camera ([docs/CAPTURE.md](docs/CAPTURE.md));
   - the packaged app build (`npm run ehpk`).
 
@@ -272,28 +300,36 @@ would split it like this:
   server every page loads, Claude and speech answer 503 `offline` instead of
   failing, and `/notify` and the hook download work. The tracker page itself
   is covered by `npm run smoke` (headless Chrome with the simulated head).
-- **On the glasses (Nov 25):** Halo with the open box and hold bar, Telegram
-  messages from the allowed chat, three real Confetti picks kept and skipped
-  as Halo Bot's reactions in Discord, a spoken "keep" through the speech
-  service, and the tracker running with its tab hidden.
-- **Runs:** `npm test` (218 tests: Halo state and cards, launch, setup,
-  focus mode, revise, Roam, linking, gestures, the IMU detector and the
-  probe's analysis, input routing, the server
-  endpoints, the hub, Telegram and Discord against fake APIs, the hook,
-  calibration, projection), typecheck and build. The Claude
-  Code hook end to end on a real dev server, also from another machine's
-  address.
-- **Not yet:** on the glasses, the hand gestures (thumbs-up, finger swipes), the nod thresholds, what the IMU's
-  x/y/z mean, the microphone's sample rate, ring vs temple input and a
-  Telegram reply sent from a card; a real Claude Code session through the
-  hook, the packaged `.ehpk` on a phone, and `npm run activity` on
-  Windows or macOS (written and syntax-checked only). The base spatialG2 tracking
+- **On the glasses (Nov 25 to 27):** Halo with the open box and hold bar,
+  Telegram messages from the allowed chat, three real Confetti picks kept and
+  skipped as Halo Bot's reactions in Discord, a spoken "keep" through the
+  speech service, the tracker running with its tab hidden, calibration and
+  setup with the sight line, arrange mode, pairing by code, the Roam / Desk
+  hand-off, a webcam thumbs-up, and the settings on the phone.
+- **Runs:** `npm test` (333 tests: Halo state and cards, launch, setup,
+  focus mode, revise, Roam, linking, gestures and hand gestures, the IMU
+  detector and the probe's analysis, input routing, the phone controls, the
+  server endpoints, the hub, Telegram and Discord against fake APIs, the
+  hook, calibration, projection), typecheck and build. `npm run smoke` runs
+  the real dev server and the tracker page in headless Chrome with a
+  simulated head and a stand-in phone: every mode, opening and answering
+  cards, the corner icon, double-tap, the phone controls, the hidden-tab
+  pump. The Claude Code hook end to end on a real dev server, also from
+  another machine's address; on Nov 27 it was installed on the DGX Spark.
+- **Not yet:** on the glasses, reliable finger swipes (they work, but not
+  every time), the corner icon with the text drawn in front of it, the nod
+  thresholds, what the IMU's x/y/z mean, the microphone's sample rate, ring
+  vs temple input and a Telegram reply sent from a card; a real Claude Code
+  session through the hook (the demo video's beat 8 is the first), the
+  packaged `.ehpk` on a phone, and `npm run activity` on Windows or macOS
+  (written and syntax-checked only). The base spatialG2 tracking
   has run in Chrome with a real face, but its calibration hasn't run on the
   glasses either.
 
 ## Setup reference
 
-Slot ids: `chat`, `web`, `repo`, `spark`, `events`. `HALO_LIVE_SLOTS` (comma
+Slot ids, with their labels on the glasses: `chat` (chats), `web` (proxie),
+`repo` (repos), `spark`, `events`. `HALO_LIVE_SLOTS` (comma
 list) hands slots to their live sources; a slot not listed keeps its scripted
 items and live items arrive between them.
 
@@ -319,7 +355,7 @@ items and live items arrive between them.
 | link an icon to a backend | - | side panel, Halo: pick icon and source, link |
 | Roam: no head tracking (stacked list) | swipe, tap | "stay in Roam" checkbox, or L |
 | glasses IMU gestures without tracking | nod down / chin up | "glasses IMU gestures" checkbox (on by default) |
-| exit | double-tap | - |
+| close the card at once; exit when none is open | double-tap | - |
 
 ### Filming the demo (capture page)
 

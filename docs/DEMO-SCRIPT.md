@@ -19,7 +19,7 @@ and voice).
 The code is the reference; the beats below still work, with these
 differences on camera:
 - **Opening a card takes a held look**, not a glance: the icon has to sit
-  inside a small box (four corners ┌ ┐ └ ┘, about ±4° sideways) for 0.8 s
+  inside a small box (four corners ┌ ┐ └ ┘, a square of about ±4°) for 0.8 s
   while a bar under it fills (• • · · ·). Every "glances at" beat holds the
   look for about a second; the cold open still fits in two.
 - **The box sits where he naturally looks**, not at the display centre, once
@@ -49,6 +49,15 @@ differences on camera:
   in Roam, on the move, the ring or temple is the input; hold to talk stays on the ring
   or temple). The rendered placeholder cut (v2, Nov 28) shows these; the first cut
   still had a head shake.
+- **Late Nov 27, on camera:** the labels are **chats, repos, events, spark,
+  proxie**, and Maya is now **Philippe** (Jeff's cofounder at AfterNow);
+  chat cards read "chats · Philippe · Telegram", the visitor card "JB Proxie
+  · jeffxr.com". An arrow stays on an icon while anything waits there, read
+  or not. A **double-tap closes a card** at once ("look away or double-tap to
+  close"). The stats row is off by default (S shows it). Between takes,
+  **Halo's settings are on the phone** (Desk / Roam, arrange, run setup,
+  focus mode, hand gestures, box size), so the laptop page can stay behind
+  VS Code.
 - **Icons can be moved** (Nov 26): arrange mode (A) grabs an icon with a hold
   and drops it where he looks, e.g. on a real object. New beat below: "Make
   it yours", and printed props for every icon (phone, Spark photo, GitHub,
@@ -61,7 +70,7 @@ differences on camera:
 | 1 | 0:00-0:10 | Cold open: glance at chat, nod, back to work | The whole loop in two seconds |
 | 2 | 0:10-0:24 | Title, Halo launching on the glasses, the room with five icons | What the user sees first; five sources, not a dashboard |
 | 3 | 0:24-0:38 | Event picks: keep, keep, skip | Nod and thumbs-up keep, a finger swipe skips, one item at a time |
-| 4 | 0:38-0:50 | Site visitor: ring swipe to a better reply, tap | Ring input, Claude's drafts |
+| 4 | 0:38-0:50 | JB Proxie's visitor: ring swipe to a better reply, tap | Ring input, Claude's drafts |
 | 5 | 0:50-1:12 | **Focus mode:** busy in VS Code, Sam's message waits, the Spark's disk alert breaks through; then Sam's reply made **warmer by voice** | Halo stays quiet while he works; voice edits a draft, nothing sends without a nod |
 | 6 | 1:12-1:26 | Training run: hold and speak | Voice becomes a reply |
 | 7 | 1:26-1:38 | **Link the repo icon to Claude Code on the Spark** | Setting up a slot: pick a backend, one command, the icon lights up |
@@ -120,7 +129,7 @@ where I want them". It needs 6 to 8 s from elsewhere: beat 9 (step away,
 | --- | --- | --- | --- |
 | POV | "arrange icons", the box, "hold to move chats · tap when done" | Presses A on the laptop, looks at the chat icon | VO: "And they go where I want them." |
 | POV (+ A wide for the head turn) | "moving chats · let go to drop it"; ● chats slides across the desk | Holds the temple, turns to the phone, lets go when ● chat sits on it | VO: "Chat lives on my phone." GFX: "look, hold, let go" |
-| POV | ● chat 1 resting on the real phone; then its card | Taps (done), glances at the phone: the box catches it, the card opens | None |
+| POV | ● chats (1) resting on the real phone; then its card | Taps (done), glances at the phone: the box catches it, the card opens | None |
 
 Set up before the take: move chat once in rehearsal so the drop spot is
 known, then put chat back (Esc while holding, or drag it home) so the take

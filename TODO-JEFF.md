@@ -5,6 +5,44 @@ In order. Deadline: **Sun Nov 29, 11:59 AM PT** (Heads Up, Track 4: AI
 Assistants & Work); **Jeff's target: submit Saturday evening** (travelling,
 laptop only). Tick boxes as you go; Claude keeps this list current.
 
+## Saturday Nov 28: before the first take
+
+The dev work is done (Fri night). Everything below the checklist is the
+detail; this is the order.
+
+1. **Laptop:** this laptop is on the latest `main` (nothing to pull). Decide
+   pairing: `.env.local` still has `HALO_PAIRING=on`. For the main take set
+   it to `auto` (no code) unless you film the pairing beat, then **fully**
+   restart `npm run dev` (stop it, check nothing listens on 4173, start it;
+   it must say :4173).
+2. **Pages:** open `localhost:4173/tracker.html` and press 9; reload the phone
+   page (or `npm run glasses` and scan). On the phone's Halo card: open a
+   card within **4.2°**, stats row **off**, hand gestures **on**, card icon
+   **on**.
+3. **Set up at the filming position:** side panel Setup → monitor width and
+   panel gap; calibrate (mode 4) if the position changed; then **U** (aim,
+   sight line, nod once, find each icon). Put the icons on the props: **A**,
+   or Arrange on the phone (DEMO-SCRIPT, "Make it yours").
+4. **Two-minute check on the glasses:** a card opens with its corner icon;
+   "events >" no longer disappears at the top right between cards; a
+   double-tap closes a card and Halo stays open; one thumbs-up answers one
+   card; a finger swipe skips. If something misbehaves, switch it off on the
+   phone (card icon, hand gestures) instead of fixing it today.
+5. **Sources for the take** (section 7): `HALO_LIVE_SLOTS` as planned (chats
+   scripted or Telegram; events and repos left out), the Discord and
+   Telegram backlog cleared, and Whisper checked: hold on a card and say
+   "keep".
+6. **Spark, beat 8:** with the tracker open, in the Spark's terminal run
+   `cd ~/git/halo && claude` (the hooks are installed; section 5). Practice
+   one permission prompt and one "finished" card from the glasses first.
+7. **Capture:** `localhost:4173/capture.html` with the phone camera
+   (docs/CAPTURE.md), one test recording to check framing and HUD timing.
+8. **Takes:** side panel → "demo video (4 min)"; **G** starts each take. The
+   beats and the staged timeline are in docs/DEMO-SCRIPT.md.
+9. **After:** stills (`npm run stills -- <video> <seconds>`), cut to under
+   3 minutes, upload to YouTube. Then Claude adds the video to
+   jeffxr.pages.dev/halo, and you add it to the BUIDL (section 8).
+
 ## 0. Pick up here (Fri Nov 27 or Sat Nov 28)
 
 Wed Nov 25: Halo ran on the glasses with live Telegram, Discord and voice

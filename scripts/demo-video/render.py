@@ -28,7 +28,7 @@ ROOM3D = [
 ]
 ROOM_IDS = {r[1]: r for r in ROOM3D}
 # Not part of the main cut.
-EXTRA = {'xx-make-it-yours'}
+EXTRA = {'xx-make-it-yours', '07p-pair-glasses', '07q-pair-page', '07r-paired', '07k-keys'}
 
 
 def serve(dirpath):

@@ -783,6 +783,72 @@ const S7d = {
 }
 shot('07d-repo-linked', 2.5, t => pov(S7d, t), 'Repo linked')
 
+// Connect, step by step (Nov 28, from the organizers' note): pairing by code, then the keys.
+// The pairing HUD is glasses/main.ts pairFrame; the card is tracker.html's #pair-overlay.
+const PAIR_CODE = 'K7Q4PM'
+function pairHud(code) {
+  const c = HW / 2
+  return [
+    { x: c, y: rowY(1), text: 'Halo' },
+    { x: c, y: rowY(3), text: 'Link your laptop' },
+    { x: c, y: rowY(5), text: `${code.slice(0, 3)}  ${code.slice(3)}` },
+    { x: c, y: rowY(7), text: 'Enter this code at jeffxr.pages.dev/halo' },
+  ]
+}
+shot('07p-pair-glasses', 3.5, t => pov({ cam: [[0, 0, 'home']], vo: [[0.2, 3.5, 'To link my laptop, the glasses show a code.']] }, t, { hud: () => pairHud(PAIR_CODE) }), 'Pairing: the code on the glasses')
+function pairPage(t) {
+  g.fillStyle = '#0b0f13'; g.fillRect(0, 0, W, H)
+  // Browser chrome.
+  g.fillStyle = '#1a1f24'; g.fillRect(0, 0, W, 76)
+  g.fillStyle = '#0e1216'; roundRect(g, 160, 16, 900, 44, 22); g.fill()
+  g.fillStyle = '#c9d3dc'; g.font = `500 24px ${UI}`; g.textBaseline = 'middle'; g.fillText('jeffxr.pages.dev/halo/app/tracker.html', 190, 38)
+  // The page behind, dimmed.
+  g.fillStyle = '#05080c'; g.fillRect(0, 76, W, H - 76)
+  // The pair card (tracker.css .pair-card, scaled 2x).
+  const cw = 880, ch = 470, cx = W / 2 - cw / 2, cy = 260
+  g.save(); g.globalAlpha = 1 - clamp((t - 3.0) / 0.4, 0, 1)
+  g.fillStyle = '#0e141b'; roundRect(g, cx, cy, cw, ch, 20); g.fill(); g.strokeStyle = '#4ade80'; g.lineWidth = 2; g.stroke()
+  // Real texts (tracker main.ts renderPairing): "checking…", then "paired" and the card closes.
+  g.fillStyle = '#4ade80'; g.font = `700 36px ${UI}`; g.fillText('Link your glasses', cx + 48, cy + 70)
+  g.fillStyle = '#d8e1ea'; g.font = `400 26px ${UI}`
+  wrap('Open Halo on your glasses. The glasses and your phone show a 6-character code: type it here.', cw - 96, g.font)
+    .forEach((l, i) => g.fillText(l, cx + 48, cy + 125 + i * 38))
+  // The code box, typed one character at a time.
+  const typed = PAIR_CODE.slice(0, clamp(Math.floor((t - 0.5) / 0.22) + 1, 0, 6))
+  g.strokeStyle = '#3b4a5a'; roundRect(g, cx + 48, cy + 210, 560, 92, 12); g.stroke()
+  g.fillStyle = typed ? '#d8e1ea' : '#4b5866'; g.font = `600 48px ${MONO}`
+  g.fillText(typed ? `${typed.slice(0, 3)} ${typed.slice(3)}` : 'K7Q 4PM', cx + 78, cy + 258)
+  const hot = within(t, 2.0, 2.4)
+  g.fillStyle = hot ? '#2f6a46' : '#1d2a22'; roundRect(g, cx + 632, cy + 210, 200, 92, 12); g.fill()
+  g.fillStyle = '#e5ede9'; g.font = `600 32px ${UI}`; g.fillText('Pair', cx + 696, cy + 258)
+  g.fillStyle = '#8c9aa6'; g.font = `400 26px ${UI}`
+  g.fillText(t >= 2.6 ? 'paired' : t >= 2.0 ? 'checking…' : '', cx + 48, cy + 360)
+  g.restore()
+  tags(false, 'SCR, the Halo page')
+  gfx('codes last 10 minutes, work once', fade(t, 0.6, 3.8))
+  caption('I type it on the Halo page. The relay only passes messages between the two.', fade(t, 0.2, 4.0))
+}
+shot('07q-pair-page', 4, pairPage, 'Pairing: the code typed on the Halo page')
+shot('07r-paired', 2.5, t => pov({ cam: [[0, 0, 'home'], [0.4, 1.6, 'chat']], count: { chat: [[0, 1]] }, vo: [[0.1, 2.5, 'Linked.']] }, t), 'Pairing: icons appear')
+function keysShot(t) {
+  g.fillStyle = '#0a0d0c'; g.fillRect(0, 0, W, H)
+  terminal(g, 80, 90, W - 160, 430, '.env.local  (copied from .env.example, stays on the laptop)', [
+    [0, '# Claude writes the summaries and drafts', '#7d8a84'],
+    [0.2, 'ANTHROPIC_API_KEY=sk-ant-••••••••••••', '#e8f1ec', 0.5],
+    [0.9, '# Telegram: your own bot from @BotFather (/newbot)', '#7d8a84'],
+    [1.1, 'TELEGRAM_BOT_TOKEN=12345:••••••••••••', '#e8f1ec', 0.5],
+    [1.8, 'TELEGRAM_ALLOWED_CHAT_IDS=123456789', '#e8f1ec', 0.4],
+  ], t, { size: 30 })
+  terminal(g, 80, 560, W - 160, 320, 'terminal', [
+    [2.4, '$ npm run telegram:check', '#e8f1ec', 0.4],
+    [3.0, 'Token works: the bot is @your_halo_bot.', '#9ad8b2'],
+    [3.3, 'TELEGRAM_ALLOWED_CHAT_IDS is set: 123456789', '#9ad8b2'],
+  ], t, { size: 28 })
+  tags(false, 'SCR, the editor and terminal (placeholder values)')
+  caption('Keys stay in one file on my laptop. Only the chats I allow reach the glasses.', fade(t, 0.3, 5))
+}
+shot('07k-keys', 5, keysShot, 'Keys: .env.local and telegram:check')
+
 // 8. The live Claude Code agent on the Spark (split: POV left, Spark right).
 const S8 = {
   cam: [[0, 0, 'home'], [0.9, 2.0, 'repo'], [6.4, 7.5, 'home'], [13.2, 14.3, 'repo'], [21.4, 22.5, 'home']],

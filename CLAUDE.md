@@ -134,23 +134,24 @@ Telegram reply; mic B/s for `MIC_RATE`.
   rebuilt (preview now opens in Halo; hand model included), footer link to
   /halo. Deployed and checked live. The "Halo for G2" artifact is v6 (same
   page without the site head and pair bar; the 3D explainer is a linked still
-  there, since artifacts cannot embed other sites). Still out of date: the two
+  there, since artifacts cannot embed other sites), and is frozen there: see
+  the next note. Still out of date: the two
   Claude Docs pages (Duet). www.jeffxr.com/halo is a 404 (only
   jeffxr.pages.dev serves it), so the page's canonical tag and the glasses'
   pairing screen (glasses/main.ts PAIR_WHERE) say jeffxr.pages.dev/halo
   since Nov 27 (Jeff). Duet must pull the resume repo before editing room3d again.
   `site/build.py` does not delete old files in `site/dist`: after a
   build:web copy, remove the stale `dist/halo/app/assets/tracker-*.js`.
-- Done Nov 27: /halo has an "In the room" section (`#in-the-room`) embedding
-  Duet's 3D explainer (resume repo `site/static/halo/room3d/`, live at
-  /halo/room3d/). The page (and the Halo for G2 artifact) still describe the
-  head shake (a Shake button, the inputs table, "shake to skip"): update them
-  to thumbs-up and finger swipes.
+- Done Nov 27: /halo leads with Duet's 3D explainer (`#in-the-room`, resume
+  repo `site/static/halo/room3d/`, live at /halo/room3d/), and the page
+  describes thumbs-up and finger swipes, not the head shake.
 - After a change that matters for the hosted page (jeffxr.pages.dev/halo/app/):
   `npm run build:web`, copy `dist-web/*` to `c:\git\resume\site\static\halo\app\`,
   `python site/build.py`, commit only those files, deploy (Jeff OKs deploys).
-  The /halo concept page in the resume repo (`site/src/raw/halo.html`) is the
-  Halo for G2 artifact plus a site head and the pair bar: keep both in step.
+  The /halo page in the resume repo (`site/src/raw/halo.html`) is the only
+  copy we maintain. The "Halo for G2" artifact on claude.ai stays private and
+  frozen at v6 (Jeff, Nov 27): the submission links to jeffxr.pages.dev/halo,
+  and the artifact has nothing the page lacks, so don't update it.
 - If the world-mode corner dots drift outward: calibration option B (move 4 of
   the 7 targets to the screen corners so tracker gain / depth errors stop
   hiding in the fitted FOV). Agreed with Jeff to measure first.

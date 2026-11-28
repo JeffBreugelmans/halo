@@ -244,7 +244,7 @@ def seg_card(s, i, tmp, out):
 def build(segs, foot, clipdirs, out, keep=None, only=None):
     tmp = Path(keep) if keep else Path(tempfile.mkdtemp(prefix='halo-cut-'))
     tmp.mkdir(parents=True, exist_ok=True)
-    files, total = [], 0.0
+    files, total, timeline = [], 0.0, []
     for i, s in enumerate(segs):
         f = tmp / f'seg{i:02d}.mp4'
         if only is None or i in only or not f.exists():
@@ -261,12 +261,14 @@ def build(segs, foot, clipdirs, out, keep=None, only=None):
             d = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(f)],
                                      capture_output=True, text=True).stdout)
         print(f'  {i:2d} {s["kind"]:6s} {d:5.1f} s  {s.get("head") or s.get("clip") or ""}'[:110], flush=True)
-        files.append(f); total += d
+        files.append(f); timeline.append({'i': i, 'start': round(total, 3), 'dur': round(d, 3)}); total += d
     lst = tmp / 'concat.txt'
     lst.write_text(''.join(f"file '{f.resolve()}'\n" for f in files))
     run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', str(lst), '-c', 'copy',
          '-movflags', '+faststart', str(out)])
     print(f'{out}: {total:.1f} s')
+    # Where each segment starts in the cut, for audio.py.
+    Path(out).with_suffix('.json').write_text(json.dumps(timeline, indent=1))
     if not keep:
         shutil.rmtree(tmp)
 

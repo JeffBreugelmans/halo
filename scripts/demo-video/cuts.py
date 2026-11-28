@@ -79,8 +79,52 @@ ARCH = dict(kind='clip', clip='11b-architecture')
 TITLE = dict(kind='clip', clip='02a-title')
 END = dict(kind='clip', clip='12b-end')
 
-A = [HOOK, TITLE, ROAM, FLYIN, PHILIPPE_1, PHILIPPE_2, EVENTS, SPARK, ARRANGE, MENU,
-     PAIR, KEYS, LINK, HOOKCMD, LINKED, LAPTOP_SEES, ARCH, HONEST, END]
+# Laptop composite beats (Jeff, Nov 28: "give them more time").
+DESK = dict(kind='laptop', t0=0.0, t1=12.0, speed=1.5, kicker='Desk', head='At the desk, the webcam takes over.',
+            lines=[(0.4, 'It tracks my head, so every icon stays put around the screen.'),
+                   (4.2, 'Left: what the glasses show. Right: my face and the icons around the screen.')])
+SEEN = dict(kind='laptop', t0=25.5, t1=34.0, kicker='Behind the scenes', head='The same moment, on the laptop.',
+            lines=[(0.5, 'The webcam gives the heading the G2 cannot sense itself.'),
+                   (4.4, 'The preview shows exactly what the glasses draw.')])
+REPOS = dict(kind='laptop', t0=40.0, t1=46.0, kicker='Every source has a place', head='My coding agent asks before it opens a PR.',
+             lines=[(0.5, 'Tests pass. Open a PR, or finish the away list first?')])
+
+# A: the story cut, with sound. "live" keeps Jeff's own voice from the footage (source seconds; it may
+# run past the segment's end into the next one); "vo" is the narration, (seconds into the segment, line).
+# A narrator line never overlaps a live line. "G two" / "D G X" are spelled out for text to speech.
+A = [
+    dict(HOOK, vo=[(0.6, "Even AI answers what you ask. Halo brings you what your chats and agents need from you, "
+                         "and gives each one a place around your desk.")]),
+    dict(TITLE, vo=[(0.3, "This is Halo, for Even Realities G two.")]),
+    # Jeff narrates Roam himself, walking outside; his last words run over the fly-in.
+    dict(ROAM, t0=20.5, live=[(20.55, 38.55)],
+         lines=[(0.5, 'Philippe, my repos, the Spark, events: each with its count.'),
+                (10.4, 'A tap opens a card right here; chin up puts it away.'),
+                (13.6, 'Then I sit down at the laptop.')]),
+    dict(FLYIN, vo=[(1.7, "Each one flies back to where it lives.")]),
+    dict(DESK, vo=[(0.4, "At the desk, the laptop's webcam tracks your head, so each icon stays put around the screen.")]),
+    dict(PHILIPPE_1, live=[(105.2, 106.95)],
+         vo=[(3.5, "Philippe has a question. Look, and the card opens with replies ready."), (7.8, "A swipe picks one.")]),
+    # His spoken command to the glasses, live.
+    dict(PHILIPPE_2, live=[(126.9, 128.1)],
+         vo=[(0.3, "Hold to talk."), (4.6, "The draft is rewritten, and nothing sends until you nod.")]),
+    dict(SEEN, vo=[(0.4, "Here's that moment on the laptop. The webcam gives the heading the G two can't sense, "
+                         "and the preview shows exactly what the glasses draw.")]),
+    dict(EVENTS, vo=[(0.5, "Conference picks from Confetti live on its logo. Keep or skip, hands free.")]),
+    dict(SPARK, t1=154.1, live=[(152.55, 154.05)],
+         vo=[(0.5, "When an agent on the D G X Spark finishes a run, it asks what's next.")]),
+    dict(REPOS, vo=[(0.4, "Your coding agent asks before it opens a pull request.")]),
+    dict(ARRANGE, vo=[(0.4, "Put each icon on the real thing: hold, look, let go.")]),
+    dict(MENU, t0=84.3, live=[(84.35, 88.7)]),
+    dict(PAIR, vo=[(0.5, "Setup takes a minute. Open the Halo page on the laptop, type the code the glasses show, "
+                         "and you're paired. No keys on the glasses.")]),
+    dict(KEYS, vo=[(0.5, "Add your keys on the laptop, then link each icon to a source, "
+                         "like a Telegram bot, or Claude Code with one command.")]),
+    LINK, HOOKCMD, LINKED,
+    dict(ARCH, vo=[(0.4, "The laptop draws every frame. The phone just forwards it.")]),
+    dict(HONEST, vo=[(0.5, "Everything on the display is real, filmed through the lens.")]),
+    dict(END, vo=[(0.2, "Halo. Every assistant, in its place.")]),
+]
 
 # B: the tracking recording is the spine; each glasses moment follows the laptop beat it matches.
 B = [

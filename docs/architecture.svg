@@ -2,12 +2,11 @@
   <title id="t">Halo: how it fits together</title>
   <desc id="d">The laptop runs the tracker page and a small server that holds every key. The phone relays frames to the G2 glasses over Bluetooth. Claude, speech to text (Whisper on the DGX Spark, OpenAI as fallback), Telegram and Discord are reached from the laptop only. Claude Code on the DGX Spark asks the glasses through /halo/ask.</desc>
   <style>
-    svg { --bg:#ffffff; --panel:#f6f8fa; --line:#8c959f; --text:#1f2328; --muted:#59636e;
-          --laptop:#0969da; --net:#8250df; --wear:#1a7f37; --key:#9a6700; --keybg:#fff8c5; }
-    @media (prefers-color-scheme: dark) {
-      svg { --bg:#0d1117; --panel:#161b22; --line:#656c76; --text:#e6edf3; --muted:#9198a1;
-            --laptop:#4493f8; --net:#ab7df8; --wear:#3fb950; --key:#d29922; --keybg:#2e2610; }
-    }
+    /* Dark in every viewer (Jeff, Nov 28). Light palette, if ever wanted: --bg:#ffffff; --panel:#f6f8fa;
+       --line:#8c959f; --text:#1f2328; --muted:#59636e; --laptop:#0969da; --net:#8250df; --wear:#1a7f37;
+       --key:#9a6700; --keybg:#fff8c5. */
+    svg { --bg:#0d1117; --panel:#161b22; --line:#656c76; --text:#e6edf3; --muted:#9198a1;
+          --laptop:#4493f8; --net:#ab7df8; --wear:#3fb950; --key:#d29922; --keybg:#2e2610; }
     text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; fill: var(--text); }
     .h { font-size: 15px; font-weight: 600; }
     .title { font-size: 20px; font-weight: 700; }

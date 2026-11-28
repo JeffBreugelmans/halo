@@ -30,7 +30,9 @@ Next: the open items below, rehearse "Make it yours" with the printed props
       - Setup → **panel gap**: try 5 to 6 cm instead of 10 (icons were too
         far out). Tell Claude the number that feels right so it becomes the
         default for filming.
-      - Halo → **open a card within**: set **4** (the browser kept the old 5).
+      - Halo → **open a card within**: since Nov 27 a **square**, ±3° each
+        way (a new setting, so it starts at 3 whatever the old one said).
+        Try it; 2.5 is tighter, 3.5 easier to catch.
 - [ ] **Calibrate** (mode 4), both eyes open, the laptop's vertical line
       midway between the two ◆. (Rerun Nov 26; the numbers weren't recorded:
       send Claude the FOV / rms / worst from Setup next time.)

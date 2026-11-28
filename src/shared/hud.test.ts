@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LINE_H, ROWS, composeFrame, layoutFrame, rowY, textWidth } from './hud'
+import { LINE_H, ROWS, composeFrame, layoutFrame, rowY, textWidth, wrapText } from './hud'
 
 describe('composeFrame', () => {
   it('places glyphs within a few px of where they were asked for', () => {
@@ -31,5 +31,15 @@ describe('composeFrame', () => {
 
   it('never returns an empty string', () => {
     expect(composeFrame([])).toBe(' ')
+  })
+})
+
+describe('wrapText', () => {
+  it('takes a width per line, e.g. narrower beside a corner icon', () => {
+    const text = 'one two three four five six seven eight nine ten'
+    const narrow = textWidth('one two')
+    const lines = wrapText(text, i => (i === 0 ? narrow : 10_000))
+    expect(lines).toEqual(['one two', 'three four five six seven eight nine ten'])
+    expect(wrapText(text, 10_000)).toEqual([text])
   })
 })

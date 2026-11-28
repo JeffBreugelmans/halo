@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { normalize, rotationFromEuler, sub, yawPitchFromDir, type Pose, type Vec3 } from '../shared/math'
-import { GLYPH, composeFrame, layoutFrame } from '../shared/hud'
+import { GLYPH, composeFrame, layoutFrame, rowY } from '../shared/hud'
 import type { AssistRequest } from '../shared/protocol'
 import { screenPoint, type HudModel, type ScreenSetup } from './geometry'
 import { DWELL_MS, GESTURE_AFTER_MS, HANDOFF_MS, HANDOFF_STEP_MS, HIT_DEG, Halo, easeInOut, PAUSE_MS, hitBox, holdBar, queueWord, sightPoint, RELEASE_MS, SEEN_MS, SEND_GRACE_MS, SPLASH_MS, UNDO_MS, localRevise, matchChoice, pickNumber, reviseStyle, type AssistFn } from './halo'
@@ -66,22 +66,22 @@ describe('halo open zone', () => {
     return { R: rotationFromEuler({ yaw: yaw - Math.sign(yaw) * short, pitch, roll: 0 }), t: EYE }
   }
 
-  it('is in degrees: about 113 px sideways for 5° at a 25° FOV, and scales with the FOV', () => {
+  it('is in degrees: about 113 px each way for 5° at a 25° FOV (a square), and scales with the FOV', () => {
     const b = hitBox(hud, 5)
     expect(b.x).toBeCloseTo(113.6, 0)
-    expect(b.y).toBeCloseTo(b.x * 0.6, 5)
+    expect(b.y).toBe(b.x)
     expect(hitBox({ ...hud, hfovDeg: 35 }, 5).x).toBeLessThan(b.x)
   })
 
-  it('opens a side icon when the head turns 3.5° short of it (the old ±70 px box did not)', () => {
+  it('opens a side icon when the head turns 2.5° short of it, and a 2° zone does not', () => {
     const h = setup()
     h.add(item('chat'))
     expect(h.hitDeg).toBe(HIT_DEG)
-    expect(run(h, shortOf(h, 'chat', 3.5), 0, DWELL_MS + 100)).toContain('Maya')
+    expect(run(h, shortOf(h, 'chat', 2.5), 0, DWELL_MS + 100)).toContain('Maya')
     const tight = setup()
-    tight.hitDeg = 3
+    tight.hitDeg = 2
     tight.add(item('chat'))
-    expect(run(tight, shortOf(tight, 'chat', 3.5), 0, DWELL_MS + 100)).not.toContain('Maya')
+    expect(run(tight, shortOf(tight, 'chat', 2.5), 0, DWELL_MS + 100)).not.toContain('Maya')
   })
 
   it('sightPoint: the display centre without a sight line, lower for a sight line below the display, clamped on screen', () => {
@@ -95,15 +95,16 @@ describe('halo open zone', () => {
   it('opens where the sight line falls, not at the display centre', () => {
     const h = setup()
     h.add(item('chat'))
-    h.sight = sightPoint(hud, { yaw: 0, pitch: -3 }) // he looks 3° below the head axis
+    // He looks 4° above the head axis (the zone is ±3°; 4° below would sit on sightPoint's row-7 clamp).
+    h.sight = sightPoint(hud, { yaw: 0, pitch: 4 })
     // Head axis straight at the icon: it sits at the display centre, outside the zone now.
     const { yaw, pitch } = yawPitchFromDir(normalize(sub(h.anchor('chat'), EYE)))
     expect(run(h, { R: rotationFromEuler({ yaw, pitch, roll: 0 }), t: EYE }, 0, DWELL_MS + 100)).not.toContain('Maya')
-    // Head 3° higher, so the icon lies along his sight line: it opens.
+    // Head 4° lower, so the icon lies along his sight line: it opens.
     const g = setup()
     g.add(item('chat'))
     g.sight = h.sight
-    expect(run(g, { R: rotationFromEuler({ yaw, pitch: pitch + 3, roll: 0 }), t: EYE }, 0, DWELL_MS + 100)).toContain('Maya')
+    expect(run(g, { R: rotationFromEuler({ yaw, pitch: pitch - 4, roll: 0 }), t: EYE }, 0, DWELL_MS + 100)).toContain('Maya')
   })
 
   it('places the top corner icons straight above the side ones, level with the top one', () => {
@@ -125,13 +126,13 @@ describe('halo open zone', () => {
     const start = run(h, pose, 300, 300)
     const rows = start.split('\n')
     const top = rows.findIndex(r => r.includes('┌')), bottom = rows.findIndex(r => r.includes('└'))
-    const icon = rows.findIndex(r => r.includes(`${GLYPH.dot} chat 1`))
+    const icon = rows.findIndex(r => r.includes(`${GLYPH.dot} chat (1)`))
     expect(rows[top]).toMatch(/┌\s+┐/)
     expect(rows[bottom]).toMatch(/└\s+┘/)
     expect(top).toBeLessThan(icon)
     expect(bottom).toBeGreaterThan(icon + 1) // the bar's row (icon + 1) sits inside the box
     expect(rows[icon + 1]).toContain(holdBar(0))
-    // The box is the zone: ±5° sideways at a 25° FOV is ±114 px.
+    // The box is the zone: ±3° at a 25° FOV is ±68 px.
     const box = hitBox(hud, HIT_DEG)
     const glyphs = layoutFrame(start)
     const tl = glyphs.find(g => g.ch === '┌')!, tr = glyphs.find(g => g.ch === '┐')!
@@ -168,7 +169,7 @@ describe('halo icons and arrows', () => {
     // Slightly off the icon: close enough to see it, not enough to open it.
     const a = h.anchor('chat')
     const text = run(h, lookAt([a[0] + 6, a[1] + 4, 0]), 0, 400)
-    expect(text).toContain(`${GLYPH.dot} chat 2`)
+    expect(text).toContain(`${GLYPH.dot} chat (2)`)
     expect(h.open).toBeNull()
   })
 })
@@ -1287,6 +1288,29 @@ describe('halo corner icon', () => {
     const glyphs = layoutFrame(composeFrame(h.card()))
     expect(glyphs.some(g => g.y === 0)).toBe(true)
     for (const g of glyphs.filter(g => g.y < 54)) expect(g.x).toBeLessThan(ICON_TEXT_RIGHT)
+  })
+
+  it('wraps the text around the icon instead of cutting the first line', async () => {
+    const { ICON_TEXT_RIGHT } = await import('../shared/icons')
+    const text = 'Factory Innovation Week Tokyo 2027, Wearable Expo. AR and wearable devices at Tokyo Big Sight.'
+    const h = setup()
+    h.cornerIcon = true
+    h.add(item('events', { text, meta: 'Feb 17-19, 2027 · Tokyo' }))
+    open(h, 'events')
+    const items = h.card()
+    const body = items.filter(i => i.align === 'left' && i.y > 0 && i.y < rowY(4)).map(i => i.text)
+    expect(body.join(' ')).toBe(`${text} Feb 17-19, 2027 · Tokyo`)
+    for (const g of layoutFrame(composeFrame(items)).filter(g => g.y < 54)) expect(g.x).toBeLessThan(ICON_TEXT_RIGHT)
+  })
+
+  it("ends the card text with '...' when it runs past its rows", () => {
+    const h = setup()
+    h.cornerIcon = true
+    h.add(item('events', { text: 'word '.repeat(80).trim() }))
+    open(h, 'events')
+    const body = h.card().filter(i => i.align === 'left' && i.y > 0 && i.y < rowY(4)).map(i => i.text)
+    expect(body).toHaveLength(3)
+    expect(body[2].endsWith('...')).toBe(true)
   })
 
   it('names nothing when off, or when no card is open', () => {

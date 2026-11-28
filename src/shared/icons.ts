@@ -32,11 +32,11 @@ export function cellSpans(n: number): [number, number][] {
   return Array.from({ length: n }, (_, i) => [Math.max(0, off + i * s), Math.min(ICON_PX, off + (i + 1) * s)])
 }
 
-/** Where the image container sits: top right, inside the display. */
-export const ICON_BOX = { x: SCREEN_W - ICON_PX - 8, y: 2, w: ICON_PX, h: ICON_PX } as const
+/** Where the image container sits: top right, inside the display, centred on rows 0 and 1. */
+export const ICON_BOX = { x: SCREEN_W - ICON_PX - 12, y: 3, w: ICON_PX, h: ICON_PX } as const
 
-/** Card text on rows that reach this low stops short of the icon (rows 0 and 1). */
-export const ICON_TEXT_RIGHT = ICON_BOX.x - 8
+/** Card text on rows that reach this low stops short of the icon (rows 0 and 1), 16 px clear of it. */
+export const ICON_TEXT_RIGHT = ICON_BOX.x - 16
 
 const ART: Record<string, string[]> = {
   // Speech bubble with three dots.

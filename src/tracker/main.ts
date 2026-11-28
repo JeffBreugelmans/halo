@@ -114,8 +114,12 @@ interface Settings {
   haloImu: boolean
   /** Halo: the open card's slot as pixel art in the HUD's top right corner (an image container). */
   haloCornerIcon: boolean
-  /** Halo: an icon opens within this many degrees of the gaze (halo.ts HIT_DEG). */
-  haloOpenDeg: number
+  /**
+   * Halo: an icon opens within this many degrees of the sight point, each way
+   * (a square; halo.ts HIT_DEG). Was haloOpenDeg, sideways only with 0.6 of it
+   * up/down; renamed on 2026-11-27 so a saved 4 or 5 doesn't become a huge square.
+   */
+  haloBoxDeg: number
   /** Halo: hold an icon in the open zone this long to open it (halo.ts DWELL_MS). */
   haloHoldMs: number
   /** Halo: rows fly from the away list to their icons when the face is found, this long (halo.ts HANDOFF_MS); 0 = instant. */
@@ -153,7 +157,9 @@ const DEFAULTS: Settings = {
   panelGapCm: 10,
   leadMs: 0,
   outline: false,
-  status: true,
+  // The HUD's bottom row of mode / fps / push ms. Off since 2026-11-27 (Jeff:
+  // performance is fine); the side panel shows the same numbers. S toggles it.
+  status: false,
   smooth: true,
   footprint: true,
   sim: false,
@@ -165,7 +171,7 @@ const DEFAULTS: Settings = {
   haloRingOnly: false,
   haloImu: true,
   haloCornerIcon: true,
-  haloOpenDeg: HIT_DEG,
+  haloBoxDeg: HIT_DEG,
   haloHoldMs: DWELL_MS,
   haloHandoffMs: HANDOFF_MS,
   haloSight: null,
@@ -185,6 +191,7 @@ function loadSettings(): Settings {
     const s = JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}')
     const merged = { ...DEFAULTS, ...s, aim: { ...DEFAULTS.aim, ...(s.aim ?? {}) }, map: { ...DEFAULTS.map, ...(s.map ?? {}) } }
     if (!MODES.includes(merged.mode)) merged.mode = DEFAULTS.mode
+    delete merged.haloOpenDeg // the old, wide zone's setting (now haloBoxDeg)
     return merged
   } catch {
     return { ...DEFAULTS }
@@ -1408,7 +1415,7 @@ function updateLayer() {
     const now = performance.now()
     wantImu(now)
     halo.imuGestures = imuAsked && now - imuLastAt < 1500
-    halo.hitDeg = settings.haloOpenDeg > 0 ? settings.haloOpenDeg : HIT_DEG
+    halo.hitDeg = settings.haloBoxDeg > 0 ? settings.haloBoxDeg : HIT_DEG
     halo.focus.dwellMs = settings.haloHoldMs >= 0 ? settings.haloHoldMs : DWELL_MS
     halo.handoffMs = settings.haloHandoffMs >= 0 ? settings.haloHandoffMs : HANDOFF_MS
     halo.sight = sightPoint(hud, settings.haloSight)
@@ -1722,7 +1729,7 @@ function renderPanel(now: number) {
 
 // ── Settings form ───────────────────────────────────────────────────────────
 
-const NUMERIC: (keyof Settings)[] = ['widthCm', 'cameraAboveTopCm', 'depthScale', 'hfovDeg', 'outsetCm', 'panelGapCm', 'leadMs', 'haloOpenDeg', 'haloHoldMs', 'haloHandoffMs']
+const NUMERIC: (keyof Settings)[] = ['widthCm', 'cameraAboveTopCm', 'depthScale', 'hfovDeg', 'outsetCm', 'panelGapCm', 'leadMs', 'haloBoxDeg', 'haloHoldMs', 'haloHandoffMs']
 const BOOLEAN: (keyof Settings)[] = ['outline', 'status', 'smooth', 'footprint', 'sim', 'gestures', 'haloHands', 'haloFocus', 'haloRingOnly', 'haloImu', 'haloCornerIcon']
 
 function setBool(k: (typeof BOOLEAN)[number], v: boolean) {

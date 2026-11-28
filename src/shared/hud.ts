@@ -141,20 +141,22 @@ export function clipToScreen(text: string, left: number): { text: string; left: 
 
 /**
  * Greedy word wrap to a pixel width. Blank lines are kept; over-long words are
- * broken. Splits by code point, so an emoji is never cut in half.
+ * broken. Splits by code point, so an emoji is never cut in half. `maxPx` can
+ * be a width per output line (0-based), e.g. narrower beside a corner icon.
  */
-export function wrapText(text: string, maxPx: number): string[] {
+export function wrapText(text: string, maxPx: number | ((line: number) => number)): string[] {
   const out: string[] = []
+  const max = () => (typeof maxPx === 'number' ? maxPx : maxPx(out.length))
   for (const para of text.replace(/\r/g, '').split('\n')) {
     let line = ''
     for (const word of para.split(/\s+/).filter(Boolean)) {
       const cand = line ? `${line} ${word}` : word
-      if (textWidth(cand) <= maxPx) { line = cand; continue }
+      if (textWidth(cand) <= max()) { line = cand; continue }
       if (line) out.push(line)
       let chars = Array.from(word)
-      while (chars.length > 1 && textWidth(chars.join('')) > maxPx) {
+      while (chars.length > 1 && textWidth(chars.join('')) > max()) {
         let n = chars.length - 1
-        while (n > 1 && textWidth(chars.slice(0, n).join('')) > maxPx) n--
+        while (n > 1 && textWidth(chars.slice(0, n).join('')) > max()) n--
         out.push(chars.slice(0, n).join(''))
         chars = chars.slice(n)
       }

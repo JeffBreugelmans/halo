@@ -62,15 +62,16 @@ import { FocusTracker, GAZE, indicator } from './space'
 export type AssistFn = (r: AssistRequest) => Promise<AssistResult | { offline: true } | { error: string }>
 
 /**
- * How far (degrees, sideways) an icon may be from the gaze point and still open;
- * up/down allows HIT_Y_RATIO of that. In degrees, not HUD px, so it holds when
+ * How far (degrees, each way) an icon may be from the gaze point and still
+ * open: the open zone is a square. In degrees, not HUD px, so it holds when
  * calibration changes the FOV. It was ±70 × ±40 px (≈ ±3° × ±1.7° at 25°), and
  * on the glasses (2026-11-25) cards were hard to open: people turn their eyes
  * part of the way, and the tracker only sees the head. 5° then felt too big once
- * the zone was drawn as a box, so 4°; the side panel's "open a card within" tunes it.
+ * the zone was drawn as a box, so 4° sideways × 0.6 of that up/down; Jeff found
+ * that too wide and flat (2026-11-27), so a square of ±3° (about the same
+ * area). The side panel's "open a card within" (`haloBoxDeg`) tunes it.
  */
-export const HIT_DEG = 4
-const HIT_Y_RATIO = 0.6
+export const HIT_DEG = 3
 
 /**
  * The open zone's four corners. ┌ ┐ └ ┘ are box drawing, the same Unicode block
@@ -123,11 +124,11 @@ export function holdBar(frac: number): string {
   return Array.from({ length: HOLD_STEPS }, (_, i) => (i < k ? GLYPH.bullet : GLYPH.mid)).join(' ')
 }
 
-/** Half-size of the open box in HUD px for `deg`, at the display centre. */
+/** Half-size of the open box (a square) in HUD px for `deg`, at the display centre. */
 export function hitBox(hud: HudModel, deg: number): { x: number; y: number } {
   const f = (SCREEN_W / 2) / Math.tan((hud.hfovDeg * Math.PI) / 360)
   const x = f * Math.tan((deg * Math.PI) / 180)
-  return { x, y: x * HIT_Y_RATIO }
+  return { x, y: x }
 }
 /** While a card is open, its icon may wander this far from the gaze point. */
 export const KEEP_X = 330, KEEP_Y = 260
@@ -1088,7 +1089,7 @@ export class Halo {
     return items
   }
 
-  /** World-locked icons: "● repo 2" waiting, "· repo" idle, "× repo" not linked, "★ repo" just linked. */
+  /** World-locked icons: "● repo (2)" waiting, "· repo" idle, "× repo" not linked, "★ repo" just linked. */
   private iconItems(icons: { def: SlotDef; at: { x: number; y: number } | null }[]): HudItem[] {
     const items: HudItem[] = []
     for (const { def, at } of icons) {
@@ -1102,7 +1103,7 @@ export class Halo {
     const n = this.queue.get(def.id)?.length ?? 0
     const linked = this.links.size === 0 || this.links.get(def.id)?.state === 'connected'
     return this.flash.has(def.id) ? `${GLYPH.star} ${def.label} linked`
-      : n ? `${GLYPH.dot} ${def.label} ${n}`
+      : n ? `${GLYPH.dot} ${def.label} (${n})`
         : linked ? `${GLYPH.mid} ${def.label}` : `${GLYPH.cross} ${def.label}`
   }
 
@@ -1235,6 +1236,12 @@ export class Halo {
     // Rows the corner icon reaches stop short of it.
     const right = (r: number) => (icon && r * LINE_H < ICON_BOX.y + ICON_BOX.h ? ICON_TEXT_RIGHT : LEFT + CARD_W)
     const line = (r: number, text: string, x = LEFT) => items.push({ x, y: rowY(r), text: truncate(text, right(r) - x), align: 'left' })
+    // Text wrapped from row r0 on, narrower on the rows beside the icon, at
+    // most n rows; '...' ends the last one when more is left.
+    const para = (r0: number, text: string, n: number) => {
+      const ls = wrapText(text, i => right(r0 + i) - LEFT)
+      return ls.length > n ? [...ls.slice(0, n - 1), truncate(`${ls[n - 1]} ${ls[n]}`, right(r0 + n - 1) - LEFT)] : ls
+    }
     const more = q.length > 1 ? `  1/${q.length}` : ''
     const header = st ? `${def.label} ${GLYPH.mid} ${hudSafe(st.item.from)}${more}` : def.label
     items.push({ x: GAZE.x, y: rowY(0), text: truncate(header, icon ? 2 * (right(0) - GAZE.x) : CARD_W) })
@@ -1252,14 +1259,14 @@ export class Halo {
     const sel = this.selected()
     let r = 1
     if (def.kind === 'queue') {
-      for (const l of wrapText(hudSafe(st.item.text), CARD_W).slice(0, 3)) line(r++, l)
+      for (const l of para(r, hudSafe(st.item.text), 3)) line(r++, l)
       if (st.item.meta) line(r++, hudSafe(st.item.meta))
       r = Math.max(r, 5) + 1
     } else {
       const b = st.brief
       // While Claude reads it, the item's own words (and "thinking" below).
       const summary = b.summary || (b.busy ? st.item.text : st.item.fallback?.summary ?? st.item.text)
-      for (const l of wrapText(hudSafe(summary), CARD_W).slice(0, 2)) line(r++, l)
+      for (const l of para(r, hudSafe(summary), 2)) line(r++, l)
       r = 3
       if (this.talking) line(r, `${GLYPH.dot} listening... release to send`)
       else if (this.transcribing === st.item.id) line(r, `${GLYPH.mid} hearing you...`)

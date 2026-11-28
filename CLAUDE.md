@@ -113,7 +113,7 @@ the natural line of sight); the calibration midpoint prompts and the vertical
 line target; the rectangle layout was tried, the 4° zone and sight point weren't.
 
 **Next on the device** (TODO-JEFF.md section 0): set monitor width and panel
-gap (5 to 6 cm) and "open a card within" 4 (his browser kept 5); calibrate
+gap (5 to 6 cm) and "open a card within" (a ±3° square since Nov 27); calibrate
 (write FOV and rms here); world-mode corners; then U to record the sight line;
 Telegram reply; mic B/s for `MIC_RATE`.
 
@@ -266,7 +266,10 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   to gray4). Two failures turn it off until the phone page reloads
   (`iconState` back to the tracker, shown in the side panel). A resync or
   foregroundEnter sends it again. Card rows 0 and 1 stop at
-  `ICON_TEXT_RIGHT`. Setting `haloCornerIcon` (default on; untick = the old
+  `ICON_TEXT_RIGHT` (16 px clear of the icon, which sits 12 px in from the
+  right, centred on rows 0 and 1); the card text wraps narrower on those
+  rows (`wrapText` takes a width per line) and ends in '...' if it still
+  runs past its rows (Jeff, Nov 27: the first line was cut, words lost). Setting `haloCornerIcon` (default on; untick = the old
   all-text page, no image container is ever made). Tracker preview, K
   stills and capture.html draw it too. Unknown until the device: whether the
   host takes a PNG (the simulator decodes encoded images; newer SDKs also
@@ -349,9 +352,13 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
     with NOD_MEASURE and stores `settings.nodTune` (tuneFromNod).
     The IMU detector does not use nod.ts yet: wait for a probe recording.
 - **Opening a card (2026-11-25, after the first device run):** an icon opens
-  within `HIT_DEG` (4°; 5° felt too big as a box) sideways / 0.6× that up-down
-  of the **sight point**, held for `DWELL_MS` (800 ms); both are side-panel
-  settings ("open a card within", "hold to open"). Cues: a box of four corners
+  within `HIT_DEG` of the **sight point**, held for `DWELL_MS` (800 ms); both
+  are side-panel settings ("open a card within", "hold to open"). Since Nov 27
+  the zone is a **square** of ±3° (Jeff: the ±4° × ±2.4° box was too wide and
+  flat; 5° before that felt too big), setting `haloBoxDeg` (the old
+  `haloOpenDeg` is dropped on load). With a low sight line the box's bottom
+  corners stop at row 7 (`zoneMarks` clamp) and the sight point itself is
+  clamped to row 7. Icons waiting show "● events (2)" (was "● events 2"). Cues: a box of four corners
   ┌ ┐ └ ┘ (`zoneMarks`; `ZONE_CORNERS = false` falls back to "[ ]") marks the
   zone while an icon is within 2.5× of it, and `• • · · ·` under the icon fills
   during the hold. Before this it was an invisible ±70 × ±40 px box and 250 ms,

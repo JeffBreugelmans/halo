@@ -160,7 +160,8 @@ Telegram reply; mic B/s for `MIC_RATE`.
 For the Even Realities "Heads Up" hackathon (deadline Sun Nov 29, 11:59 AM PT;
 Track 4, AI Assistants & Work). Mode 9 `halo`: five world-locked icons around
 the monitor (chat left, site right, repo / spark / events above). Facing one
-opens a head-locked card; an unseen item draws an edge arrow toward its icon.
+opens a head-locked card; a slot with anything waiting (read or not, since
+Nov 27) draws an edge arrow toward its icon until it is answered.
 Chat cards get a Claude summary and drafts; hold to talk sends speech to Claude.
 The events card is a keep/skip queue. Nod or thumbs-up = yes, pointing-finger
 swipe sideways = no (webcam hand gestures, see "Hand gestures" below; the head

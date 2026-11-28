@@ -151,14 +151,20 @@ describe('halo open zone', () => {
 })
 
 describe('halo icons and arrows', () => {
-  it('points an edge arrow at a slot with an unseen item, and drops it once read', () => {
+  it('points an edge arrow at a slot while something waits there, after a look too, and drops it once answered', () => {
     const h = setup()
     h.add(item('chat'))
     const before = run(h, laptop(), 0, 200)
     expect(before).toContain('< chat')
-    const t = open(h, 'chat', 300)
-    const after = run(h, laptop(), t, t + RELEASE_MS + 300)
+    // Read it, look away without answering: the arrow stays.
+    let t = open(h, 'chat', 300)
+    let after = run(h, laptop(), t, t + RELEASE_MS + 300)
     expect(h.open).toBeNull()
+    expect(after).toContain('< chat')
+    // Answer it: the arrow goes.
+    t = open(h, 'chat', t + RELEASE_MS + 400)
+    expect(h.tap(t)).toBe(true)
+    after = run(h, laptop(), t, t + RELEASE_MS + 300)
     expect(after).not.toContain('< chat')
   })
 

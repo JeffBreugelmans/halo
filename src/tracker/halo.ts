@@ -1060,9 +1060,11 @@ export class Halo {
     const items = this.cues(icons, box, p && { id: p.id, frac: p.ms / this.focus.dwellMs })
     const working = this.working(now)
     for (const v of this.views()) {
-      if (!v.unseen) continue
+      // An arrow while anything waits there, read or not: a look isn't an answer
+      // (Jeff, Nov 27: he looked at spark, looked away, and lost its direction).
+      if (!v.pending) continue
       // Focus mode: only urgent items get an arrow while he works.
-      if (working && !(this.queue.get(v.def.id) ?? []).some(st => !this.seen.has(st.item.id) && this.isUrgent(st))) continue
+      if (working && !(this.queue.get(v.def.id) ?? []).some(st => this.isUrgent(st))) continue
       const it = indicator(pose, hud, v.anchor, v.def.label)
       if (it) items.push(it)
     }

@@ -125,6 +125,12 @@ Telegram reply; mic B/s for `MIC_RATE`.
   the hosted laptop page at /halo/app/). The "Halo: Heads Up submission" and
   "Halo demo video script" Claude Docs pages were synced Nov 27 (Docs
   connector, cloud session).
+- **Website pass, pending (Nov 27):** the /halo page, the Halo for G2
+  artifact, the 3D explainer's labels and the hosted /halo/app/ still say
+  Maya, site, chat/repo and the head shake. Update to Philippe, proxie (JB
+  Proxie · jeffxr.com), chats / repos, thumbs-up and finger swipes, then
+  build and deploy. The footer's GitHub link already points at /halo in
+   (uncommitted in the resume repo).
 - Done Nov 27: /halo has an "In the room" section (`#in-the-room`) embedding
   Duet's 3D explainer (resume repo `site/static/halo/room3d/`, live at
   /halo/room3d/). The page (and the Halo for G2 artifact) still describe the
@@ -776,6 +782,10 @@ first. After that:
 
 ## Repo
 
-GitHub: https://github.com/JeffBreugelmans/spatialG2. The folder was first
-created as `spacialG2` (typo) and renamed to `spatialG2` at the end of the
-first session.
+GitHub: https://github.com/JeffBreugelmans/halo (renamed from `spatialG2` on
+2026-11-27, Jeff: a cleaner link for the submission; GitHub redirects the old
+web and git URLs, as long as no new repo takes that name). The laptop folder
+is still `c:\git\spatialG2`, and the code still calls itself spatialG2
+(package.json, comments); only the URL changed. The folder was first created
+as `spacialG2` (typo) and renamed to `spatialG2` at the end of the first
+session.

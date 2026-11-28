@@ -111,8 +111,8 @@ level only adds settings to `.env.local` (git-ignored; `cp .env.example
 **1. No keys.** Clone, install, run:
 
 ```bash
-git clone https://github.com/JeffBreugelmans/spatialG2.git
-cd spatialG2
+git clone https://github.com/JeffBreugelmans/halo.git
+cd halo
 npm install          # about 5 s; also downloads the face-tracking model into public/mediapipe/
 npm run dev
 ```

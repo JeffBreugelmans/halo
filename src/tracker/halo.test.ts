@@ -185,6 +185,14 @@ describe('halo icons and arrows', () => {
     expect(text).not.toContain(`${GLYPH.dot} chat`)
   })
 
+  it('a restart ends a setup in progress (preview, film take)', () => {
+    const h = setup()
+    h.startSetup()
+    expect(h.inSetup).toBe(true)
+    h.reset(0)
+    expect(h.inSetup).toBe(false)
+  })
+
   it('double-tap closes the card, which stays shut until the icon leaves the box', () => {
     const h = setup()
     h.add(item('chat'))

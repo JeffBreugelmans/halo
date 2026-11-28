@@ -603,7 +603,10 @@ function startPreview() {
   settings.haloOnboarded = true
   settings.haloScript = 'tour'
   setBool('sim', true)
+  // ?mode=halo (the Halo page's Try preview link) may have started Halo already,
+  // with first-run setup; start it again now that this is a preview.
   if (settings.mode !== 'halo') setMode('halo')
+  else restartHalo()
   el('btn-preview-cam').addEventListener('click', () => {
     setBool('sim', false)
     wantCamera()

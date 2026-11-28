@@ -318,6 +318,9 @@ export class Halo {
     this.pinned = null
     this.later = null
     this.arrange = null
+    // A restart starts clean: setup runs again only if restartHalo asks for it
+    // (it used to survive, so a preview or a film take opened in setup).
+    this.setup = null
     this.awaySel = 0
     this.flash.clear()
     this.wasWorking = false

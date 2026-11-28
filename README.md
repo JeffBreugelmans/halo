@@ -13,6 +13,12 @@ say what you want. Look back at your work and the card folds away. It works
 with or without the ring: the touchpad behind your ear does the same swipes
 and taps, at the desk (Desk) and on the move (Roam).
 
+![Through the G2 lens: Philippe's chats card opens, a reply is picked with a swipe and sent with a nod](docs/media/halo-readwrite-nod-to-send.gif)
+
+*The real G2 display, filmed through the lens with a phone: Philippe asks
+whether Thursday works, I pick a reply and nod. (The message comes from
+Halo's demo timeline, so every take reads the same.)*
+
 - **Demo video:** coming Saturday, Nov 28.
 - **Project page:** [jeffxr.pages.dev/halo](https://jeffxr.pages.dev/halo),
   with a 3D explainer, a room demo you drive with the mouse, and what the

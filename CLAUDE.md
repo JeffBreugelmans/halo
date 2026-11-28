@@ -131,9 +131,12 @@ Telegram reply; mic B/s for `MIC_RATE`.
   "Run it yourself" with the pairing box), today's names and gestures in the
   page and its demo code, the 3D explainer's labels, the hosted /halo/app/
   rebuilt (preview now opens in Halo; hand model included), footer link to
-  /halo. Deployed and checked live. Still out of date: the "Halo for G2"
-  artifact (the page minus the site head) and the two Claude Docs pages
-  (Duet). Duet must pull the resume repo before editing room3d again.
+  /halo. Deployed and checked live. The "Halo for G2" artifact is v6 (same
+  page without the site head and pair bar; the 3D explainer is a linked still
+  there, since artifacts cannot embed other sites). Still out of date: the two
+  Claude Docs pages (Duet). www.jeffxr.com/halo is a 404 (only
+  jeffxr.pages.dev serves it), yet the page's canonical tag and the glasses'
+  pairing screen (glasses/main.ts PAIR_WHERE) say jeffxr.com/halo. Duet must pull the resume repo before editing room3d again.
   `site/build.py` does not delete old files in `site/dist`: after a
   build:web copy, remove the stale `dist/halo/app/assets/tracker-*.js`.
 - Done Nov 27: /halo has an "In the room" section (`#in-the-room`) embedding

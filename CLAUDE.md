@@ -33,6 +33,7 @@ right; controls, setup, calibration, space and the log further down. Map and
 doc keep the side panel. The HUD and wall canvases draw at their shown size
 (`fitCanvas`), and the HUD footprint outline is drawn on the screen only with
 the panel hidden (H) or in map / doc, since it would cross the cards.
+Where these notes say "side panel", they mean this panel.
 
 ### Before that (end of Fri 2026-11-27): dev work is done
 
@@ -356,8 +357,9 @@ recording) make them; TODO-JEFF.md lists the film beats to grab.
   `setNum` / `runControl`, so the side panel follows. Smoke checks it with
   its fake phone (values arrive, a change lands snapped, `sim` is refused,
   Arrange both ways). Checked in headless Chrome at phone size; Jeff, the same
-  evening: "phone app looks good". Next (not built): the tracker's own side panel could fold
-  everything else under a Developer section (docs/NEXT-MENU-AND-POLISH.md).
+  evening: "phone app looks good". The tracker page became a dashboard on
+  Nov 28 (see "Pick up here"); a collapsed Developer section is still only a
+  plan (docs/NEXT-MENU-AND-POLISH.md).
 - **Hand gesture readout (Nov 27):** Jeff's first try did nothing, with the
   box ticked. The side panel line now says what the model sees
   (`describeHands`: gesture + score, "too low (raise it)", "too small",
@@ -726,6 +728,7 @@ webcam → MediaPipe Face Landmarker           thin client: latest-wins push of 
 | `scripts/telegram-check.mjs` | `npm run telegram:check`: token check and chat ids, read-only (stop the dev server first) |
 | `scripts/halo-hook.mjs` | Claude Code PermissionRequest / Stop hook that asks on the glasses; example config in docs/claude-code-hooks.example.json |
 | `src/tracker/main.ts` | Tracker page: loop, sim head, overlay (head cursor, targets, footprint), map/doc stage, HUD preview, wall map, settings, input routing |
+| `tracker.html`, `src/tracker/tracker.css` | The tracker page's layout: a dashboard (`body.dash`, every mode but map and doc) or a side panel; `fitCanvas` in main.ts draws the HUD and wall canvases at their shown size |
 | `src/glasses/main.ts` | Thin client; forwards taps with their source (ring / left / right); the phone screen's Halo controls (`buildControls` / `renderControls`) |
 | `src/g2/display.ts`, `src/g2/input.ts` | Copied from headgames (rules inside). Local changes: `push()` returns `'ok' \| 'same' \| 'busy' \| 'fail'`; `inputSource()` |
 | `src/capture/` | `capture.html`: films the HUD over a camera (relay role `viewer`, waits for the glasses' `shown`, MediaRecorder). `tap.ts` lets other G2 apps feed it (role `source`). See docs/CAPTURE.md |
@@ -770,7 +773,7 @@ Space on the laptop acts like a tap.
 | halo: focus mode / busy ping / setup again | W / B / U | hold skips setup |
 | halo: Roam / Desk (plays the hand-off) | L | — |
 | HUD still, 576×288 PNG (listing screenshots) | K | — |
-| hide side panel (filming) / fullscreen | H / F | — |
+| hide the panel (filming; the whole page in most modes) / fullscreen | H / F | — |
 | exit | — | double-tap |
 
 ## Running

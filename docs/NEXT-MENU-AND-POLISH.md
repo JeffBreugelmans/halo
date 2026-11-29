@@ -3,8 +3,11 @@
 A note for after the hackathon (Jeff, 2026-11-26): the G2's context menu sits
 empty while Halo runs, and much of Halo's control surface still looks like a
 developer tool (tracker side panel, phone page, status row). Built so far
-(Nov 28): item 1 below as a single "Arrange icons" (no label swap), the menu
-on every create and rebuild, and the quiet window on foregroundEnter.
+(Nov 28): item 1 below as a single item, "Arrange icons" that reads "Save
+arrangement" while arranging (one rebuild each way), the menu on every create
+and rebuild, the quiet window on foregroundEnter, the status row off by
+default, the phone page's Halo card with Advanced readouts, and the laptop
+page laid out as a dashboard (below).
 
 ## 1. The context menu (Even Hub SDK)
 
@@ -103,6 +106,9 @@ is rare, so a rebuild's cost doesn't matter.
   holding today's readouts.
 
 **Laptop page (tracker.html)**
+- Done Nov 28: a dashboard like the demo video's laptop shots (HUD preview
+  big, webcam, wall map, glasses' numbers; the rest further down). Still to
+  do from the list below: the Developer section and the help overlay.
 - A simple default view: connection and pairing, the five apps and their
   link state, buttons for Arrange / Setup / Focus / Quiet, and the HUD
   preview. Everything else (modes 1–8, calibration internals, sim head,

@@ -3,7 +3,8 @@ The cuts that cut.py makes. Times are seconds in Jeff's footage files:
 IMG_5818 (outdoors: Roam while walking, sitting down), IMG_5821 (indoors,
 icons on printed props: arrange, events, Philippe, spark), pairing-pov-720w
 (the pairing code on the HUD), laptop-1080p (the tracker page while the
-glasses ran the film timeline).
+glasses ran the film timeline), laptop2-1080p ("demo recording 2", Nov 28: the
+tracker page with Jeff talking it through; the spine of FINAL).
 
 Honesty: the glasses and the tracking are real; the item texts in these
 takes come from the demo timeline (haloSources.ts), and the "warmer"
@@ -183,4 +184,57 @@ C = [
     END,
 ]
 
-VERSIONS = {'A': A, 'B': B, 'C': C}
+# FINAL (Nov 29): demo recording 2 (laptop2-1080p.mp4, the tracker page with Jeff's voice) is the spine;
+# real glasses footage carries the moments that need proof: the cold open, Roam to Desk, the reply,
+# events and arranging. "page" segments show the page big; "pair" is the pairing still beside the
+# real Halo page with the same code typed in (pair_page.py). Jeff's notes: drop the tracker label
+# (the black page says it), "Through the lens" on glasses footage only, use the full 3 minutes.
+L2 = 'laptop2-1080p.mp4'
+# Panels on laptop2 (source px: x, y, w, h), for the page segments' highlight boxes.
+L2_HUD = (64, 242, 1082, 542)
+L2_CAM = (1214, 242, 518, 290)
+L2_MAP = (1214, 771, 518, 206)
+FINAL = [
+    dict(COLD, live=[(35.3, 38.35)]),
+    dict(TITLE, vo=[(0.3, "This is Halo, for Even Realities G two.")]),
+    dict(HOOK, t1=16.5, lines=[(0.6, 'Even AI answers what you ask it.'),
+                               (3.0, 'Halo brings you what your chats and agents need from you,'),
+                               (5.4, 'and gives each one a place around your desk.')],
+         vo=[(0.6, "Even AI answers what you ask. Halo brings you what your chats and agents need from you, "
+                   "and gives each one a place around your desk.")]),
+    dict(kind='page', src=L2, t0=0.5, t1=28.0, live=[(0.84, 27.84)],
+         kicker='How the tracking works', head='The webcam gives the heading the G2 cannot sense itself.',
+         hl=[(0.9, 11.3, L2_CAM, 'face mesh: where I look'), (11.6, 19.6, L2_MAP, 'my screen and the icons around it'),
+             (20.1, 27.9, L2_HUD, 'what the glasses show')]),
+    dict(kind='page', src=L2, t0=32.6, t1=51.45, live=[(32.87, 51.27)],
+         kicker='Desk and Roam', head='At the desk the icons spread out. Hide my face and they stack into one list.'),
+    dict(kind='glass', src='IMG_5821.mp4', t0=166.1, t1=180.0, y0=100, live=[(166.15, 179.24)],
+         kicker='Desk and Roam', head='The same switch, through the glasses.',
+         lines=[(0.5, 'I cover the webcam: everything stacks into Roam.'),
+                (9.6, 'I show my face again: each icon goes back to its place.')]),
+    dict(kind='page', src=L2, t0=64.1, t1=73.6, live=[(64.33, 73.44)],
+         kicker='Open and reply', head='Look at an icon to open it. Swipe to the reply I want.'),
+    dict(kind='glass', src='IMG_5821.mp4', t0=125.6, t1=134.4, y0=60, live=[(126.9, 133.0)],
+         kicker='Open and reply', head='Hold to talk: "make this warmer".',
+         lines=[(0.4, 'I hold the touchpad and say how it should sound.'),
+                (3.4, 'The draft is rewritten. Nothing goes until I nod.'),
+                (6.9, 'Nod. Sent, and the card gets out of the way.')]),
+    dict(EVENTS, t0=92.9, t1=100.3, live=[(93.13, 99.59)],
+         lines=[(0.5, 'Conference picks from my Confetti bot. Keep or skip, hands free.')]),
+    dict(kind='page', src=L2, t0=148.2, t1=160.0, live=[(148.36, 159.81)],
+         kicker='Every source has a place', head='My coding agent asks before it opens a PR. I answer and keep working.'),
+    dict(ARRANGE, t0=1.6, t1=4.8, live=[(1.83, 4.58)], lines=[]),
+    dict(ARRANGE, t0=21.1, t1=26.1, live=[(21.29, 25.89)], lines=[]),
+    dict(ARRANGE, t0=30.0, t1=38.5, live=[(30.19, 38.21)],
+         lines=[(0.3, 'Hold to grab the spark icon, look at the photo of my DGX Spark, let go.')]),
+    dict(MENU, t0=84.2, t1=92.4, live=[(84.43, 92.2)], lines=[(0.4, 'Ring: press and hold, "Save arrangement".')]),
+    dict(kind='pair', src='pairing-pov-720w.mp4', still_t=15.0, dur=6.3,
+         kicker='Connect, step by step', head='The glasses show a code. I type it on the Halo page, and they are paired.',
+         vo=[(0.4, "Pairing takes a minute: the glasses show a code, I type it on the Halo page, done.")]),
+    dict(ARCH, vo=[(0.4, "The laptop sees and draws every frame. The phone just forwards it to the glasses.")]),
+    dict(kind='page', src=L2, t0=164.95, t1=180.0, live=[(165.05, 179.88)],
+         kicker='Why Halo', head='My main task stays in view. Everything else waits in its own place.'),
+    dict(END, vo=[(0.2, "Halo. Every assistant, in its place.")]),
+]
+
+VERSIONS = {'A': A, 'B': B, 'C': C, 'FINAL': FINAL}

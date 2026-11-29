@@ -127,7 +127,7 @@ def main():
     out = Path(a.out); (out / 'clips').mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix='halo-demo-'))
     shutil.copy(HERE / 'demo.html', stage / 'demo.html')
-    shutil.copy(ROOT / 'assets' / 'halo-icon.png', stage / 'logo.png')
+    shutil.copy(ROOT / 'docs' / 'media' / 'halo-logo-hires.png', stage / 'logo.png')  # the DoraHacks logo
     shutil.copy(ROOT / 'docs' / 'architecture.svg', stage / 'arch.svg')
     icons = Path(a.icons) if a.icons else stage / 'icons.json'
     if not a.icons:

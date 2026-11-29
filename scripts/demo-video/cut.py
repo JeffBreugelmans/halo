@@ -29,7 +29,7 @@ GREEN = (77, 255, 122)
 INK = (229, 237, 233)
 MUTED = (146, 162, 155)
 BG = (8, 12, 10)
-REAL_GLASS = 'REAL · G2 display, filmed through the lens'
+REAL_GLASS = 'Through the lens'
 REAL_LAPTOP = 'REAL · the tracker page on my laptop, paired with the glasses'
 OUTDOOR = 'colorbalance=rs=-0.14:gs=0.04:bs=-0.03:rm=-0.12:gm=0.06:bm=-0.02,eq=saturation=0.85'
 
@@ -210,6 +210,84 @@ def seg_laptop(s, i, tmp, foot, out):
     return dur
 
 
+# demo recording 2 (laptop2-1080p.mp4, 1810x1080): the page from the HUD preview to the icon map, w, h, x, y.
+P_PAGE = (1716, 775, 40, 225)
+PAGE_W, PAGE_X, PAGE_Y = 1800, 60, 34
+
+
+def seg_page(s, i, tmp, foot, out):
+    """The tracker page as Jeff recorded it (his own voice), big, section title underneath,
+    optional boxes that light up the panel he talks about: hl=[(a, b, (x, y, w, h), label)]."""
+    src = foot / s['src']
+    t0, t1 = s['t0'], s['t1']
+    dur = t1 - t0
+    cw, ch, cx, cy = P_PAGE
+    k = PAGE_W / cw
+    th = round(ch * k / 2) * 2
+    def base(d):
+        d.rounded_rectangle([PAGE_X - 2, PAGE_Y - 2, PAGE_X + PAGE_W + 2, PAGE_Y + th + 2], radius=8,
+                            outline=(40, 70, 52, 255), width=2)
+    lines = s.get('lines', [])
+    pngs = layers(tmp, f's{i}', base, s.get('kicker'), s.get('head'), lines, PAGE_X, PAGE_Y + th + 26, 1760, small=True)
+    hls = []
+    for n, (a, b, (x, y, w, h), label) in enumerate(s.get('hl', [])):
+        im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        X, Y = PAGE_X + (x - cx) * k, PAGE_Y + (y - cy) * k
+        d.rounded_rectangle([X - 6, Y - 6, X + w * k + 6, Y + h * k + 6], radius=12, outline=GREEN + (255,), width=5)
+        if label:
+            tw = d.textlength(label, font=F_PILL)
+            ly = Y - 56 if Y - 56 > 0 else Y + 12
+            d.rounded_rectangle([X - 6, ly, X + tw + 30, ly + 44], radius=10, fill=(6, 9, 8, 235), outline=GREEN + (255,), width=2)
+            d.text((X + 12, ly + 9), label, font=F_PILL, fill=GREEN + (255,))
+        f = tmp / f's{i}-hl{n}.png'; im.save(f); hls.append((f, a, b))
+    pre = f'[0:v]setpts=PTS-STARTPTS,fps={FPS},crop={cw}:{ch}:{cx}:{cy},scale={PAGE_W}:{th}:flags=lanczos[pg]'
+    parts = [pre, f'color=c=0x080c0a:s={W}x{H}:r={FPS}:d={dur:.3f}[bg]', f'[bg][pg]overlay={PAGE_X}:{PAGE_Y}[v0]']
+    chain, last = overlay_chain('v0', pngs, [t for t, _ in lines], 1)
+    parts += chain
+    first = 1 + len(pngs)
+    for n, (f, a, b) in enumerate(hls):
+        parts.append(f'[{first + n}:v]format=rgba,fade=in:st={a:.2f}:d=0.3:alpha=1,fade=out:st={b - 0.3:.2f}:d=0.3:alpha=1[h{n}]')
+        parts.append(f'[{last}][h{n}]overlay=0:0:shortest=1[hh{n}]'); last = f'hh{n}'
+    fin, enc = encode_args(dur)
+    graph = ';'.join(parts + [f'[{last}]{fin}[out]'])
+    run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{t0}', '-t', f'{dur}', '-i', str(src)] +
+        png_inputs(pngs + [f for f, _, _ in hls], dur) +
+        ['-filter_complex', graph, '-map', '[out]', '-t', f'{dur:.3f}'] + enc + [str(out)])
+    return dur
+
+
+PAIR_PAGES = None  # set by --pair-pages: pair_page.py's output (its list.txt)
+
+
+def seg_pair(s, i, tmp, foot, out):
+    """Pairing: the code on the real HUD (a still from the pairing take) beside the real Halo page
+    with that code typed in (pair_page.py)."""
+    if not PAIR_PAGES:
+        sys.exit('the pairing shot needs --pair-pages (pair_page.py output)')
+    dur = s['dur']
+    still = tmp / f's{i}-pov.png'
+    run(['ffmpeg', '-v', 'error', '-y', '-ss', f"{s['still_t']}", '-i', str(foot / s['src']), '-frames:v', '1', str(still)])
+    lx, ly, lw, lh = 50, 214, 880, 624     # the HUD still (crop 720x510 of the 720x1280 take)
+    rx, ry, rw, rh = 970, 238, 900, 576    # the page (crop 1000x640 of the 1200x950 screenshots)
+    def base(d):
+        pill(d, lx, ly - 70, REAL_GLASS)
+        pill(d, rx, ly - 70, 'On the laptop: the Halo page', MUTED)
+        d.rounded_rectangle([rx - 2, ry - 2, rx + rw + 2, ry + rh + 2], radius=8, outline=(40, 70, 52, 255), width=2)
+    lines = s.get('lines', [])
+    pngs = layers(tmp, f's{i}', base, s.get('kicker'), s.get('head'), lines, lx, 880, 1800, small=True)
+    parts = [f'color=c=0x080c0a:s={W}x{H}:r={FPS}:d={dur:.3f}[bg]',
+             f'[0:v]crop=720:510:0:{s.get("y0", 165)},scale={lw}:{lh}:flags=lanczos[l]',
+             f'[1:v]fps={FPS},crop=1000:640:200:160,scale={rw}:{rh}:flags=lanczos,setpts=PTS-STARTPTS[r]',
+             f'[bg][l]overlay={lx}:{ly}[a]', f'[a][r]overlay={rx}:{ry}:shortest=1[v0]']
+    chain, last = overlay_chain('v0', pngs, [t for t, _ in lines], 2)
+    fin, enc = encode_args(dur)
+    graph = ';'.join(parts + chain + [f'[{last}]{fin}[out]'])
+    run(['ffmpeg', '-v', 'error', '-y', '-loop', '1', '-framerate', str(FPS), '-t', f'{dur:.3f}', '-i', str(still),
+         '-f', 'concat', '-safe', '0', '-i', str(PAIR_PAGES)] + png_inputs(pngs, dur) +
+        ['-filter_complex', graph, '-map', '[out]', '-t', f'{dur:.3f}'] + enc + [str(out)])
+    return dur
+
+
 def seg_clip(s, i, tmp, clipdirs, out):
     src = next((d / f"{s['clip']}.mp4" for d in clipdirs if (d / f"{s['clip']}.mp4").exists()), None)
     if not src:
@@ -255,6 +333,10 @@ def build(segs, foot, clipdirs, out, keep=None, only=None):
                 d = seg_laptop(s, i, tmp, foot, f)
             elif k == 'clip':
                 d = seg_clip(s, i, tmp, clipdirs, f)
+            elif k == 'page':
+                d = seg_page(s, i, tmp, foot, f)
+            elif k == 'pair':
+                d = seg_pair(s, i, tmp, foot, f)
             else:
                 d = seg_card(s, i, tmp, f)
         else:
@@ -283,7 +365,10 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--keep', help='keep segment files here (and reuse them)')
     ap.add_argument('--only', help='comma list of segment numbers to re-render (with --keep)')
+    ap.add_argument('--pair-pages', help="pair_page.py's list.txt, for the pairing shot")
     a = ap.parse_args()
+    global PAIR_PAGES
+    PAIR_PAGES = a.pair_pages
     clipdirs = [Path(p) for p in (a.clips2, a.clips) if p]
     only = {int(x) for x in a.only.split(',')} if a.only else None
     build(VERSIONS[a.version], Path(a.footage), clipdirs, Path(a.out), a.keep, only)

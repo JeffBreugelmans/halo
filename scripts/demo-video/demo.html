@@ -493,11 +493,19 @@ function pov(spec, t, opt = {}) {
 }
 
 // ── Other shot kinds ─────────────────────────────────────────────────────────
+/** The Halo logo (the DoraHacks one, full-bleed square) as a rounded app icon with a soft green glow. */
+function drawLogo(x, y, s) {
+  const r = s * 0.22
+  g.save(); g.shadowColor = 'rgba(61, 255, 142, 0.35)'; g.shadowBlur = s * 0.18
+  g.fillStyle = '#050a07'; roundRect(g, x, y, s, s, r); g.fill(); g.restore()
+  g.save(); roundRect(g, x, y, s, s, r); g.clip(); g.drawImage(LOGO, x, y, s, s); g.restore()
+  g.save(); g.strokeStyle = 'rgba(61, 255, 142, 0.28)'; g.lineWidth = 2; roundRect(g, x + 1, y + 1, s - 2, s - 2, r); g.stroke(); g.restore()
+}
 function titleCard(t, dur, lines) {
   g.fillStyle = '#030604'; g.fillRect(0, 0, W, H)
   const a = fade(t, 0, dur, 0.5)
   g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'middle'
-  if (LOGO) { g.save(); g.shadowColor = GREEN; g.shadowBlur = 30; g.drawImage(LOGO, W / 2 - 110, 220, 220, 220); g.restore() }
+  if (LOGO) drawLogo(W / 2 - 130, 200, 260)
   g.fillStyle = GREEN; g.shadowColor = GREEN; g.shadowBlur = 18
   g.font = `600 120px "Inter Display", ${UI}`; g.fillText(lines[0], W / 2, 560)
   g.shadowBlur = 0; g.fillStyle = INK; g.font = `500 46px ${UI}`
@@ -631,7 +639,7 @@ function honest(t, dur) {
 function endCard(t, dur) {
   g.fillStyle = '#030604'; g.fillRect(0, 0, W, H)
   g.save(); g.globalAlpha = fade(t, 0, dur + 1, 0.5); g.textAlign = 'center'; g.textBaseline = 'middle'
-  if (LOGO) { g.shadowColor = GREEN; g.shadowBlur = 24; g.drawImage(LOGO, W / 2 - 90, 230, 180, 180); g.shadowBlur = 0 }
+  if (LOGO) drawLogo(W / 2 - 100, 210, 200)
   g.fillStyle = GREEN; g.font = `600 96px "Inter Display", ${UI}`; g.fillText('Halo', W / 2, 520)
   g.fillStyle = INK; g.font = `500 38px ${UI}`
   g.fillText('Jeff Breugelmans · github.com/JeffBreugelmans/halo', W / 2, 630)

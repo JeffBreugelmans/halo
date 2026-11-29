@@ -29,7 +29,7 @@ python3 scripts/demo-video/render.py --out OUT \
 - `--only <shot>` renders one shot; `--still <shot>:<t>` writes a JPEG;
   `--join` only joins clips already rendered.
 - The icons come from src/shared/icons.ts (icons-json.mjs), the logo from
-  assets/halo-icon.png, the architecture from docs/architecture.svg.
+  docs/media/halo-logo-hires.png (the DoraHacks logo, 2048 px), the architecture from docs/architecture.svg.
 
 Open `demo.html?icons=...` in a browser and call `renderAt('<shot>', t)` from
 the console to look at one frame; `SHOTS` lists the beats and their lengths.

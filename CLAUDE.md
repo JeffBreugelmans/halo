@@ -23,7 +23,8 @@ and the BUIDL is submitted. jeffxr.pages.dev/halo embeds it (#video, top of
 "On the real glasses", with a "Watch the demo" button in the hero), its
 status note says Nov 29, Duet's through-the-lens clips are live, and
 /halo/app/ was rebuilt from `main` (the dashboard); deployed Nov 29. The
-GitHub repo has its About text, website link and topics, the tag
+GitHub repo has its About text, website link, topics and social preview
+image (docs/halo-room.jpg, uploaded by Jeff), the tag
 `heads-up-2026` (fbef926) marks the submitted state, and the merged
 `claude/*` branches are deleted (only `main` is left). Nothing is left for the hackathon; later ideas are under "Claude's to-dos" and in
 docs/NEXT-MENU-AND-POLISH.md.

@@ -195,7 +195,9 @@ L2_HUD = (64, 242, 1082, 542)
 L2_CAM = (1214, 242, 518, 290)
 L2_MAP = (1214, 771, 518, 206)
 FINAL = [
-    dict(COLD, live=[(35.3, 38.35)]),
+    # Jeff, Nov 29: he re-records the whole opening line, so his outdoor take is muted here.
+    # It starts on the Roam list over the view; "right place" lands as the rows reach their icons (38.5-39.3).
+    dict(COLD, t0=33.0, lines=[], vo=[(0.4, "The power of Halo is when I sit down behind my laptop, and every agent moves to its right place.")]),
     dict(TITLE, vo=[(0.3, "This is Halo, for Even Realities G two.")]),
     dict(HOOK, t1=16.5, lines=[(0.6, 'Even AI answers what you ask it.'),
                                (3.0, 'Halo brings you what your chats and agents need from you,'),

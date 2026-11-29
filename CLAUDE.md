@@ -25,6 +25,15 @@ re-rendered from the current 3D explainer (resume repo room3d, t = 9.2 s, the
 spark card), replacing the older all-green render; Duet's submission GIFs are
 in docs/media/ (docs/media/README.md).
 
+Tracker page layout (Sat Nov 28, Jeff liked Duet's laptop shots in the cut):
+in every mode but map and doc the side panel is the whole page (`body.dash`,
+set in main.ts showStage): the HUD preview big on the left with the modes and
+Halo status under it; webcam + pose, wall map and the glasses' numbers on the
+right; controls, setup, calibration, space and the log further down. Map and
+doc keep the side panel. The HUD and wall canvases draw at their shown size
+(`fitCanvas`), and the HUD footprint outline is drawn on the screen only with
+the panel hidden (H) or in map / doc, since it would cross the cards.
+
 ### Before that (end of Fri 2026-11-27): dev work is done
 
 Sarturday morning and I am currently recording 

@@ -1359,6 +1359,8 @@ const mapStage = () => ({ cx: stageRight() / 2, cy: innerHeight / 2 })
 
 function showStage() {
   stage.dataset.scene = settings.mode === 'map' || settings.mode === 'doc' ? settings.mode : ''
+  // Without a scene on the laptop screen, the panel takes the whole page (tracker.css, body.dash).
+  document.body.classList.toggle('dash', !stage.dataset.scene && !PREVIEW)
   if (settings.mode === 'map' && !land) land = loadLand()
 }
 
@@ -1628,8 +1630,11 @@ function drawOverlay() {
   if (!pose) return
   const m = hudModel()
 
-  // What the glasses can see, outlined on the screen (looks good on video).
-  if (settings.footprint) {
+  // What the glasses can see, outlined on the screen (looks good on video). Over
+  // the dashboard it would cross every card, and the wall map shows it there,
+  // so then only with the panel hidden (H).
+  const covered = document.body.classList.contains('dash') && !document.body.classList.contains('panel-hidden')
+  if (settings.footprint && !covered) {
     const pts = hudFootprint(pose, m, ROWS * LINE_H)
     if (pts.every(Boolean)) {
       octx.strokeStyle = 'rgba(74, 222, 128, 0.55)'
@@ -1652,8 +1657,20 @@ function drawOverlay() {
   octx.beginPath(); octx.arc(c.x, c.y, 3, 0, Math.PI * 2); octx.fill()
 }
 
+/**
+ * Draw a w × h canvas at the size it is shown (× devicePixelRatio, up to 4×),
+ * so the big HUD on the dashboard stays sharp; callers keep drawing in w × h.
+ */
+function fitCanvas(c: HTMLCanvasElement, ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const k = Math.min(4, Math.max(1, (c.clientWidth * (window.devicePixelRatio || 1)) / w))
+  const cw = Math.round(w * k), ch = Math.round(h * k)
+  if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch }
+  ctx.setTransform(cw / w, 0, 0, ch / h, 0, 0)
+}
+
 /** The frame as the glasses lay it out, over a ghost of the monitor for world-lock checks. */
 function drawHudPreview() {
+  fitCanvas(hudCanvas, hctx, SCREEN_W, SCREEN_H)
   hctx.fillStyle = '#000'
   hctx.fillRect(0, 0, SCREEN_W, SCREEN_H)
   hctx.strokeStyle = '#13261a'
@@ -1798,7 +1815,8 @@ function drawRoom() {
  * glasses, and why content outside the monitor is only visible on a head turn.
  */
 function drawWall() {
-  const W = wallCanvas.width, H = wallCanvas.height
+  const W = 576, H = 230
+  fitCanvas(wallCanvas, wctx, W, H)
   wctx.fillStyle = '#070b0f'
   wctx.fillRect(0, 0, W, H)
   const s = screenSetup()

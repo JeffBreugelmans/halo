@@ -358,14 +358,15 @@ restart `npm run dev`.
 - [ ] Test recordings first (from Fri Nov 27): try takes to check framing,
       timing and the HUD capture. They don't have to be the final cut.
 - [x] Shoot (Sat Nov 28: "everything worked well").
-- [ ] Edit to 3 minutes or less, and upload.
-- [ ] **Where the final video goes (all three):**
+- [x] Edit to 3 minutes or less, and upload (Nov 29:
+      https://www.youtube.com/watch?v=OalUe-uEZCw).
+- [x] **Where the final video goes (all three):**
       1. **YouTube** (public or unlisted): the one copy everything links to.
       2. **DoraHacks Build:** the "+ Video" link, and optionally embedded in
          the description.
       3. **The Halo project website** (jeffxr.pages.dev/halo, the resume repo's
-         `site/src/raw/halo.html`): the same YouTube video. Not added yet; do
-         it once the final cut is up.
+         `site/src/raw/halo.html`): the same YouTube video. Embedded and
+         deployed Nov 29 (#video), and linked from the README.
 - [ ] LinkedIn post (Tue Dec 1, 8 AM): while filming Saturday, grab the
       square-cut pickups in [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md),
       "LinkedIn short cut" (POV with the HUD at 50 % and centred, the nod
@@ -407,6 +408,9 @@ stills to the store.
       unseen item.
 
 ## 8. Submit (DoraHacks, before Sun Nov 29, 11:59 AM PT)
+
+Submitted Nov 29 (the BUIDL, with the YouTube video). The boxes below are
+the checklist as it was; tick any you want on record.
 
 - [x] Make the repo public (done Nov 27, late: github.com/JeffBreugelmans/halo,
       everything on main). DoraHacks link updated to the new address (Jeff, Nov 27).

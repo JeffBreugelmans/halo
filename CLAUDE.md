@@ -15,12 +15,18 @@ no yaw"). The camera supplies the heading the glasses can't.
 
 ## Halo (hackathon build, 2026-11-26)
 
-### Pick up here (Sat 2026-11-28): filmed; edit, upload, submit
+### Pick up here (Sun 2026-11-29): done and submitted
 
-Jeff filmed the demo on Sat Nov 28 ("everything worked well"). The final cut
-(~3 min) is on YouTube (https://www.youtube.com/watch?v=OalUe-uEZCw); the
-README links it (Nov 29) and the BUIDL is submitted. Left: embed it on
-jeffxr.pages.dev/halo. Same day: the README's hero still (docs/halo-room.jpg) was
+Jeff, Nov 29: "done with the project now". The final cut (~3 min) is on
+YouTube (https://www.youtube.com/watch?v=OalUe-uEZCw); the README links it
+and the BUIDL is submitted. jeffxr.pages.dev/halo embeds it (#video, top of
+"On the real glasses", with a "Watch the demo" button in the hero), its
+status note says Nov 29, Duet's through-the-lens clips are live, and
+/halo/app/ was rebuilt from `main` (the dashboard); deployed Nov 29. Nothing
+is left for the hackathon; later ideas are under "Claude's to-dos" and in
+docs/NEXT-MENU-AND-POLISH.md.
+
+Sat Nov 28: Jeff filmed the demo ("everything worked well"). Same day: the README's hero still (docs/halo-room.jpg) was
 re-rendered from the current 3D explainer (resume repo room3d, t = 9.2 s, the
 spark card), replacing the older all-green render; Duet's submission GIFs are
 in docs/media/ (docs/media/README.md).

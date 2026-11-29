@@ -933,7 +933,7 @@ shot('10b-tally', 3.5, t => tally(t, 3.5), 'Tally')
 
 // 11. How it works.
 shot('11a-tracker', 4, t => placeholder(t, 4, 'tracker.html with the face mesh and the yaw and pitch numbers', 'SCR · turn your head while the numbers move', { vo: [[0, 4, 'The G2 has no camera and no compass. My laptop’s webcam tracks my head and my hands.']] }), 'Webcam head tracking')
-shot('11b-architecture', 6.5, t => archShot(t, 6.5, { vo: [[0, 6.5, 'The laptop works out which icon I face, Claude writes the summaries and drafts, my DGX Spark turns my voice into text, and my phone pushes each frame to the glasses.']] }), 'Architecture')
+shot('11b-architecture', 6.5, t => archShot(t, 6.5, { vo: [[0.4, 6.4, 'The laptop sees and Halo draws every frame. The phone just forwards it to the glasses.']] }), 'Architecture')
 shot('11c-hooks', 4.5, t => {
   g.fillStyle = '#0a0d0c'; g.fillRect(0, 0, W, H)
   terminal(g, 120, 110, W - 240, H - 300, 'any agent, bot or script', [
@@ -950,7 +950,7 @@ shot('11c-hooks', 4.5, t => {
 
 // 12. Honest line, safety line, end card.
 shot('12a-honest', 6, t => { honest(t, 6); caption('Halo is for people who run agents and still have their own work to do. Nothing goes out until I nod, tap or say so.', fade(t, 0.3, 6)) }, 'Honest line')
-shot('12b-end', 3, t => endCard(t, 3), 'End card')
+shot('12b-end', 3.6, t => endCard(t, 3.6), 'End card')
 
 // Not in the main cut: "Make it yours" (arrange an icon onto a real object). Needs the real desk.
 shot('xx-make-it-yours', 7, t => placeholder(t, 7, 'Make it yours: drag the chat icon onto the phone', 'POV + A wide · Arrange icons in the glasses menu (or A), look at chat, hold the touchpad, turn to the phone, let go · "look, hold, let go"', { vo: [[0, 7, 'And they go where I want them. Chat lives on my phone.']] }), 'Make it yours (placeholder, optional)')

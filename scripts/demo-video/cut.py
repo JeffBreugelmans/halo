@@ -215,6 +215,48 @@ P_PAGE = (1716, 775, 40, 225)
 PAGE_W, PAGE_X, PAGE_Y = 1800, 60, 34
 
 
+def push_in(src, t0, dur, page_src, page_dst, zoom, out):
+    """A slow push-in from the whole page to one panel (zoom = dict(box=(x, y, w, h) in the capture,
+    scale, a, b): the panel ends at `scale` times its size, centred over the page area, from a to b s)."""
+    import numpy as np
+    bx, by, bw, bh = zoom['box']; k1 = zoom.get('scale', 2.0); a, b = zoom.get('a', 0.3), zoom.get('b', 2.0)
+    sx, sy, sw, sh = page_src; dx, dy, dw, dh = page_dst
+    k0 = dw / sw
+    ew, eh = bw * k1, bh * k1
+    end = (W / 2 - ew / 2, dy + dh / 2 - eh / 2, ew, eh)
+    c0s, c1s = (sx + sw / 2, sy + sh / 2), (bx + bw / 2, by + bh / 2)
+    c0d, c1d = (dx + dw / 2, dy + dh / 2), (end[0] + ew / 2, end[1] + eh / 2)
+    probe = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
+                            '-of', 'csv=p=0', str(src)], capture_output=True, text=True).stdout.split(',')
+    iw, ih = int(probe[0]), int(probe[1])
+    dec = subprocess.Popen(['ffmpeg', '-v', 'error', '-ss', f'{t0}', '-t', f'{dur}', '-i', str(src), '-vf', f'fps={FPS}',
+                            '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
+    enc = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}',
+                            '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '14',
+                            '-pix_fmt', 'yuv420p', str(out)], stdin=subprocess.PIPE)
+    n = 0
+    while True:
+        raw = dec.stdout.read(iw * ih * 3)
+        if len(raw) < iw * ih * 3:
+            break
+        t = n / FPS; n += 1
+        p = min(1.0, max(0.0, (t - a) / (b - a))); p = p * p * (3 - 2 * p)
+        k = k0 * (k1 / k0) ** p
+        rw, rh = dw + (ew - dw) * p, dh + (eh - dh) * p
+        cs = (c0s[0] + (c1s[0] - c0s[0]) * p, c0s[1] + (c1s[1] - c0s[1]) * p)
+        cd = (c0d[0] + (c1d[0] - c0d[0]) * p, c0d[1] + (c1d[1] - c0d[1]) * p)
+        box = (cs[0] - rw / k / 2, cs[1] - rh / k / 2, cs[0] + rw / k / 2, cs[1] + rh / k / 2)
+        im = Image.frombytes('RGB', (iw, ih), raw).resize((round(rw), round(rh)), Image.LANCZOS, box=box)
+        fr = Image.new('RGB', (W, H), (8, 12, 10))
+        X, Y = round(cd[0] - rw / 2), round(cd[1] - rh / 2)
+        fr.paste(im, (X, Y))
+        ImageDraw.Draw(fr).rounded_rectangle([X - 2, Y - 2, X + round(rw) + 2, Y + round(rh) + 2], radius=8,
+                                             outline=(40, 70, 52), width=2)
+        enc.stdin.write(fr.tobytes())
+    enc.stdin.close(); enc.wait(); dec.wait()
+    return out
+
+
 def seg_page(s, i, tmp, foot, out):
     """The tracker page as Jeff recorded it (his own voice), big, section title underneath,
     optional boxes that light up the panel he talks about: hl=[(a, b, (x, y, w, h), label)]."""
@@ -224,7 +266,10 @@ def seg_page(s, i, tmp, foot, out):
     cw, ch, cx, cy = P_PAGE
     k = PAGE_W / cw
     th = round(ch * k / 2) * 2
+    zoom = s.get('zoom')
     def base(d):
+        if zoom:
+            return  # the push-in video draws its own frame
         d.rounded_rectangle([PAGE_X - 2, PAGE_Y - 2, PAGE_X + PAGE_W + 2, PAGE_Y + th + 2], radius=8,
                             outline=(40, 70, 52, 255), width=2)
     lines = s.get('lines', [])
@@ -240,8 +285,13 @@ def seg_page(s, i, tmp, foot, out):
             d.rounded_rectangle([X - 6, ly, X + tw + 30, ly + 44], radius=10, fill=(6, 9, 8, 235), outline=GREEN + (255,), width=2)
             d.text((X + 12, ly + 9), label, font=F_PILL, fill=GREEN + (255,))
         f = tmp / f's{i}-hl{n}.png'; im.save(f); hls.append((f, a, b))
-    pre = f'[0:v]setpts=PTS-STARTPTS,fps={FPS},crop={cw}:{ch}:{cx}:{cy},scale={PAGE_W}:{th}:flags=lanczos[pg]'
-    parts = [pre, f'color=c=0x080c0a:s={W}x{H}:r={FPS}:d={dur:.3f}[bg]', f'[bg][pg]overlay={PAGE_X}:{PAGE_Y}[v0]']
+    if zoom:
+        src = push_in(src, t0, dur, (cx, cy, cw, ch), (PAGE_X, PAGE_Y, PAGE_W, th), zoom, tmp / f's{i}-zoom.mp4')
+        t0 = 0.0
+        parts = [f'[0:v]setpts=PTS-STARTPTS,fps={FPS}[v0]']
+    else:
+        pre = f'[0:v]setpts=PTS-STARTPTS,fps={FPS},crop={cw}:{ch}:{cx}:{cy},scale={PAGE_W}:{th}:flags=lanczos[pg]'
+        parts = [pre, f'color=c=0x080c0a:s={W}x{H}:r={FPS}:d={dur:.3f}[bg]', f'[bg][pg]overlay={PAGE_X}:{PAGE_Y}[v0]']
     chain, last = overlay_chain('v0', pngs, [t for t, _ in lines], 1)
     parts += chain
     first = 1 + len(pngs)
@@ -278,7 +328,7 @@ def seg_pair(s, i, tmp, foot, out):
     parts = [f'color=c=0x080c0a:s={W}x{H}:r={FPS}:d={dur:.3f}[bg]',
              f'[0:v]crop=720:510:0:{s.get("y0", 165)},scale={lw}:{lh}:flags=lanczos[l]',
              f'[1:v]fps={FPS},crop=1000:640:200:160,scale={rw}:{rh}:flags=lanczos,setpts=PTS-STARTPTS[r]',
-             f'[bg][l]overlay={lx}:{ly}[a]', f'[a][r]overlay={rx}:{ry}:shortest=1[v0]']
+             f'[bg][l]overlay={lx}:{ly}[a]', f'[a][r]overlay={rx}:{ry}:eof_action=repeat[v0]']
     chain, last = overlay_chain('v0', pngs, [t for t, _ in lines], 2)
     fin, enc = encode_args(dur)
     graph = ';'.join(parts + chain + [f'[{last}]{fin}[out]'])

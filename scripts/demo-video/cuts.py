@@ -195,14 +195,16 @@ L2_HUD = (64, 242, 1082, 542)
 L2_CAM = (1214, 242, 518, 290)
 L2_MAP = (1214, 771, 518, 206)
 FINAL = [
-    # Jeff, Nov 29: he re-records the whole opening line, so his outdoor take is muted here.
-    # It starts on the Roam list over the view; "right place" lands as the rows reach their icons (38.5-39.3).
-    dict(COLD, t0=33.0, lines=[], vo=[(0.4, "The power of Halo is when I sit down behind my laptop, and every agent moves to its right place.")]),
-    dict(TITLE, vo=[(0.3, "This is Halo, for Even Realities G two.")]),
-    dict(HOOK, t1=16.5, lines=[(0.6, 'Even AI answers what you ask it.'),
-                               (3.0, 'Halo brings you what your chats and agents need from you,'),
-                               (5.4, 'and gives each one a place around your desk.')],
-         vo=[(0.6, "Even AI answers what you ask. Halo brings you what your chats and agents need from you, "
+    # Jeff, Nov 29: he re-recorded the whole opening, so his outdoor take is muted here. It starts on the
+    # Roam list over the view; "right place" lands as the rows reach their icons (38.5-39.3). No caption.
+    dict(COLD, t0=28.9, t1=40.9, lines=[], vo=[(0.35, "With a typical dashboard, I can see my agents and what they need "
+                                                      "from me. But the power of Halo happens when I sit down behind my "
+                                                      "laptop, and every agent moves to its right place.")]),
+    dict(TITLE, vo=[(0.3, "This is Halo, for Even Realities G2.")]),
+    dict(HOOK, t1=16.8, lines=[(0.5, 'Even AI answers your questions.'),
+                               (2.8, 'Halo brings you what your chats and agents need from you,'),
+                               (6.1, 'and gives each one a place around your desk.')],
+         vo=[(0.5, "Even AI answers your questions. Halo brings you what your chats and agents need from you, "
                    "and gives each one a place around your desk.")]),
     dict(kind='page', src=L2, t0=0.5, t1=28.0, live=[(0.84, 27.84)],
          kicker='How the tracking works', head='The webcam gives the heading the G2 cannot sense itself.',
@@ -230,13 +232,14 @@ FINAL = [
     dict(ARRANGE, t0=30.0, t1=38.5, live=[(30.19, 38.21)],
          lines=[(0.3, 'Hold to grab the spark icon, look at the photo of my DGX Spark, let go.')]),
     dict(MENU, t0=84.2, t1=92.4, live=[(84.43, 92.2)], lines=[(0.4, 'Ring: press and hold, "Save arrangement".')]),
-    dict(kind='pair', src='pairing-pov-720w.mp4', still_t=15.0, dur=6.3,
-         kicker='Connect, step by step', head='The glasses show a code. I type it on the Halo page, and they are paired.',
-         vo=[(0.4, "Pairing takes a minute: the glasses show a code, I type it on the Halo page, done.")]),
-    dict(ARCH, vo=[(0.4, "The laptop sees and draws every frame. The phone just forwards it to the glasses.")]),
+    dict(kind='pair', src='pairing-pov-720w.mp4', still_t=15.0, dur=7.3,
+         kicker='Connect, step by step', head="The glasses show a unique code. I type it in on the Halo page, and that's it.",
+         vo=[(0.3, "Pairing only takes a minute. The glasses show a unique code. I type it in on the Halo page, and that's it.")]),
+    dict(ARCH, vo=[(0.4, "The laptop sees and Halo draws every frame. The phone just forwards it to the glasses.")]),
     dict(kind='page', src=L2, t0=164.95, t1=180.0, live=[(165.05, 179.88)],
-         kicker='Why Halo', head='My main task stays in view. Everything else waits in its own place.'),
-    dict(END, vo=[(0.2, "Halo. Every agent in its right place.")]),
+         kicker='Why Halo', head='My main task stays in view. Everything else waits in its own place.',
+         zoom=dict(box=L2_CAM, scale=2.0, a=0.3, b=2.3)),  # Jeff, Nov 29: just the webcam and face mesh
+    dict(END, vo=[(0.15, "Halo. Every agent in its right place.")]),
 ]
 
 VERSIONS = {'A': A, 'B': B, 'C': C, 'FINAL': FINAL}

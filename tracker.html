@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>spatialG2 Tracker</title>
+  <title>Halo tracker</title>
 </head>
 <body>
   <!-- What the laptop screen shows in map / doc mode; the glasses extend it. -->
@@ -47,154 +47,188 @@
     </div>
   </div>
 
+  <!--
+    The panel. In most modes (body.dash) it is the whole page, laid out like the
+    demo video's laptop shots: what the glasses show, big on the left; the
+    webcam, the wall map and the glasses' numbers on the right; everything else
+    further down. In map and doc it is a side panel, because the laptop screen
+    shows the scene behind it. main.ts showStage() picks.
+  -->
   <aside id="panel">
-    <header>
-      <h1>spatialG2 tracker</h1>
-      <span class="keys">F fullscreen · H hide panel · Space tap · 1-9 mode · M simulate head (mouse) · V footprint · O outline · S status · P pin · C clear pins · N demo message · ↑↓ scroll · halo: T hold to talk, Y nod, X shake, N next item, R restart, W focus mode, B busy, U setup · K HUD still</span>
-      <div class="row">
-        <button id="btn-full">fullscreen</button>
-        <button id="btn-hide">hide panel (H)</button>
-        <button id="btn-cam">restart camera</button>
+    <header class="topbar">
+      <h1>Halo <span>tracker</span></h1>
+      <div class="row tools">
+        <button id="btn-full" class="small">fullscreen (F)</button>
+        <button id="btn-hide" class="small">hide panel (H)</button>
+        <button id="btn-cam" class="small">restart camera</button>
       </div>
+      <span class="keys">Space tap · 1-9 mode · M simulate head (mouse) · V footprint · O outline · S status · P pin · C clear pins · N demo message · ↑↓ scroll · halo: T hold to talk, Y yes, X no, N next item, R restart, W focus mode, B busy, U setup, A arrange, L Roam / Desk, G filming take · K HUD still</span>
     </header>
 
-    <section>
-      <h2>Head pose <span id="face" class="bad">-</span></h2>
-      <div class="big3">
-        <div><span class="k">yaw</span><span id="yaw">-</span></div>
-        <div><span class="k">pitch</span><span id="pitch">-</span></div>
-        <div><span class="k">roll</span><span id="roll">-</span></div>
-      </div>
-      <div class="kv">
-        <span class="k">x y z (cm)</span><span id="pos">-</span>
-        <span class="k">camera</span><span><span id="camfps">-</span> fps · infer <span id="infer">-</span></span>
-      </div>
-      <div class="cam">
-        <video id="video" playsinline muted></video>
-        <canvas id="landmarks"></canvas>
-      </div>
-    </section>
+    <div class="dash-grid">
+      <div class="main">
+      <section class="card hud-card">
+        <div class="media hud-wrap">
+          <canvas id="hud" width="576" height="288"></canvas>
+          <span class="tag">what the glasses show</span>
+        </div>
+        <div class="modes">
+          <button id="mode-test">1 test</button>
+          <button id="mode-readout">2 readout</button>
+          <button id="mode-aim">3 aim</button>
+          <button id="mode-calib">4 calib</button>
+          <button id="mode-world">5 world</button>
+          <button id="mode-panels">6 panels</button>
+          <button id="mode-map">7 map</button>
+          <button id="mode-doc">8 doc</button>
+          <button id="mode-halo">9 halo</button>
+        </div>
+      </section>
 
-    <section>
-      <h2>Glasses</h2>
-      <div class="kv">
-        <span class="k">relay</span><span><span id="relay">-</span> · <span id="peers">-</span></span>
-        <span class="k">paired</span><span><span id="pair-status">-</span> <button id="btn-pair-open" class="small">pair</button> <button id="btn-unpair" class="small" hidden>unpair</button> <button id="btn-preview2" class="small">preview</button></span>
-        <span class="k">bridge</span><span id="bridge">-</span>
-        <span class="k">rtt laptop↔phone</span><span id="rtt">-</span>
-        <span class="k">push to G2</span><span><span id="push">-</span> · <span id="gfps">-</span> fps</span>
-        <span class="k">send → shown</span><span id="toglasses">-</span>
-        <span class="k">frames</span><span><span id="shown">-</span> · <span id="bytes">-</span></span>
-        <span class="k">last input</span><span id="input">-</span>
+      <section class="card halo-card">
+        <h2>Halo</h2>
+        <div class="kv">
+          <span class="k">open card</span><span id="halo-open">-</span>
+          <span class="k">waiting</span><span id="halo-slots">-</span>
+          <span class="k">Claude</span><span id="halo-claude">-</span>
+          <span class="k">live</span><span id="halo-live">-</span>
+          <span class="k">mic</span><span id="halo-mic">-</span>
+          <span class="k">imu</span><span id="halo-imu">-</span>
+        </div>
+        <pre id="halo-log" class="hint"></pre>
+      </section>
       </div>
-      <div class="row modes">
-        <button id="mode-test">1 test</button>
-        <button id="mode-readout">2 readout</button>
-        <button id="mode-aim">3 aim</button>
-        <button id="mode-calib">4 calib</button>
-      </div>
-      <div class="row modes">
-        <button id="mode-world">5 world</button>
-        <button id="mode-panels">6 panels</button>
-        <button id="mode-map">7 map</button>
-        <button id="mode-doc">8 doc</button>
-      </div>
-      <div class="row modes">
-        <button id="mode-halo">9 halo</button>
-      </div>
-      <canvas id="hud" width="576" height="288"></canvas>
-      <canvas id="wall" width="576" height="230"></canvas>
-    </section>
 
-    <section>
-      <h2>Halo</h2>
-      <div class="kv">
-        <span class="k">open card</span><span id="halo-open">-</span>
-        <span class="k">waiting</span><span id="halo-slots">-</span>
-        <span class="k">Claude</span><span id="halo-claude">-</span>
-        <span class="k">live</span><span id="halo-live">-</span>
-        <span class="k">mic</span><span id="halo-mic">-</span>
-        <span class="k">imu</span><span id="halo-imu">-</span>
-      </div>
-      <div class="row">
-        <input id="halo-say" type="text" placeholder="say something about the last open card…" />
-        <button id="btn-halo-restart" class="small">restart demo</button>
-      </div>
-      <div class="row">
-        <label class="hint" for="set-halo-script">demo script</label>
-        <select id="set-halo-script"></select>
-        <span class="hint">G starts a filming take</span>
-      </div>
-      <div class="row">
-        <label class="hint" for="halo-link-slot">link</label>
-        <select id="halo-link-slot"></select>
-        <select id="halo-link-source"></select>
-        <button id="btn-halo-link" class="small">link</button>
-      </div>
-      <div class="hint" id="halo-link-state">pick an icon and a backend</div>
-      <code id="halo-link-how" class="hint"></code>
-      <div class="row">
-        <label class="check"><input id="set-haloFocus" type="checkbox" /> focus mode (W; B = busy)</label>
-        <label class="check"><input id="set-haloRingOnly" type="checkbox" /> stay in Roam (stacked list, webcam ignored; L); off = Desk when the webcam sees you</label>
-        <label class="check"><input id="set-haloImu" type="checkbox" /> glasses IMU gestures without tracking (nod down / chin up)</label>
-        <label class="check" title="An image container in the HUD's top right corner; untick to keep the glasses page all text"><input id="set-haloCornerIcon" type="checkbox" /> card icon in the corner (pixel art) <span class="hint" id="halo-icon-state"></span></label>
-        <button id="btn-halo-setup" class="small">run setup (U)</button>
-        <button id="btn-halo-arrange" class="small" title="While arranging: hold to grab the icon in the box, let go to drop it; R resets all positions; Esc cancels a move, or finishes">arrange icons (A · R reset · Esc)</button>
-        <button id="btn-halo-icons-reset" class="small">reset icon positions</button>
-      </div>
-      <label>open a card within (° each way, a square)<input id="set-haloBoxDeg" type="number" step="0.1" min="1" max="15" /></label>
-      <label>hold to open (ms)<input id="set-haloHoldMs" type="number" step="50" min="0" max="3000" /></label>
-      <label title="Roam to Desk: when the webcam finds your face, each row flies to its icon; 0 switches at once">Roam to Desk: rows fly to icons (ms, 0 = instant)<input id="set-haloHandoffMs" type="number" step="100" min="0" max="3000" /></label>
-      <code id="halo-url" class="hint"></code>
-      <pre id="halo-log" class="hint"></pre>
-    </section>
+      <div class="side">
+        <section class="card cam-card">
+          <div class="media cam">
+            <video id="video" playsinline muted></video>
+            <canvas id="landmarks"></canvas>
+            <span class="tag">webcam: head pose · <span id="face" class="bad">-</span></span>
+          </div>
+          <div class="big3">
+            <div><span class="k">yaw</span><span id="yaw">-</span></div>
+            <div><span class="k">pitch</span><span id="pitch">-</span></div>
+            <div><span class="k">roll</span><span id="roll">-</span></div>
+          </div>
+          <div class="kv">
+            <span class="k">x y z (cm)</span><span id="pos">-</span>
+            <span class="k">camera</span><span><span id="camfps">-</span> fps · infer <span id="infer">-</span></span>
+          </div>
+        </section>
 
-    <section>
-      <h2>Space</h2>
-      <div class="kv">
-        <span class="k">focused panel</span><span id="focus">-</span>
-        <span class="k">inbox</span><span id="inboxcount">-</span>
-        <span class="k">pins</span><span><span id="pincount">-</span> <button id="btn-pins" class="small">clear</button></span>
-      </div>
-      <div class="row">
-        <input id="notify-text" type="text" placeholder="send a notification to the inbox…" />
-        <button id="btn-notify" class="small">send</button>
-        <button id="btn-demo" class="small">demo</button>
-      </div>
-      <code id="notify-url" class="hint"></code>
-      <label class="stack">notes panel ("second screen")<textarea id="notes" rows="5"></textarea></label>
-    </section>
+        <section class="card wall-card">
+          <div class="media">
+            <canvas id="wall" width="576" height="230"></canvas>
+            <span class="tag">the icons around the screen</span>
+          </div>
+        </section>
 
-    <section>
-      <h2>Calibration</h2>
-      <div class="kv">
-        <span class="k">HUD model</span><span><span id="aimval">-</span> <button id="btn-aim-reset" class="small">reset aim</button></span>
-        <span class="k">last fit</span><span id="calibres">-</span>
+        <section class="card glasses-card">
+          <h2>Glasses</h2>
+          <div class="kv">
+            <span class="k">relay</span><span><span id="relay">-</span> · <span id="peers">-</span></span>
+            <span class="k">paired</span><span><span id="pair-status">-</span> <button id="btn-pair-open" class="small">pair</button> <button id="btn-unpair" class="small" hidden>unpair</button> <button id="btn-preview2" class="small">preview</button></span>
+            <span class="k">bridge</span><span id="bridge">-</span>
+            <span class="k">rtt laptop↔phone</span><span id="rtt">-</span>
+            <span class="k">push to G2</span><span><span id="push">-</span> · <span id="gfps">-</span> fps</span>
+            <span class="k">send → shown</span><span id="toglasses">-</span>
+            <span class="k">frames</span><span><span id="shown">-</span> · <span id="bytes">-</span></span>
+            <span class="k">last input</span><span id="input">-</span>
+          </div>
+        </section>
       </div>
-      <div class="row"><button id="btn-calib">start 7-point calibration</button></div>
-    </section>
+    </div>
 
-    <section>
-      <h2>Setup</h2>
-      <div class="form">
-        <label>monitor width (cm, lit area)<input id="set-widthCm" type="number" step="0.1" /></label>
-        <label>camera above top edge (cm)<input id="set-cameraAboveTopCm" type="number" step="0.1" /></label>
-        <label>depth scale<input id="set-depthScale" type="number" step="0.01" /></label>
-        <label>HUD horizontal FOV (°)<input id="set-hfovDeg" type="number" step="0.5" /></label>
-        <label>corner marker outset (cm)<input id="set-outsetCm" type="number" step="0.5" /></label>
-        <label>panel gap from monitor (cm)<input id="set-panelGapCm" type="number" step="0.5" /></label>
-        <label>prediction lead (ms, 0 = off)<input id="set-leadMs" type="number" step="10" /></label>
-        <label class="check"><input id="set-sim" type="checkbox" /> simulate head (mouse)</label>
-        <label class="check"><input id="set-footprint" type="checkbox" /> HUD footprint</label>
-        <label class="check"><input id="set-outline" type="checkbox" /> monitor outline</label>
-        <label class="check"><input id="set-status" type="checkbox" /> status row</label>
-        <label class="check"><input id="set-smooth" type="checkbox" /> smoothing</label>
-        <label class="check"><input id="set-gestures" type="checkbox" /> halo: nod for yes</label>
-        <label class="check" title="A thumbs-up, held half a second with the whole hand in view, is yes on an open card. The hand model runs on this laptop only."><input id="set-haloHands" type="checkbox" /> halo: hand gestures (webcam) <span class="hint" id="halo-hands-state"></span></label>
-      </div>
-    </section>
+    <div class="more">
+      <section class="card">
+        <h2>Halo controls</h2>
+        <div class="row">
+          <input id="halo-say" type="text" placeholder="say something about the last open card…" />
+          <button id="btn-halo-restart" class="small">restart demo</button>
+        </div>
+        <div class="row">
+          <label class="hint" for="set-halo-script">demo script</label>
+          <select id="set-halo-script"></select>
+          <span class="hint">G starts a filming take</span>
+        </div>
+        <div class="row">
+          <label class="hint" for="halo-link-slot">link</label>
+          <select id="halo-link-slot"></select>
+          <select id="halo-link-source"></select>
+          <button id="btn-halo-link" class="small">link</button>
+        </div>
+        <div class="hint" id="halo-link-state">pick an icon and a backend</div>
+        <code id="halo-link-how" class="hint"></code>
+        <div class="checks">
+          <label class="check"><input id="set-haloFocus" type="checkbox" /> focus mode (W; B = busy)</label>
+          <label class="check"><input id="set-haloRingOnly" type="checkbox" /> stay in Roam (stacked list, webcam ignored; L); off = Desk when the webcam sees you</label>
+          <label class="check"><input id="set-haloImu" type="checkbox" /> glasses IMU gestures without tracking (nod down / chin up)</label>
+          <label class="check" title="An image container in the HUD's top right corner; untick to keep the glasses page all text"><input id="set-haloCornerIcon" type="checkbox" /> card icon in the corner (pixel art) <span class="hint" id="halo-icon-state"></span></label>
+        </div>
+        <div class="row">
+          <button id="btn-halo-setup" class="small">run setup (U)</button>
+          <button id="btn-halo-arrange" class="small" title="While arranging: hold to grab the icon in the box, let go to drop it; R resets all positions; Esc cancels a move, or finishes">arrange icons (A · R reset · Esc)</button>
+          <button id="btn-halo-icons-reset" class="small">reset icon positions</button>
+        </div>
+        <div class="form">
+          <label>open a card within (° each way, a square)<input id="set-haloBoxDeg" type="number" step="0.1" min="1" max="15" /></label>
+          <label>hold to open (ms)<input id="set-haloHoldMs" type="number" step="50" min="0" max="3000" /></label>
+          <label title="Roam to Desk: when the webcam finds your face, each row flies to its icon; 0 switches at once">Roam to Desk: rows fly to icons (ms, 0 = instant)<input id="set-haloHandoffMs" type="number" step="100" min="0" max="3000" /></label>
+        </div>
+        <code id="halo-url" class="hint"></code>
+      </section>
 
-    <pre id="log"></pre>
+      <section class="card">
+        <h2>Setup</h2>
+        <div class="form">
+          <label>monitor width (cm, lit area)<input id="set-widthCm" type="number" step="0.1" /></label>
+          <label>camera above top edge (cm)<input id="set-cameraAboveTopCm" type="number" step="0.1" /></label>
+          <label>depth scale<input id="set-depthScale" type="number" step="0.01" /></label>
+          <label>HUD horizontal FOV (°)<input id="set-hfovDeg" type="number" step="0.5" /></label>
+          <label>corner marker outset (cm)<input id="set-outsetCm" type="number" step="0.5" /></label>
+          <label>panel gap from monitor (cm)<input id="set-panelGapCm" type="number" step="0.5" /></label>
+          <label>prediction lead (ms, 0 = off)<input id="set-leadMs" type="number" step="10" /></label>
+          <label class="check"><input id="set-sim" type="checkbox" /> simulate head (mouse)</label>
+          <label class="check"><input id="set-footprint" type="checkbox" /> HUD footprint</label>
+          <label class="check"><input id="set-outline" type="checkbox" /> monitor outline</label>
+          <label class="check"><input id="set-status" type="checkbox" /> status row</label>
+          <label class="check"><input id="set-smooth" type="checkbox" /> smoothing</label>
+          <label class="check"><input id="set-gestures" type="checkbox" /> halo: nod for yes</label>
+          <label class="check" title="A thumbs-up, held half a second with the whole hand in view, is yes on an open card. The hand model runs on this laptop only."><input id="set-haloHands" type="checkbox" /> halo: hand gestures (webcam) <span class="hint" id="halo-hands-state"></span></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Calibration</h2>
+        <div class="kv">
+          <span class="k">HUD model</span><span><span id="aimval">-</span> <button id="btn-aim-reset" class="small">reset aim</button></span>
+          <span class="k">last fit</span><span id="calibres">-</span>
+        </div>
+        <div class="row"><button id="btn-calib">start 7-point calibration</button></div>
+      </section>
+
+      <section class="card">
+        <h2>Space</h2>
+        <div class="kv">
+          <span class="k">focused panel</span><span id="focus">-</span>
+          <span class="k">inbox</span><span id="inboxcount">-</span>
+          <span class="k">pins</span><span><span id="pincount">-</span> <button id="btn-pins" class="small">clear</button></span>
+        </div>
+        <div class="row">
+          <input id="notify-text" type="text" placeholder="send a notification to the inbox…" />
+          <button id="btn-notify" class="small">send</button>
+          <button id="btn-demo" class="small">demo</button>
+        </div>
+        <code id="notify-url" class="hint"></code>
+        <label class="stack">notes panel ("second screen")<textarea id="notes" rows="5"></textarea></label>
+      </section>
+
+      <section class="card log-card">
+        <h2>Log</h2>
+        <pre id="log"></pre>
+      </section>
+    </div>
   </aside>
 
   <script type="module" src="/src/tracker/main.ts"></script>

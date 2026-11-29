@@ -22,7 +22,7 @@ The short list for the whole day (redeploys, real footage, edit, submit) is
    page (or `npm run glasses` and scan). On the phone's Halo card: open a
    card within **4.2°**, stats row **off**, hand gestures **on**, card icon
    **on**.
-3. **Set up at the filming position:** side panel Setup → monitor width and
+3. **Set up at the filming position:** tracker page Setup → monitor width and
    panel gap; calibrate (mode 4) if the position changed; then **U** (aim,
    sight line, nod once, find each icon). Put the icons on the props: **A**,
    or Arrange on the phone (DEMO-SCRIPT, "Make it yours").
@@ -36,7 +36,7 @@ The short list for the whole day (redeploys, real footage, edit, submit) is
    misbehaves, switch it off on the phone (card icon, hand gestures) instead
    of fixing it today; if the menu item misbehaves, use A.
    Also new: calibration keeps no roll (the icons still sit on their props,
-   the room outline in the side panel is level; if not, recalibrate at the
+   the room outline in the tracker page is level; if not, recalibrate at the
    filming position), and try a **ring** hold in arrange mode once (the
    website says "hold the touchpad or the ring"; a ring hold is untested).
 5. **Sources for the take** (section 7): `HALO_LIVE_SLOTS` as planned (chats
@@ -48,7 +48,7 @@ The short list for the whole day (redeploys, real footage, edit, submit) is
    one permission prompt and one "finished" card from the glasses first.
 7. **Capture:** `localhost:4173/capture.html` with the phone camera
    (docs/CAPTURE.md), one test recording to check framing and HUD timing.
-8. **Takes:** side panel → "demo video (4 min)"; **G** starts each take. The
+8. **Takes:** tracker page → "demo video (4 min)"; **G** starts each take. The
    beats and the staged timeline are in docs/DEMO-SCRIPT.md.
 9. **After:** stills (`npm run stills -- <video> <seconds>`), cut to under
    3 minutes, upload to YouTube. Then Claude adds the video to
@@ -73,7 +73,7 @@ Next: the open items below, rehearse "Make it yours" with the printed props
 - [ ] `npm run dev` (it must say **:4173**: the glasses QR always points there; 4174 means an old server still runs, stop it first), open `localhost:4173/tracker.html`, `npm run glasses`
       (the CLI remembers the Tailscale IP; `npm run glasses -- -i <tailscale-ip> -e`
       opens the QR in a window), scan, press **9**.
-- [ ] **Side panel settings to set once** (they live in the browser):
+- [ ] **Tracker page settings to set once** (they live in the browser):
       - Setup → **monitor width**: measure the lit width of the 16" screen
         (a 16:10 16" is about 34.5 cm; the default is 30).
       - Setup → **panel gap**: try 5 to 6 cm instead of 10 (icons were too
@@ -98,7 +98,7 @@ Next: the open items below, rehearse "Make it yours" with the printed props
       (U used to overwrite the aim; since Nov 25 it keeps a calibrated one.)
 - [ ] Re-tune the panel gap after that, then try the whole loop.
 - [x] **Arrange the icons (Nov 26, works):** in Halo press **A** (or "arrange
-      icons" in the side panel). Catch an icon in the box, **hold** (touchpad or
+      icons" in the tracker page). Catch an icon in the box, **hold** (touchpad or
       T on the laptop), turn your head to move it, **let go** to drop it.
       **Tap**, **A** or **Esc** finishes. While arranging: **R** resets all
       positions, **Esc** while holding cancels that move. Jeff placed icons on
@@ -115,7 +115,7 @@ Next: the open items below, rehearse "Make it yours" with the printed props
       page):** the phone screen now has Desk / Roam, Arrange icons, Run setup,
       Reset icon positions, Focus mode, Hand gestures, Card icon, Stats row and
       − / + for the box size and hold time; the old readouts are under
-      **Advanced**. Check each one changes the laptop (its side panel follows),
+      **Advanced**. Check each one changes the laptop (its tracker page follows),
       and that it works with the laptop page in a background tab.
 - [ ] **Hand gestures at the webcam (new Nov 27, try first; pull, then
       `node scripts/setup-mediapipe.mjs` once to fetch the 8 MB hand model,
@@ -126,7 +126,7 @@ Next: the open items below, rehearse "Make it yours" with the printed props
         face height): yes. The card says "sending to ... tap to cancel" for
         1.5 s. The finger swipes were dropped on Nov 28 (a sideways swipe
         read as a yes); dismiss and skip are a swipe and a tap, or said.
-      Check: the side panel's "hand gestures (webcam)" says `ready (GPU)`;
+      Check: the tracker page's "hand gestures (webcam)" says `ready (GPU)`;
       each gesture shows in the status log as "(webcam)"; hands typing on the
       keyboard or just passing through the frame do nothing; the face
       tracking stays smooth while the hand model runs. Tell Claude what
@@ -137,7 +137,7 @@ Next: the open items below, rehearse "Make it yours" with the printed props
       spark, Confetti logo) should appear in the **top right corner**, and go
       away when the card closes. It is a real image on the glasses (an image
       container, added the first time a card opens: expect one blink then).
-      Check: it shows at all (side panel Halo line "card icon in the corner"
+      Check: it shows at all (tracker page Halo line "card icon in the corner"
       says `glasses: ok (chat)` or the error), it is readable, the card text
       doesn't run under it, and frames still flow after it. If it misbehaves,
       **untick "card icon in the corner"** and reload the phone page: the
@@ -190,7 +190,7 @@ Next: the open items below, rehearse "Make it yours" with the printed props
       running. Chrome may ask to allow local network access; say yes. Does it
       connect, and do cards get Claude's drafts?
 - [ ] Still-open device checks: Telegram reply from the glasses arrives in
-      Telegram (step 3); the mic **B/s** number after a hold (side panel, about
+      Telegram (step 3); the mic **B/s** number after a hold (tracker page, about
       32000 = right); a real Claude Code session from the Spark (step 5).
 
 ## 1. Get the code on the laptop
@@ -296,7 +296,7 @@ restart `npm run dev`.
       for about 2 s, then setup: look at the screen centre and tap, then look
       at each icon as it asks. Check the aim it sets puts the icons where
       world mode does. **U** runs setup again; hold skips it.
-- [ ] Link: in the side panel's Halo section, link `repo` to Claude Code. Run
+- [ ] Link: in the tracker page's Halo section, link `repo` to Claude Code. Run
       the command it shows on the Spark; the repo icon should flash ★.
 - [ ] Focus mode: `npm run activity` (or `npm run activity -- --app blender`)
       on the laptop, type in Blender, and press N for an item. It should wait
@@ -304,7 +304,7 @@ restart `npm run dev`.
       Linux so far: check the Windows reader prints "busy" / "paused"
       (`npm run activity -- --once` shows what it reads).
 - [ ] Revise by voice: on a chat card, hold and say "shorter", then nod.
-- [ ] Roam: tick "stay in Roam" in the side panel (or press L, or cover the webcam).
+- [ ] Roam: tick "stay in Roam" in the tracker page (or press L, or cover the webcam).
       Swipe the ring through the list, tap to open, swipe to "back".
 - [ ] **IMU probe, before trusting glasses-only gestures:** `npm run dev`,
       `npm run imu`, scan the QR. Note the samples per second at P100 and
@@ -351,9 +351,9 @@ restart `npm run dev`.
       `DISCORD_BOT_TOKEN` out of `.env.local`; Vite restarts on the change),
       and Telegram messages from the last 10 minutes come back on a restart.
 - [ ] Pickups for the new beats: POV of the launch screen (open Halo with
-      glasses on), the side panel as you link repo (SCR), and a close-up of
+      glasses on), the tracker page as you link repo (SCR), and a close-up of
       the touchpad hold while you say "warmer".
-- [ ] Pick "demo video (4 min)" under Halo in the side panel; press **G**
+- [ ] Pick "demo video (4 min)" under Halo in the tracker page; press **G**
       (or `curl -X POST $HALO_URL/halo/take` from the Spark) to start each take.
 - [ ] Test recordings first (from Fri Nov 27): try takes to check framing,
       timing and the HUD capture. They don't have to be the final cut.

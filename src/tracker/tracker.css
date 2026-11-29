@@ -1,81 +1,140 @@
 /*
- * Laptop tracker page. The left/centre of the screen is kept empty on purpose:
- * that is where the head cursor and the aim target are drawn, and the screen
- * centre is the aim point.
+ * Laptop tracker page. Two layouts, picked by main.ts showStage():
+ * - body.dash (every mode but map and doc): the panel is the whole page, laid
+ *   out like the demo video's laptop shots. What the glasses show is big on the
+ *   left; the webcam, the wall map and the glasses' numbers are on the right;
+ *   the rest is further down. The overlay canvas (head cursor, HUD footprint,
+ *   the aim and calibration targets at the screen centre) draws over it.
+ * - map and doc: a side panel on the right, so the laptop screen shows the
+ *   scene; the screen centre stays the aim point.
  */
 html, body { height: 100%; margin: 0; }
-:root { --panel-w: min(600px, 46vw); }
+:root {
+  --panel-w: min(600px, 46vw);
+  --bg: #080c0a;
+  --card: #0c120f;
+  --well: #050806;
+  --line: #1c2e24;
+  --line2: #2a4234;
+  --ink: #e5ede9;
+  --muted: #7b8c83;
+  --green: #4ade80;
+  --blue: #38bdf8;
+  --amber: #fbbf24;
+  --red: #f87171;
+}
 
 body {
-  background: #0b0f14;
-  color: #e6edf3;
+  background: var(--bg);
+  color: var(--ink);
   font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   overflow: hidden;
 }
 
 #overlay { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 10; }
 
+/* ── Panel: a side panel by default (map, doc) ───────────────────────────── */
+
 #panel {
   position: fixed; top: 0; right: 0; bottom: 0; width: var(--panel-w); z-index: 5;
   overflow-y: auto; box-sizing: border-box; padding: 12px;
-  background: #0e141b; border-left: 1px solid #1b2733;
+  background: var(--bg); border-left: 1px solid var(--line);
   display: flex; flex-direction: column; gap: 10px;
 }
+.dash-grid, .main, .side, .more { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
-h1 { font-size: 15px; margin: 0; letter-spacing: .06em; color: #7dd3fc; }
-h2 { font-size: 12px; margin: 0 0 6px; color: #7dd3fc; text-transform: uppercase; letter-spacing: .08em; }
-.keys { font-size: 11px; color: #6b7a8c; }
-section { border-top: 1px solid #1b2733; padding-top: 8px; }
+/* ── body.dash: the panel is the page ────────────────────────────────────── */
 
-.big3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
-.big3 > div { background: #070b0f; border: 1px solid #1b2733; border-radius: 5px; padding: 4px 8px; }
-.big3 span:last-child { display: block; font-size: 22px; font-weight: 600; }
-
-.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; }
-.k { color: #6b7a8c; }
-.ok { color: #4ade80; }
-.bad { color: #f87171; }
-
-.cam { position: relative; margin-top: 6px; }
-.cam video, .cam canvas { width: 100%; display: block; transform: scaleX(-1); border-radius: 5px; }
-.cam canvas { position: absolute; inset: 0; height: 100%; }
-
-#hud { width: 100%; image-rendering: pixelated; margin-top: 6px; border: 1px solid #1b2733; border-radius: 4px; }
-
-.row { display: flex; gap: 6px; margin-top: 6px; }
-button {
-  flex: 1; padding: 7px 4px; font: inherit; font-size: 12px;
-  background: #1b2733; color: #e6edf3; border: 1px solid #2c3a4a; border-radius: 5px; cursor: pointer;
+body.dash #panel { left: 0; width: auto; border-left: 0; padding: 14px 24px 40px; gap: 16px; }
+body.dash .dash-grid {
+  display: grid; gap: 16px; align-items: start;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 31vw, 640px);
 }
-button:hover { background: #27384a; }
-button.active { background: #1e3a5f; border-color: #38bdf8; }
-button.small { flex: 0; padding: 1px 8px; font-size: 11px; }
-
-.form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-bottom: 6px; }
-.form label { display: flex; flex-direction: column; gap: 2px; color: #6b7a8c; font-size: 11px; }
-.form label.check { flex-direction: row; align-items: center; gap: 6px; color: #e6edf3; }
-.form input[type=number] {
-  font: inherit; background: #070b0f; color: #e6edf3; border: 1px solid #2c3a4a; border-radius: 4px; padding: 3px 6px;
+body.dash .main, body.dash .side, body.dash .more { gap: 16px; }
+/* The HUD as big as the column allows, but short enough to leave the modes in view. */
+body.dash .hud-wrap { width: min(100%, calc((100vh - 170px) * 2)); margin: 0 auto; }
+body.dash .modes { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+body.dash .more { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+@media (max-width: 900px) {
+  body.dash .dash-grid { grid-template-columns: minmax(0, 1fr); }
+  body.dash .modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-#log {
-  margin: 0; min-height: 80px; flex: 1; overflow-y: auto; font-size: 11px; color: #8aa0b6;
-  background: #070b0f; border: 1px solid #1b2733; border-radius: 5px; padding: 6px; white-space: pre-wrap;
-}
-
-#wall { width: 100%; margin-top: 6px; border: 1px solid #1b2733; border-radius: 4px; }
-
-body.panel-hidden { --panel-w: 0px; }
 body.panel-hidden #panel { display: none; }
 
-.row input[type=text] {
-  flex: 3; min-width: 0; font: inherit; background: #070b0f; color: #e6edf3;
-  border: 1px solid #2c3a4a; border-radius: 4px; padding: 3px 6px;
+/* ── Parts ───────────────────────────────────────────────────────────────── */
+
+.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+h1 { font-size: 15px; margin: 0; letter-spacing: .06em; color: var(--green); }
+h1 span { color: var(--muted); font-weight: normal; }
+.topbar .tools { margin: 0 0 0 auto; }
+.keys { flex-basis: 100%; font-size: 11px; color: var(--muted); }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+h2 { font-size: 12px; margin: 0 0 8px; color: var(--green); text-transform: uppercase; letter-spacing: .08em; }
+
+/* A picture with its label in a pill at the bottom left, as in the video. */
+.media { position: relative; }
+.media canvas, .media video { display: block; width: 100%; border-radius: 5px; }
+.tag {
+  position: absolute; left: 10px; bottom: 10px; padding: 3px 10px; border-radius: 8px;
+  background: rgba(5, 8, 6, .82); color: var(--muted); font-size: 12px; pointer-events: none;
 }
-.hint { display: block; margin-top: 4px; font-size: 11px; color: #fbbf24; word-break: break-all; }
-label.stack { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; color: #6b7a8c; font-size: 11px; }
+
+#hud { background: #000; border: 1px solid var(--line); box-sizing: border-box; }
+#wall { border: 1px solid var(--line); box-sizing: border-box; }
+
+.cam video { aspect-ratio: auto 16 / 9; background: var(--well); }
+.cam video, .cam canvas { transform: scaleX(-1); }
+.cam canvas { position: absolute; inset: 0; height: 100%; }
+
+.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+
+.big3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 6px; }
+.big3 > div { background: var(--well); border: 1px solid var(--line); border-radius: 5px; padding: 4px 8px; }
+.big3 .k { display: block; font-size: 11px; }
+.big3 span:last-child { display: block; font-size: 20px; font-weight: 600; }
+
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; }
+.k { color: var(--muted); }
+.ok { color: var(--green); }
+.bad { color: var(--red); }
+
+.row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+button {
+  flex: 1; padding: 7px 4px; font: inherit; font-size: 12px;
+  background: #111b16; color: var(--ink); border: 1px solid var(--line2); border-radius: 5px; cursor: pointer;
+}
+button:hover { background: #18271f; }
+button.active { background: #0d2016; border-color: var(--green); color: var(--green); }
+button.small { flex: 0; padding: 2px 8px; font-size: 11px; white-space: nowrap; }
+
+.checks { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+label.check { display: flex; align-items: center; gap: 6px; color: var(--ink); }
+
+.form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 8px; }
+.form label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 11px; }
+.form label.check { flex-direction: row; align-items: center; gap: 6px; color: var(--ink); font-size: 13px; }
+.form input[type=number], select {
+  font: inherit; background: var(--well); color: var(--ink); border: 1px solid var(--line2); border-radius: 4px; padding: 3px 6px;
+}
+select { font-size: 12px; min-width: 0; }
+
+#log {
+  margin: 0; min-height: 80px; max-height: 320px; overflow-y: auto; font-size: 11px; color: #8aa79a;
+  background: var(--well); border: 1px solid var(--line); border-radius: 5px; padding: 6px; white-space: pre-wrap;
+}
+#halo-log { white-space: pre-wrap; color: #94a89e; max-height: 9em; overflow: auto; margin: 8px 0 0; }
+#halo-say { flex: 1; min-width: 0; }
+
+.row input[type=text] {
+  flex: 3; min-width: 0; font: inherit; background: var(--well); color: var(--ink);
+  border: 1px solid var(--line2); border-radius: 4px; padding: 3px 6px;
+}
+.hint { display: block; margin-top: 4px; font-size: 11px; color: var(--amber); word-break: break-all; }
+label.stack { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; color: var(--muted); font-size: 11px; }
 textarea {
-  font: inherit; font-size: 12px; background: #070b0f; color: #e6edf3; border: 1px solid #2c3a4a;
+  font: inherit; font-size: 12px; background: var(--well); color: var(--ink); border: 1px solid var(--line2);
   border-radius: 4px; padding: 4px 6px; resize: vertical;
 }
 
@@ -111,8 +170,6 @@ textarea {
 #docbody pre.row { padding: 3px 12px; margin: 0; border-radius: 0; }
 /* The block under the head cursor: its glossary note is in the glasses. */
 #docbody .gazed { box-shadow: -10px 0 0 -6px #38bdf8; }
-#halo-log { white-space: pre-wrap; color: #94a3b8; max-height: 9em; overflow: auto; }
-#halo-say { flex: 1; min-width: 0; }
 
 /* Pairing card: over everything until the glasses are linked (or it is closed). */
 #pair-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(5, 8, 12, 0.82); }

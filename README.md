@@ -100,7 +100,7 @@ reaction, a Claude Code permission decision.
   at the middle of the laptop screen and tap (that sets the aim), then look
   at each icon in turn as the glasses point you to it. After that Halo opens
   straight to the room.
-- **Linking an icon to a backend:** in the laptop's side panel, pick an icon
+- **Linking an icon to a backend:** on the laptop page (Halo controls), pick an icon
   and a source (Telegram bot, Claude Code on the Spark, Discord channel, a
   webhook any app can POST to, or the demo script) and press link. The panel
   says what is missing (a token for `.env.local`) or gives the one command to
@@ -192,7 +192,10 @@ first run asks you to look at the middle of the screen and press **Space**,
 then at each icon; hold **T** skips it. **N** brings in the next scripted
 item, **R** restarts the demo. Face an icon to open its card, ↑ / ↓ to pick a
 draft, **Space** to send, **Y** / **X** for yes / no, or type in the Halo
-box to "speak". The side panel shows the exact frame the glasses would get.
+box to "speak". The page shows the exact frame the glasses would get, big on
+the left, next to the webcam with your head pose, a map of the icons around
+the screen and the glasses' numbers; the settings are further down (in map
+and doc mode it shrinks to a side panel, **H** hides it).
 `http://localhost:4173/tracker.html?preview` is the simplest view: a map of
 the room around the laptop with the glasses' view under it, and the mouse is
 where you look (move up to reach the icons above the screen).
@@ -274,7 +277,7 @@ laptop dev server: /halo/assist → Claude      (API keys stay here, never on th
   - the scripted timelines, including the demo video's ([src/tracker/haloSources.ts](src/tracker/haloSources.ts));
   - hand gestures from the webcam ([src/tracker/hands.ts](src/tracker/hands.ts), MediaPipe Gesture
     Recognizer on the laptop, only while a card or list is open): a thumbs-up held half a second
-    is yes. Hands resting on the keyboard are ignored; "hand gestures (webcam)" in the side panel
+    is yes. Hands resting on the keyboard are ignored; "hand gestures (webcam)" on the laptop page
     turns it off. (Pointing-finger swipes were tried and dropped: a sideways swipe read as a yes);
   - the nod from the webcam pose ([src/tracker/gesture.ts](src/tracker/gesture.ts)); a nod is
     told by its shape (a quick dip and back up, [src/tracker/nod.ts](src/tracker/nod.ts)), so a small
@@ -402,7 +405,7 @@ items and live items arrive between them.
 | focus mode on / off; "I'm busy" | - | W; B |
 | run first-run setup again | - | U, or "run setup" in the panel |
 | skip setup | hold | hold T |
-| link an icon to a backend | - | side panel, Halo: pick icon and source, link |
+| link an icon to a backend | - | laptop page, Halo controls: pick icon and source, link |
 | Roam: no head tracking (stacked list) | swipe, tap | "stay in Roam" checkbox, or L |
 | glasses IMU gestures without tracking | nod down / chin up | "glasses IMU gestures" checkbox (on by default) |
 | close the card at once; exit when none is open | double-tap | - |
@@ -420,7 +423,7 @@ does the same from a recording with ffmpeg. Details: [docs/CAPTURE.md](docs/CAPT
 
 ### Demo scripts
 
-The mock slots play one of two timelines, picked under Halo in the side panel:
+The mock slots play one of two timelines, picked under Halo controls on the laptop page:
 
 - **quick tour (35 s):** everything arrives early, and answers get follow-ups.
 - **demo video (4 min):** the staged timeline from

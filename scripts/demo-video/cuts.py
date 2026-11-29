@@ -234,7 +234,7 @@ FINAL = [
     dict(ARCH, vo=[(0.4, "The laptop sees and draws every frame. The phone just forwards it to the glasses.")]),
     dict(kind='page', src=L2, t0=164.95, t1=180.0, live=[(165.05, 179.88)],
          kicker='Why Halo', head='My main task stays in view. Everything else waits in its own place.'),
-    dict(END, vo=[(0.2, "Halo. Every assistant, in its place.")]),
+    dict(END, vo=[(0.2, "Halo. Every agent in its right place.")]),
 ]
 
 VERSIONS = {'A': A, 'B': B, 'C': C, 'FINAL': FINAL}

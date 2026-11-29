@@ -640,10 +640,11 @@ function endCard(t, dur) {
   g.fillStyle = '#030604'; g.fillRect(0, 0, W, H)
   g.save(); g.globalAlpha = fade(t, 0, dur + 1, 0.5); g.textAlign = 'center'; g.textBaseline = 'middle'
   if (LOGO) drawLogo(W / 2 - 100, 210, 200)
-  g.fillStyle = GREEN; g.font = `600 96px "Inter Display", ${UI}`; g.fillText('Halo', W / 2, 520)
-  g.fillStyle = INK; g.font = `500 38px ${UI}`
-  g.fillText('Jeff Breugelmans · github.com/JeffBreugelmans/halo', W / 2, 630)
-  g.fillStyle = MUTED; g.fillText('Even Realities Heads Up · Track 4: AI Assistants & Work', W / 2, 700)
+  g.fillStyle = GREEN; g.font = `600 96px "Inter Display", ${UI}`; g.fillText('Halo', W / 2, 500)
+  g.fillStyle = INK; g.font = `500 46px ${UI}`; g.fillText('Every agent in its right place.', W / 2, 590)
+  g.font = `500 38px ${UI}`
+  g.fillText('Jeff Breugelmans · github.com/JeffBreugelmans/halo', W / 2, 690)
+  g.fillStyle = MUTED; g.fillText('Even Realities Heads Up · Track 4: AI Assistants & Work', W / 2, 750)
   g.restore()
 }
 

@@ -1,6 +1,6 @@
 # Halo · a taskbar in the room, on Even Realities G2
 
-**Five things want a minute of you. Answer each with a glance and a nod, without leaving your work.**
+**Every agent in its right place.** Five things want a minute of you. Answer each with a glance and a nod, without leaving your work.
 
 ![Halo in the room, from the 3D explainer: Jeff at his laptop wearing G2 glasses. Icons float around the screen: chats beside it, proxie, repos and events above it, spark over the DGX Spark on the desk. He looks at spark and its card is open: "Run 3 done, eval up 4.1 points. Start run 4?"](docs/halo-room.jpg)
 
@@ -19,7 +19,8 @@ and taps, at the desk (Desk) and on the move (Roam).
 whether Thursday works, I pick a reply and nod. (The message comes from
 Halo's demo timeline, so every take reads the same.)*
 
-- **Demo video:** coming Saturday, Nov 28.
+- **Demo video (3 min):** [Halo for Even Realities G2: every agent in its right place](https://www.youtube.com/watch?v=OalUe-uEZCw),
+  filmed through the G2 lens.
 - **Project page:** [jeffxr.pages.dev/halo](https://jeffxr.pages.dev/halo),
   with a 3D explainer, a room demo you drive with the mouse, and what the
   glasses show, frame by frame.
@@ -32,7 +33,7 @@ Work** (Claude, Claude Code).
 
 ## For judges: three ways to try it
 
-1. **Nothing to install (1 minute):** watch the demo video, then open
+1. **Nothing to install (1 minute):** watch [the demo video](https://www.youtube.com/watch?v=OalUe-uEZCw), then open
    [the hosted preview](https://jeffxr.pages.dev/halo/app/tracker.html?mode=halo&preview=1).
    The mouse is your head: move it onto an icon and hold it there to open the card.
 2. **On your laptop, no glasses, no keys (about 5 minutes):** Node 20.19+ or
@@ -67,8 +68,8 @@ repo holds no keys or tokens; [.env.example](.env.example) has names and
 comments, no values. What existed before the hackathon is listed under
 [Built before Nov 23 vs during](#built-before-nov-23-vs-during-the-hackathon).
 
-> **Status, Nov 28:** Halo runs on the G2 glasses, and the demo video was
-> filmed on them. Tried on them: live Telegram messages, real Conference
+> **Status, Nov 29:** Halo runs on the G2 glasses, and [the demo video](https://www.youtube.com/watch?v=OalUe-uEZCw)
+> was filmed through their lens. Tried on them: live Telegram messages, real Conference
 > Confetti picks from Discord, a spoken "keep" through Whisper on a DGX Spark,
 > calibration, icons moved onto real objects with the ring (from the glasses'
 > menu), pairing by code, the switch between Roam and Desk, the card icon,
@@ -107,9 +108,9 @@ reaction, a Claude Code permission decision.
   run on the other machine; when the backend shows up, the icon on the HUD
   lights up with ★. Keys never go to the glasses or the phone. An icon with
   nothing linked shows as × in the room.
-- **Focus mode:** while you are busy on the laptop, non-urgent items wait
-  quietly (a small "focus · 2 held" instead of arrows) and come out a few
-  seconds after you pause. Claude Code permission asks and items marked
+- **Focus mode:** while you are busy on the laptop, Halo holds routine
+  items back and shows only a count of what is waiting, no arrows; they come
+  out a few seconds after you pause. Claude Code permission asks and items marked
   urgent always break through. "Busy" comes from `npm run activity` (OS idle
   time, optionally only while Blender is in front), any app POSTing
   `/halo/activity`, or the B key.
@@ -124,8 +125,10 @@ reaction, a Claude Code permission decision.
 - **Roam and Desk:** at the desk (Desk) the webcam tracks your head and the
   icons sit around the screen. On the move (Roam: no webcam, tracking lost,
   or "stay in Roam" ticked) the room turns into a list of all five icons;
-  sitting down flies each row to its icon, standing up flies them back. The ring swipes through it (past empty
-  slots) and a tap opens one; "back" returns to the list.
+  sitting down flies each row to its icon, standing up flies them back
+  ([through the lens](docs/media/halo-real-roam-to-desk.gif)). A swipe moves
+  through the list (past empty slots) and a tap opens one; "back" returns to
+  the list.
 - **Close with a double-tap:** looking away closes a card; a double-tap
   closes it at once, and it stays shut until you look away. With no card
   open, a double-tap offers to exit as usual.
@@ -376,7 +379,7 @@ would split it like this:
 - **Not yet:** on the glasses, the nod
   thresholds, what the IMU's x/y/z mean, the microphone's sample rate, ring
   vs touchpad input and a Telegram reply sent from a card; a real Claude Code
-  session through the hook (the demo video's beat 8 is the first), the
+  session through the hook, the
   packaged `.ehpk` on a phone, and `npm run activity` on Windows or macOS
   (written and syntax-checked only).
 
@@ -426,7 +429,7 @@ does the same from a recording with ffmpeg. Details: [docs/CAPTURE.md](docs/CAPT
 The mock slots play one of two timelines, picked under Halo controls on the laptop page:
 
 - **quick tour (35 s):** everything arrives early, and answers get follow-ups.
-- **demo video (4 min):** the staged timeline from
+- **demo video script (4 min):** the staged timeline from
   [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md), with a busy stretch from 88 s
   to 108 s for focus mode. Philippe's second message is scripted at 215 s instead
   of following your reply, and the repo slot is left to the live Claude Code

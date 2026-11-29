@@ -11,7 +11,8 @@ rendered to PNG (dark theme; the light one is kept too).
 | file | section | shows |
 | --- | --- | --- |
 | `halo-what-room.gif` | What is Halo? | the events icon on the Conference Confetti logo; looking at it opens the picks |
-| `halo-useful-roam-to-desk.gif` | Useful on G2 | Roam outdoors: everything waiting in one list while walking (the sit-down fly-in is only in the 3D explainer) |
+| `halo-useful-roam-to-desk.gif` | Useful on G2 | Roam outdoors: everything waiting in one list while walking |
+| `halo-real-roam-to-desk.gif` | Roam and Desk | the sit-down: the Roam list outdoors, then at the laptop the rows fly to their icons (400 × 422, linked from the README) |
 | `halo-readwrite-nod-to-send.gif` | Read and write fast | Philippe's card opens, swipe to "5 pm is better for me", nod, sent |
 | `halo-voice-warmer.gif` | Display and voice UX | hold to talk, "warmer", the draft is rewritten, nod to send |
 | `halo-safety-claude-code-asks.png` | Business and safety | the spark card: the agent on the DGX Spark asks before starting run 4 |
